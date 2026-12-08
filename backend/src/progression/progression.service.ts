@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { compareAsc, formatISO } from 'date-fns';
@@ -12,12 +12,16 @@ import {
 } from '../training-session/schemas/training-session.schema';
 import { getSaoPauloStartOfDayUtc, parseSaoPauloDay } from '../common/utils/timezone.util';
 import { toObjectId } from '../common/utils/object-id.util';
+import { escapeRegex } from '../common/utils/regex.util';
 
 type SetLike = { weight: number; repsCompleted: number };
 
 /** Mais carga ganha; no empate, mais repetições. */
 const heavier = (a: SetLike, b: SetLike) =>
   a.weight > b.weight || (a.weight === b.weight && a.repsCompleted > b.repsCompleted);
+
+/** Filtro Mongo pelo nome do exercício, do mesmo jeito que normalizeLabel compara. */
+const exerciseNameRegex = (name: string) => new RegExp(`^\\s*${escapeRegex(name.trim())}\\s*$`, 'i');
 
 @Injectable()
 export class ProgressionService {
@@ -225,9 +229,24 @@ export class ProgressionService {
   }
 
   async getProgressionChart(userId: string, exerciseName: string, seriesType?: string, limit = 30) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 365) {
+      throw new BadRequestException('limit deve ser um inteiro entre 1 e 365');
+    }
     const normalizedName = this.normalizeLabel(exerciseName);
+    // M6: o limit vale para as sessões em que ESTE exercício aparece (e do
+    // tipo pedido). Antes cortava as últimas N sessões de qualquer treino, e
+    // um exercício feito uma vez por semana sumia do gráfico.
     const sessions = await this.trainingSessionModel
-      .find({ userId: toObjectId(userId), status: 'completed' })
+      .find({
+        userId: toObjectId(userId),
+        status: 'completed',
+        records: {
+          $elemMatch: {
+            exerciseName: exerciseNameRegex(exerciseName),
+            ...(seriesType ? { seriesType } : {}),
+          },
+        },
+      })
       .sort({ date: -1 })
       .limit(limit)
       .exec();
