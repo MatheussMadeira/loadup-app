@@ -16,12 +16,8 @@ import {
   useAcceptFriendRequest,
   useRejectFriendRequest,
 } from "@/hooks/useFriendship";
+import { GlassSheet } from "@/components/ui";
 import {
-  StyledOverlay,
-  StyledModal,
-  Header,
-  Title,
-  CloseButton,
   DismissAllLink,
   NotifList,
   NotifCard,
@@ -35,7 +31,6 @@ import {
   RejectBtn,
   ViewBtn,
   UnreadDot,
-  NotifDivider,
   EmptyNotif,
 } from "./styles";
 
@@ -75,8 +70,6 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
   const reject = useRejectFriendRequest();
 
   const unreadCount = notifications.data?.filter((n) => !n.read).length ?? 0;
-
-  if (!isOpen) return null;
 
   const handleAccept = (friendshipId: string, notifId: string) => {
     accept.mutate(friendshipId, {
@@ -122,17 +115,12 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
   };
 
   return (
-    <StyledOverlay onClick={onClose}>
-      <StyledModal onClick={(e) => e.stopPropagation()}>
-        <Header>
-          <Title>
-            Notificações{unreadCount > 0 ? ` (${unreadCount})` : ""}
-          </Title>
-          <CloseButton onClick={onClose} aria-label="Close">
-            ×
-          </CloseButton>
-        </Header>
-
+    <GlassSheet
+      open={isOpen}
+      onClose={onClose}
+      title={`Notificações${unreadCount > 0 ? ` (${unreadCount})` : ""}`}
+      maxHeight="80dvh"
+    >
         {unreadCount > 0 && (
           <DismissAllLink
             onClick={() => markAllAsRead.mutate()}
@@ -147,7 +135,7 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
           ) : notifications.data?.length === 0 ? (
             <EmptyNotif>Nenhuma notificação ainda</EmptyNotif>
           ) : (
-            notifications.data?.map((notif, i) => (
+            notifications.data?.map((notif) => (
               <div key={notif._id}>
                 <NotifCard
                   $unread={!notif.read}
@@ -211,13 +199,11 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
                   </NotifContent>
                   {!notif.read && <UnreadDot />}
                 </NotifCard>
-                {i < (notifications.data?.length ?? 0) - 1 && <NotifDivider />}
               </div>
             ))
           )}
         </NotifList>
-      </StyledModal>
-    </StyledOverlay>
+    </GlassSheet>
   );
 }
 
