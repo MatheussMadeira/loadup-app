@@ -89,7 +89,7 @@ export class WorkoutsService {
     const workout = isValidObjectIdString(workoutId)
       ? await this.workoutModel.findOne({ _id: toObjectId(workoutId), userId: toObjectId(userId) }).exec()
       : null;
-    if (!workout) throw new NotFoundException('Treino não encontrado');
+    if (!workout) throw new NotFoundException({ message: 'Treino não encontrado', code: 'WORKOUT_NOT_FOUND' });
     return workout;
   }
 
@@ -99,7 +99,7 @@ export class WorkoutsService {
 
   async createWorkout(userId: string, data: WorkoutInput) {
     if (await this.findByName(userId, data.name)) {
-      throw new ConflictException('Você já tem um treino com esse nome');
+      throw new ConflictException({ message: 'Você já tem um treino com esse nome', code: 'WORKOUT_NAME_TAKEN' });
     }
     const exercises = await this.buildExercises(userId, data.exercises ?? []);
     return this.workoutModel.create({
@@ -113,11 +113,11 @@ export class WorkoutsService {
   async updateWorkout(userId: string, workoutId: string, data: WorkoutUpdate) {
     const workout = await this.getWorkout(userId, workoutId);
     if (data.exercises && data.exerciseOrder) {
-      throw new BadRequestException('Envie exercises ou exerciseOrder, não os dois');
+      throw new BadRequestException({ message: 'Envie exercises ou exerciseOrder, não os dois', code: 'INVALID_WORKOUT_UPDATE' });
     }
     if (data.name !== undefined && data.name.trim() !== workout.name) {
       const clash = await this.findByName(userId, data.name);
-      if (clash) throw new ConflictException('Você já tem um treino com esse nome');
+      if (clash) throw new ConflictException({ message: 'Você já tem um treino com esse nome', code: 'WORKOUT_NAME_TAKEN' });
       workout.name = data.name.trim();
     }
     if (data.notes !== undefined) workout.notes = data.notes;
@@ -130,7 +130,7 @@ export class WorkoutsService {
         data.exerciseOrder.length === workout.exercises.length &&
         new Set(data.exerciseOrder).size === data.exerciseOrder.length &&
         data.exerciseOrder.every((id) => byId.has(id));
-      if (!valid) throw new BadRequestException('exerciseOrder precisa ter todos os exercícios do treino');
+      if (!valid) throw new BadRequestException({ message: 'exerciseOrder precisa ter todos os exercícios do treino', code: 'INVALID_EXERCISE_ORDER' });
       workout.exercises = data.exerciseOrder.map((id, i) => ({ ...plain(byId.get(id)!), order: i + 1 }));
     }
     workout.markModified('exercises');
@@ -147,7 +147,7 @@ export class WorkoutsService {
       })
       .exec();
     if (inProgram) {
-      throw new ConflictException('Esse treino está no programa; tire ele da fila antes de apagar');
+      throw new ConflictException({ message: 'Esse treino está no programa; tire ele da fila antes de apagar', code: 'WORKOUT_IN_PROGRAM' });
     }
     await this.workoutModel.deleteOne({ _id: workout._id }).exec();
     return { deleted: true, workoutId: workout._id };
@@ -157,7 +157,7 @@ export class WorkoutsService {
   async addExerciseToWorkout(userId: string, workoutId: string, input: WorkoutExerciseInput) {
     const workout = await this.getWorkout(userId, workoutId);
     if (workout.exercises.length >= 30) {
-      throw new BadRequestException('Um treino tem no máximo 30 exercícios');
+      throw new BadRequestException({ message: 'Um treino tem no máximo 30 exercícios', code: 'WORKOUT_FULL' });
     }
     const exercise = await this.buildExercise(userId, input, workout.exercises.length + 1);
     const updated = await this.workoutModel
@@ -178,7 +178,7 @@ export class WorkoutsService {
   ) {
     const workout = await this.getWorkout(userId, workoutId);
     const exercise = workout.exercises.find((ex) => ex._id === exerciseId);
-    if (!exercise) throw new NotFoundException('Exercício não encontrado no treino');
+    if (!exercise) throw new NotFoundException({ message: 'Exercício não encontrado no treino', code: 'WORKOUT_EXERCISE_NOT_FOUND' });
     if (data.sets) exercise.series = data.sets.map((set, i) => buildSeries(set, i + 1));
     if (data.muscleGroup) exercise.muscleGroup = data.muscleGroup;
     if (data.groupId !== undefined) exercise.groupId = data.groupId || undefined;
@@ -192,11 +192,51 @@ export class WorkoutsService {
     const workout = await this.getWorkout(userId, workoutId);
     const remaining = workout.exercises.filter((ex) => ex._id !== exerciseId);
     if (remaining.length === workout.exercises.length) {
-      throw new NotFoundException('Exercício não encontrado no treino');
+      throw new NotFoundException({ message: 'Exercício não encontrado no treino', code: 'WORKOUT_EXERCISE_NOT_FOUND' });
     }
     workout.exercises = remaining.map((ex, i) => ({ ...plain(ex), order: i + 1 }));
     workout.markModified('exercises');
     return workout.save();
+  }
+
+  /**
+   * Carga sugerida de várias séries de um exercício do treino (alerta de
+   * platô ou de faixa de repetições no modo programa). markAsNew mostra o
+   * selo "peso novo" até o próximo registro. Grava só as séries tocadas.
+   */
+  async setSuggestedWeight(
+    userId: string,
+    workoutId: string,
+    exerciseId: string,
+    updates: Array<{ seriesOrder: number; suggestedWeight: number | null }>,
+    markAsNew = false,
+  ) {
+    const workout = await this.getWorkout(userId, workoutId);
+    const exercise = workout.exercises.find((ex) => ex._id === exerciseId);
+    if (!exercise) {
+      throw new NotFoundException({ message: 'Exercício não encontrado no treino', code: 'WORKOUT_EXERCISE_NOT_FOUND' });
+    }
+    const orders = new Set(exercise.series.map((s) => s.order));
+    const valid = updates.filter((u) => orders.has(u.seriesOrder));
+    if (!valid.length) return workout;
+    const $set: Record<string, unknown> = {};
+    const $unset: Record<string, ''> = {};
+    const arrayFilters: Record<string, unknown>[] = [{ 'e._id': exerciseId }];
+    valid.forEach((u, i) => {
+      const path = `exercises.$[e].series.$[s${i}]`;
+      if (u.suggestedWeight === null) $unset[`${path}.suggestedWeight`] = '';
+      else $set[`${path}.suggestedWeight`] = u.suggestedWeight;
+      $set[`${path}.suggestedWeightIsNew`] = markAsNew;
+      arrayFilters.push({ [`s${i}.order`]: u.seriesOrder });
+    });
+    await this.workoutModel
+      .updateOne(
+        { _id: workout._id },
+        { $set, ...(Object.keys($unset).length ? { $unset } : {}) },
+        { arrayFilters },
+      )
+      .exec();
+    return this.getWorkout(userId, workoutId);
   }
 
   /**
@@ -221,15 +261,21 @@ export class WorkoutsService {
           normalizeExerciseName(ex.name) === normalizeExerciseName(record.exerciseName),
       );
       const series = exercise?.series.find((s) => s.order === record.seriesOrder);
-      if (!exercise || !series || series.suggestedWeightIsNew) continue;
+      if (!exercise || !series) continue;
       const key = `${exercise._id}#${record.seriesOrder}`;
       if (seen.has(key)) continue;
       seen.add(key);
       const i = arrayFilters.length;
       const path = `exercises.$[e${i}].series.$[s${i}]`;
-      $set[`${path}.suggestedWeight`] = record.weight;
-      $set[`${path}.suggestedReps`] = record.repsCompleted;
-      $set[`${path}.suggestedRestTime`] = record.restTime;
+      if (series.suggestedWeightIsNew) {
+        // Carga nova vinda de um alerta nesta sessão: fica a carga nova (não a
+        // feita antes do alerta) e o selo sai, para a próxima vez sincronizar.
+        $set[`${path}.suggestedWeightIsNew`] = false;
+      } else {
+        $set[`${path}.suggestedWeight`] = record.weight;
+        $set[`${path}.suggestedReps`] = record.repsCompleted;
+        $set[`${path}.suggestedRestTime`] = record.restTime;
+      }
       arrayFilters.push({ [`e${i}._id`]: exercise._id }, { [`s${i}.order`]: record.seriesOrder });
     }
     if (!arrayFilters.length) return;
@@ -261,7 +307,7 @@ export class WorkoutsService {
         })
       ).exercise;
     } else {
-      throw new BadRequestException('Informe o exercício pelo nome (exercise) ou pelo exerciseId');
+      throw new BadRequestException({ message: 'Informe o exercício pelo nome (exercise) ou pelo exerciseId', code: 'EXERCISE_REQUIRED' });
     }
     const videoUrl = input.videoUrl ?? ref.videoUrl;
     const tip = input.tip ?? ref.tip;
@@ -286,7 +332,7 @@ function buildSeries(set: WorkoutSetInput, order: number): Series {
   const repsMin = set.reps ?? set.repsMin ?? set.repsMax;
   const repsMax = set.reps ?? set.repsMax ?? set.repsMin;
   if (repsMin === undefined && set.durationSec === undefined && set.distanceM === undefined) {
-    throw new BadRequestException(`Série ${order}: informe repetições, tempo ou distância`);
+    throw new BadRequestException({ message: `Série ${order}: informe repetições, tempo ou distância`, code: 'INVALID_SET' });
   }
   const series: Series = { type: set.type ?? 'working', order, perSide: set.perSide ?? false };
   if (repsMin !== undefined) {

@@ -38,7 +38,7 @@ export class ProgramController {
 
   @Post('sessions')
   start(@CurrentUser('id') userId: string, @Body() body: StartProgramSessionDto) {
-    return this.program.startSession(userId, body.workoutId);
+    return this.program.startSession(userId, body.workoutId, { clientId: body.clientId, date: body.date });
   }
 }
 
