@@ -18,6 +18,8 @@ import { PlateauAlertItemDto } from '../plateau/dto/plateau-alert.dto';
 import { getDayOfWeek, getSaoPauloStartOfDayUtc, parseSaoPauloDay } from '../common/utils/timezone.util';
 import { toObjectId } from '../common/utils/object-id.util';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { ExerciseCatalogService } from '../exercise-catalog/exercise-catalog.service';
+import { isLoadSet } from './schemas/session-record.schema';
 
 export type RepRangeAlertType = 'exceeded' | 'below_min';
 
@@ -49,6 +51,7 @@ export class TrainingSessionService {
     private readonly plateauAlertModel: Model<PlateauAlertDocument>,
     private readonly plateauService: PlateauService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly exerciseCatalog: ExerciseCatalogService,
   ) {}
 
   async createTrainingSession(userId: string, dateString?: string) {
@@ -166,8 +169,11 @@ export class TrainingSessionService {
       exerciseName: string;
       seriesType: 'warm-up' | 'adjustment' | 'working';
       seriesOrder: number;
-      weight: number;
-      repsCompleted: number;
+      weight?: number;
+      repsCompleted?: number;
+      durationSec?: number;
+      distanceM?: number;
+      rirActual?: number;
       restTime: number;
     },
   ): Promise<{
@@ -181,13 +187,20 @@ export class TrainingSessionService {
       throw new ConflictException('Cannot record sets for a skipped session');
     }
 
+    const optional = (key: 'weight' | 'repsCompleted' | 'durationSec' | 'distanceM' | 'rirActual') =>
+      payload[key] !== undefined ? { [key]: payload[key] } : {};
     const record = {
       ...(payload.clientId && { clientId: payload.clientId }),
       exerciseName: payload.exerciseName,
+      // Fase 2: o id vem do nome (catálogo ou personalizado); null se não casar.
+      exerciseId: await this.exerciseCatalog.resolveId(userId, payload.exerciseName),
       seriesType: payload.seriesType,
       seriesOrder: payload.seriesOrder,
-      weight: payload.weight,
-      repsCompleted: payload.repsCompleted,
+      ...optional('weight'),
+      ...optional('repsCompleted'),
+      ...optional('durationSec'),
+      ...optional('distanceM'),
+      ...optional('rirActual'),
       restTime: payload.restTime,
     };
 
@@ -210,11 +223,13 @@ export class TrainingSessionService {
       return { session: saved, repRangeAlert: null, plateauAlert: null, duplicate: true };
     }
 
-    const repRangeAlert = payload.seriesType === 'working'
+    // Alertas de faixa e de platô só fazem sentido para carga e repetições.
+    const analyzable = payload.seriesType === 'working' && isLoadSet(payload);
+    const repRangeAlert = analyzable
       ? await this.checkRepRangeAlert(userId, saved, payload.exerciseName)
       : null;
 
-    const plateauAlert = payload.seriesType === 'working'
+    const plateauAlert = analyzable
       ? await this.plateauService.checkExerciseOnRecord(userId, payload.exerciseName)
       : null;
 

@@ -9,6 +9,7 @@ import {
 } from '../training-sheet/schemas/training-sheet.schema';
 import { PlateauAlert, PlateauAlertSchema } from '../plateau/schemas/plateau-alert.schema';
 import { PlateauModule } from '../plateau/plateau.module';
+import { ExerciseCatalogModule } from '../exercise-catalog/exercise-catalog.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { PlateauModule } from '../plateau/plateau.module';
       { name: PlateauAlert.name, schema: PlateauAlertSchema },
     ]),
     PlateauModule,
+    ExerciseCatalogModule,
   ],
   controllers: [TrainingSessionController],
   providers: [TrainingSessionService],

@@ -6,6 +6,7 @@ import {
   TrainingSheetDocument,
 } from '../training-sheet/schemas/training-sheet.schema';
 import { toObjectId } from '../common/utils/object-id.util';
+import { ExerciseCatalogService } from '../exercise-catalog/exercise-catalog.service';
 
 /** Campos de uma série a gravar; null/undefined removem o campo. */
 interface SeriesWrite {
@@ -24,6 +25,7 @@ export class ExercisesService {
   constructor(
     @InjectModel(TrainingSheet.name)
     private readonly trainingSheetModel: Model<TrainingSheetDocument>,
+    private readonly exerciseCatalog: ExerciseCatalogService,
   ) {}
 
   private getDay(sheet: TrainingSheetDocument, dayOfWeek: string) {
@@ -57,6 +59,7 @@ export class ExercisesService {
       _id: new Types.ObjectId().toHexString(),
       name: payload.name,
       muscleGroup: payload.muscleGroup,
+      exerciseId: await this.exerciseCatalog.resolveId(userId, payload.name),
       order: day.exercises.length + 1,
       series: payload.series.map((entry, index) => ({ ...entry, order: index + 1 })),
       database: false,
@@ -112,8 +115,9 @@ export class ExercisesService {
     if (!exercise) {
       throw new NotFoundException('Exercise not found');
     }
-    if (payload.name) {
+    if (payload.name && payload.name !== exercise.name) {
       exercise.name = payload.name;
+      exercise.exerciseId = await this.exerciseCatalog.resolveId(userId, payload.name);
     }
     if (payload.muscleGroup) {
       exercise.muscleGroup = payload.muscleGroup;
