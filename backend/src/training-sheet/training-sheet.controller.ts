@@ -22,6 +22,9 @@ import { SwapDaysDto } from './dto/swap-days.dto';
 import { FriendshipService } from '../friendship/friendship.service';
 import { UsersService } from '../users/users.service';
 import { ForbiddenException } from '@nestjs/common';
+import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
+import { CopyDayDto } from './dto/copy-day.dto';
+import { SaveSnapshotDto } from './dto/save-snapshot.dto';
 
 @Controller('training-sheet')
 @UseGuards(JwtAuthGuard)
@@ -114,18 +117,13 @@ export class TrainingSheetController {
   @Post('copy-day')
   async copyDay(
     @CurrentUser('id') userId: string,
-    @Body()
-    body: {
-      sourceUserId: string;
-      sourceDayOfWeek: string;
-      targetDayOfWeek: string;
-    },
+    @Body() body: CopyDayDto,
   ) {
     const sourceUser = await this.usersService.getPublicProfile(body.sourceUserId);
     const isFriend = await this.friendshipService.isFriend(userId, body.sourceUserId);
 
     if (!sourceUser.isPublic && !isFriend) {
-      throw new BadRequestException('No access to this training plan');
+      throw new ForbiddenException('No access to this training plan');
     }
 
     return this.trainingSheetService.copyDay(
@@ -138,16 +136,9 @@ export class TrainingSheetController {
   }
 
   @Get('user/:userId')
-  async getFriendSheet(@CurrentUser('id') userId: string, @Param('userId') targetUserId: string) {
-    console.log('=== getFriendSheet called ===');
-    console.log('userId:', userId);
-    console.log('targetUserId:', targetUserId);
-
+  async getFriendSheet(@CurrentUser('id') userId: string, @Param('userId', ParseObjectIdPipe) targetUserId: string) {
     const targetUser = await this.usersService.getPublicProfile(targetUserId);
-    console.log('targetUser:', targetUser);
-
     const isFriend = await this.friendshipService.isFriend(userId, targetUserId);
-    console.log('isFriend result:', isFriend);
 
     if (!targetUser.isPublic && !isFriend) {
       throw new ForbiddenException('No access to this training plan');
@@ -156,7 +147,7 @@ export class TrainingSheetController {
     return this.trainingSheetService.getTrainingSheet(targetUserId);
   }
   @Post('snapshots')
-  async saveSnapshot(@CurrentUser('id') userId: string, @Body() body: { label?: string }) {
+  async saveSnapshot(@CurrentUser('id') userId: string, @Body() body: SaveSnapshotDto) {
     return this.trainingSheetService.saveSnapshot(userId, body.label);
   }
 
@@ -169,7 +160,7 @@ export class TrainingSheetController {
   }
 
   @Post('snapshots/:id/restore')
-  async restoreSnapshot(@CurrentUser('id') userId: string, @Param('id') snapshotId: string) {
+  async restoreSnapshot(@CurrentUser('id') userId: string, @Param('id', ParseObjectIdPipe) snapshotId: string) {
     return this.trainingSheetService.restoreSnapshot(userId, snapshotId);
   }
 }

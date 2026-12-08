@@ -7,6 +7,8 @@ import {
   PlateauAlertsResponseDto,
   ExercisePlateauStatusDto,
 } from './dto/plateau-alert.dto';
+import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
+import { PlateauActionDto } from './dto/plateau-action.dto';
 
 @Controller('plateau')
 @UseGuards(JwtAuthGuard)
@@ -33,7 +35,7 @@ export class PlateauController {
   @Patch('alerts/:alertId/presented')
   async markPresented(
     @CurrentUser('id') userId: string,
-    @Param('alertId') alertId: string,
+    @Param('alertId', ParseObjectIdPipe) alertId: string,
   ): Promise<{ ok: true }> {
     await this.plateauService.markPresented(userId, alertId);
     return { ok: true };
@@ -42,8 +44,8 @@ export class PlateauController {
   @Patch('alerts/:alertId/action')
   async actionAlert(
     @CurrentUser('id') userId: string,
-    @Param('alertId') alertId: string,
-    @Body() body: { weight: number },
+    @Param('alertId', ParseObjectIdPipe) alertId: string,
+    @Body() body: PlateauActionDto,
   ): Promise<{ ok: true }> {
     await this.plateauService.actionAlert(userId, alertId, body.weight);
     return { ok: true };

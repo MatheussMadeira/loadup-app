@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/c
 import { JwtAuthGuard } from '../common/guards/jwt.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CalendarService } from './calendar.service';
+import { MarkDayDto } from './dto/mark-day.dto';
 
 @Controller('calendar')
 @UseGuards(JwtAuthGuard)
@@ -36,7 +37,7 @@ export class CalendarController {
   async markDay(
     @CurrentUser('id') userId: string,
     @Param('dateString') dateString: string,
-    @Body() body: { action: 'completed' | 'skipped' | 'reset' },
+    @Body() body: MarkDayDto,
   ) {
     return this.calendarService.markDayStatus(userId, dateString, body.action);
   }

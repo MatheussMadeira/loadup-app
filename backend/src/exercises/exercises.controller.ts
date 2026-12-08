@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   UseGuards,
@@ -14,6 +15,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CreateExerciseDto } from './dto/create-exercise.dto';
 import { UpdateExerciseDto } from './dto/update-exercise.dto';
 import { ExercisesService } from './exercises.service';
+import {
+  BulkSuggestedWeightDto,
+  ReorderExercisesDto,
+  SeriesSuggestionsDto,
+  SuggestedWeightDto,
+} from './dto/suggestions.dto';
 
 @Controller('training-sheet/days/:dayOfWeek/exercises')
 @UseGuards(JwtAuthGuard)
@@ -47,7 +54,7 @@ export class ExercisesController {
   async reorderExercises(
     @CurrentUser('id') userId: string,
     @Param('dayOfWeek') dayOfWeek: string,
-    @Body() body: { orderedIds: string[] },
+    @Body() body: ReorderExercisesDto,
   ) {
     return this.exercisesService.reorderExercisesInDay(userId, dayOfWeek.toLowerCase(), body.orderedIds);
   }
@@ -82,11 +89,7 @@ export class ExercisesController {
     @CurrentUser('id') userId: string,
     @Param('dayOfWeek') dayOfWeek: string,
     @Param('exerciseId') exerciseId: string,
-    @Body()
-    body: {
-      updates: Array<{ seriesOrder: number; suggestedWeight: number | null }>;
-      markAsNew?: boolean;
-    },
+    @Body() body: BulkSuggestedWeightDto,
   ) {
     return this.exercisesService.bulkUpdateSuggestedWeight(
       userId,
@@ -102,14 +105,14 @@ export class ExercisesController {
     @CurrentUser('id') userId: string,
     @Param('dayOfWeek') dayOfWeek: string,
     @Param('exerciseId') exerciseId: string,
-    @Param('seriesOrder') seriesOrder: string,
-    @Body() body: { suggestedWeight: number | null },
+    @Param('seriesOrder', ParseIntPipe) seriesOrder: number,
+    @Body() body: SuggestedWeightDto,
   ) {
     return this.exercisesService.updateSuggestedWeight(
       userId,
       dayOfWeek.toLowerCase(),
       exerciseId,
-      Number(seriesOrder),
+      seriesOrder,
       body.suggestedWeight,
     );
   }
@@ -119,19 +122,14 @@ export class ExercisesController {
     @CurrentUser('id') userId: string,
     @Param('dayOfWeek') dayOfWeek: string,
     @Param('exerciseId') exerciseId: string,
-    @Param('seriesOrder') seriesOrder: string,
-    @Body()
-    body: {
-      suggestedWeight?: number | null;
-      suggestedReps?: number | null;
-      suggestedRestTime?: number | null;
-    },
+    @Param('seriesOrder', ParseIntPipe) seriesOrder: number,
+    @Body() body: SeriesSuggestionsDto,
   ) {
     return this.exercisesService.updateSeriesSuggestions(
       userId,
       dayOfWeek.toLowerCase(),
       exerciseId,
-      Number(seriesOrder),
+      seriesOrder,
       body,
     );
   }
