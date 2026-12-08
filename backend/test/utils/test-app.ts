@@ -52,6 +52,8 @@ export async function registerUser(
   const res = await ctx
     .http()
     .post('/auth/register')
+    // IP próprio por usuário: os testes não esbarram no rate limit de cadastro
+    .set('X-Forwarded-For', `198.51.100.${userSeq % 250}`)
     .send({ name: overrides.name ?? `User ${userSeq}`, email, password })
     .expect(201);
   return { id: res.body.id, email, password, token: res.body.token };

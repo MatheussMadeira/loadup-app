@@ -26,6 +26,9 @@ export function parseCorsOrigins(raw: string | undefined): (string | RegExp)[] {
  * montagem da produção.
  */
 export function configureApp(app: INestApplication): INestApplication {
+  // O Render coloca 1 proxy na frente da API: com isso req.ip é o IP do
+  // cliente (X-Forwarded-For), e não o do proxy. Usado pelo rate limit.
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
