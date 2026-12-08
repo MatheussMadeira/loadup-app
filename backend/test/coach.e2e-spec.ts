@@ -25,7 +25,7 @@ class FakeProvider implements AiProvider {
     const script = this.scripts.shift() ?? [{ type: 'text', delta: 'ok' }];
     if (script instanceof Error) throw script;
     for (const e of script) yield e;
-    yield { type: 'done', finishReason: 'stop' };
+    yield { type: 'done', finishReason: 'stop', usage: { inputTokens: 100, outputTokens: 10 } };
   }
 }
 
@@ -217,6 +217,16 @@ describe('Fase 4: Coach com IA (e2e)', () => {
       fake.scripts = [[text('Pare agora.\n\nAtenção: procure um fisioterapeuta.')]];
       const again = events((await chat({ message: 'Machuquei o ombro' }).expect(200)).body);
       expect(again.filter((e) => e.type === 'delta').map((e) => e.text).join('').match(/Atenção:/g)).toHaveLength(1);
+    });
+
+    it('mede os tokens: soma as rodadas, guarda na mensagem e no uso do dia', async () => {
+      const before = (await ctx.http().get('/ai/status').set(bearer(user.token))).body.tokensToday;
+      fake.scripts = [[tool('get_history', { from: '2026-11-25', to: '2026-12-08' })], [text('Semana boa.')]];
+      await chat({ message: 'Resumo da semana?' }).expect(200);
+      const status = (await ctx.http().get('/ai/status').set(bearer(user.token))).body;
+      expect(status.tokensToday).toEqual({ input: before.input + 200, output: before.output + 20 });
+      const saved = await ctx.connection.collection('coach_messages').find({ role: 'assistant' }).sort({ _id: -1 }).limit(1).next();
+      expect(saved).toMatchObject({ inputTokens: 200, outputTokens: 20, provider: 'fake' });
     });
 
     it('limite diário do app: 429 antes do stream', async () => {

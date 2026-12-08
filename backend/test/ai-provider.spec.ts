@@ -61,6 +61,21 @@ describe('Provedor de IA compatível com OpenAI', () => {
     expect(body.tools[0]).toEqual({ type: 'function', function: { name: 'get_history', description: 'd', parameters: { type: 'object' } } });
   });
 
+  it('mede os tokens: pede include_usage e lê o uso do último chunk (ou x_groq.usage)', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(
+      okResponse(sse({ choices: [{ delta: { content: 'Oi' }, finish_reason: 'stop' }] }, { choices: [], usage: { prompt_tokens: 1200, completion_tokens: 40 } })),
+    );
+    const events = await collect(provider(fetchImpl).chat([{ role: 'user', content: 'oi' }], []));
+    expect(events.at(-1)).toEqual({ type: 'done', finishReason: 'stop', usage: { inputTokens: 1200, outputTokens: 40 } });
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body).stream_options).toEqual({ include_usage: true });
+
+    const groq = jest.fn().mockResolvedValue(
+      okResponse(sse({ choices: [{ delta: {}, finish_reason: 'stop' }], x_groq: { usage: { prompt_tokens: 9, completion_tokens: 3 } } })),
+    );
+    const groqEvents = await collect(provider(groq).chat([{ role: 'user', content: 'oi' }], []));
+    expect(groqEvents.at(-1)).toMatchObject({ usage: { inputTokens: 9, outputTokens: 3 } });
+  });
+
   it('junta as chamadas de ferramenta que chegam em pedaços', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(
       okResponse(

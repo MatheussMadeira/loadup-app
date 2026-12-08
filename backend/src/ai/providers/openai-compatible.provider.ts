@@ -9,6 +9,7 @@ import {
   AiStreamEvent,
   AiToolCall,
   AiToolDef,
+  AiUsage,
 } from './ai-provider';
 import { sseData } from './sse';
 
@@ -57,6 +58,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
 
     const calls = new Map<number, AiToolCall>();
     let finishReason: string | null = null;
+    let usage: AiUsage | null = null;
 
     for await (const data of sseData(response.body)) {
       if (data === '[DONE]') break;
@@ -67,6 +69,13 @@ export class OpenAiCompatibleProvider implements AiProvider {
         continue;
       }
       if (chunk.error) throw new AiProviderError(chunk.error.message ?? 'Erro do provedor');
+      // Uso: último chunk (stream_options.include_usage) ou x_groq.usage no Groq.
+      const rawUsage = chunk.usage ?? chunk.x_groq?.usage;
+      if (rawUsage)
+        usage = {
+          inputTokens: rawUsage.prompt_tokens ?? 0,
+          outputTokens: rawUsage.completion_tokens ?? 0,
+        };
       const choice = chunk.choices?.[0];
       if (!choice) continue;
       const delta = choice.delta ?? {};
@@ -90,7 +99,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
         .filter((call) => call.name);
       if (list.length) yield { type: 'tool_calls', calls: list };
     }
-    yield { type: 'done', finishReason };
+    yield { type: 'done', finishReason, ...(usage && { usage }) };
   }
 
   private async request(
@@ -104,6 +113,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
     const body = JSON.stringify({
       model: this.config.model,
       stream: true,
+      stream_options: { include_usage: true },
       messages: messages.map(toOpenAiMessage),
       ...(tools.length && {
         tools: tools.map((t) => ({
@@ -200,8 +210,15 @@ function toOpenAiMessage(message: AiMessage): Record<string, unknown> {
   }
 }
 
+interface OpenAiUsage {
+  prompt_tokens?: number;
+  completion_tokens?: number;
+}
+
 interface OpenAiChunk {
   error?: { message?: string };
+  usage?: OpenAiUsage | null;
+  x_groq?: { usage?: OpenAiUsage };
   choices?: Array<{
     delta?: {
       content?: string | null;

@@ -25,10 +25,22 @@ export interface AiToolDef {
   parameters: JsonSchema;
 }
 
+/** Tokens de uma chamada, como o provedor contou (medição de custo/cota). */
+export interface AiUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export type AiStreamEvent =
   | { type: 'text'; delta: string }
   | { type: 'tool_calls'; calls: AiToolCall[] }
-  | { type: 'done'; finishReason: string | null };
+  | {
+      type: 'done';
+      finishReason: string | null;
+      usage?: AiUsage | null;
+      /** Quem respondeu de fato (o fallback preenche). */
+      provider?: string;
+    };
 
 export interface AiChatOptions {
   signal?: AbortSignal;

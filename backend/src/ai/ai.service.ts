@@ -31,6 +31,7 @@ import {
   AiProviderError,
   AiRateLimitError,
   AiToolCall,
+  AiUsage,
 } from './providers/ai-provider';
 
 export const AI_PROVIDER = Symbol('AI_PROVIDER');
@@ -81,8 +82,16 @@ export class AiService {
   ) {}
 
   async status(userId: string, now = new Date()) {
-    const usedToday = await this.usedToday(userId, now);
+    const today = await this.usage
+      .findOne({ userId: new Types.ObjectId(userId), day: saoPauloDayKey(now) })
+      .lean()
+      .exec();
+    const usedToday = today?.count ?? 0;
     return {
+      tokensToday: {
+        input: today?.inputTokens ?? 0,
+        output: today?.outputTokens ?? 0,
+      },
       configured: this.provider.configured,
       provider: this.provider.name,
       model: this.provider.model,
@@ -164,6 +173,9 @@ export class AiService {
     let answer = '';
     const tools: string[] = [];
     let proposal: CoachProposal | null = null;
+    const tokens: AiUsage = { inputTokens: 0, outputTokens: 0 };
+    let answeredBy = this.provider.name;
+    let rounds = 0;
 
     try {
       const system = await this.systemPrompt(userId, input, now);
@@ -176,6 +188,7 @@ export class AiService {
 
       for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
         const last = round === MAX_TOOL_ROUNDS;
+        rounds = round + 1;
         let roundText = '';
         let calls: AiToolCall[] = [];
         for await (const event of this.provider.chat(convo, toolDefs, {
@@ -188,6 +201,10 @@ export class AiService {
             yield { type: 'delta', text: event.delta };
           } else if (event.type === 'tool_calls') {
             calls = event.calls;
+          } else if (event.type === 'done') {
+            tokens.inputTokens += event.usage?.inputTokens ?? 0;
+            tokens.outputTokens += event.usage?.outputTokens ?? 0;
+            answeredBy = event.provider ?? answeredBy;
           }
         }
         answer += roundText;
@@ -253,7 +270,20 @@ export class AiService {
       content: answer.trim().slice(0, 8000),
       tools,
       proposal,
+      inputTokens: tokens.inputTokens,
+      outputTokens: tokens.outputTokens,
+      provider: answeredBy,
     });
+    this.logger.log(
+      `tokens ${answeredBy}: entrada=${tokens.inputTokens} saída=${tokens.outputTokens} rodadas=${rounds}`,
+    );
+    if (tokens.inputTokens || tokens.outputTokens)
+      await this.usage
+        .updateOne(
+          { userId: uid, day },
+          { $inc: { inputTokens: tokens.inputTokens, outputTokens: tokens.outputTokens } },
+        )
+        .exec();
     if (proposal)
       yield { type: 'proposal', proposal: this.proposalView(String(saved._id), proposal) };
     yield { type: 'done', messageId: String(saved._id) };
