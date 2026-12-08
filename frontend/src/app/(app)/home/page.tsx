@@ -14,6 +14,7 @@ import {
   useTodayCalendar,
   useWeeklyCalendar,
 } from "@/hooks/useCalendar";
+import { useProgram } from "@/hooks/useProgram";
 import { useProgressionSummary } from "@/hooks/useProgression";
 import { useTrainingSheet } from "@/hooks/useTrainingSheet";
 import { authService } from "@/services/authService";
@@ -21,6 +22,7 @@ import { DayOfWeek, Exercise } from "@/types";
 import WrongDayModal from "../training-plan/[dayOfWeek]/components/WrongDayModal";
 
 import HomeHeader from "./components/HomeHeader";
+import ProgramHome from "./components/ProgramHome";
 import SessionHistory from "./components/SessionHistory";
 import TodayPreview from "./components/TodayPreview";
 import WeekStrip from "./components/WeekStrip";
@@ -54,6 +56,10 @@ export default function HomePage() {
   const monthly = useMonthlyCalendar(now.getFullYear(), now.getMonth() + 1);
   const progression = useProgressionSummary();
   const sheet = useTrainingSheet();
+  const program = useProgram();
+  // Modo programa (opt-in): a tela inicial mostra a fila do programa; a ficha
+  // semanal continua intacta e volta quando o modo é desligado.
+  const programActive = program.data?.active === true;
   const [selectedDow, setSelectedDow] = useState<DayOfWeek | null>(null);
   const [showWrongDayModal, setShowWrongDayModal] = useState(false);
 
@@ -151,12 +157,21 @@ export default function HomePage() {
             onLogout={logout}
           />
           <StyledBody>
+            {programActive ? (
+              <ProgramHome />
+            ) : (
+            <>
             <StyledCard>
               <StyledCalendarHeader>
                 <StyledMonthLabel>{monthLabelCapitalized}</StyledMonthLabel>
-                <StyledPlanLink onClick={() => router.push("/training-plan")}>
-                  Ver plano
-                </StyledPlanLink>
+                <span style={{ display: "flex", gap: 12 }}>
+                  <StyledPlanLink onClick={() => router.push("/program")}>
+                    Modo programa
+                  </StyledPlanLink>
+                  <StyledPlanLink onClick={() => router.push("/training-plan")}>
+                    Ver plano
+                  </StyledPlanLink>
+                </span>
               </StyledCalendarHeader>
               <WeekStrip
                 weekly={weeklyData}
@@ -242,6 +257,8 @@ export default function HomePage() {
                   }
                 />
               </StyledCard>
+            )}
+            </>
             )}
           </StyledBody>
         </StyledPage>

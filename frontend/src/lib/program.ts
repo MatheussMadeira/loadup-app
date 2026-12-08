@@ -192,3 +192,60 @@ export function buildLocalSession(input: {
 export function workoutTitle(name: string): string {
   return /^treino\b/i.test(name.trim()) ? name.trim() : `Treino ${name.trim()}`;
 }
+
+/**
+ * Séries do exercício como o plano da semana pede. No deload o backend já
+ * cortou as séries de trabalho (ceil(séries × 0,6)); aqui só mostra o corte.
+ */
+export function plannedSeriesLabel(exercise: {
+  series: unknown[];
+  groupId?: string;
+  rounds?: number;
+  originalRounds?: number;
+  plannedWorkingSets?: number;
+  originalWorkingSets?: number;
+}): string {
+  if (exercise.groupId && exercise.rounds) {
+    const reduced = exercise.originalRounds !== undefined && exercise.originalRounds > exercise.rounds;
+    return `${exercise.rounds} voltas${reduced ? ` (de ${exercise.originalRounds})` : ""}`;
+  }
+  const total = exercise.series.length;
+  const label = `${total} ${total === 1 ? "série" : "séries"}`;
+  const { plannedWorkingSets: planned, originalWorkingSets: original } = exercise;
+  return planned !== undefined && original !== undefined && original > planned
+    ? `${label} (trabalho ${planned} de ${original})`
+    : label;
+}
+
+/**
+ * Sessão de hoje para a tela inicial: a do cache (pode ser a local, iniciada
+ * sem rede) vale se for de hoje e de um treino do programa; senão, a que veio
+ * no /program/next.
+ */
+export function homeSession(
+  cached: TrainingSession | undefined,
+  fromNext: TrainingSession | null | undefined,
+  today: string,
+): TrainingSession | null {
+  if (cached?.workoutId && cached.date.slice(0, 10) === today) return cached;
+  return fromNext ?? null;
+}
+
+/** Valor de uma série em uma linha: "40 kg × 10 rep", "45 s", "200 m · 16 kg". */
+export function recordValueText(record: {
+  weight?: number;
+  repsCompleted?: number;
+  durationSec?: number;
+  distanceM?: number;
+}): string {
+  if (record.repsCompleted !== undefined && record.repsCompleted !== null) {
+    return `${record.weight ?? 0} kg × ${record.repsCompleted} rep`;
+  }
+  const amount =
+    record.durationSec !== undefined
+      ? `${record.durationSec} s`
+      : record.distanceM !== undefined
+        ? `${record.distanceM} m`
+        : "—";
+  return record.weight ? `${amount} · ${record.weight} kg` : amount;
+}

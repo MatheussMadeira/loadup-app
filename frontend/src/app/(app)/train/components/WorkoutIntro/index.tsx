@@ -12,6 +12,7 @@ import {
   StyledStatIcon,
   StyledBottomBar,
   StyledDayName,
+  StyledDaySubtitle,
   StyledExerciseList,
   StyledExerciseName,
   StyledExerciseRow,
@@ -36,6 +37,9 @@ interface WorkoutIntroProps {
   sheetDay: TrainingDay;
   onBack: () => void;
   onStart: () => void;
+  /** Modo programa: nome do treino e o rótulo do ciclo no lugar do dia. */
+  title?: string;
+  subtitle?: string;
 }
 
 export default function WorkoutIntro({
@@ -43,6 +47,8 @@ export default function WorkoutIntro({
   sheetDay,
   onBack,
   onStart,
+  title,
+  subtitle,
 }: WorkoutIntroProps) {
   const exercises = sheetDay.exercises;
   const totalExercises = exercises.length;
@@ -67,7 +73,8 @@ export default function WorkoutIntro({
       </StyledTopBar>
 
       <StyledHero>
-        <StyledDayName>{DAY_FULL[dayOfWeek]}</StyledDayName>
+        <StyledDayName>{title ?? DAY_FULL[dayOfWeek]}</StyledDayName>
+        {subtitle && <StyledDaySubtitle>{subtitle}</StyledDaySubtitle>}
         <StyledHeroChips>
           {uniqueMuscles.map((muscle) => (
             <MuscleChip key={muscle} muscleGroup={muscle} />
@@ -112,7 +119,9 @@ export default function WorkoutIntro({
               </StyledExerciseNumber>
               <StyledExerciseName>{exercise.name}</StyledExerciseName>
               <StyledExerciseSeries>
-                {exercise.series.length}x
+                {exercise.groupId && exercise.rounds
+                  ? `${exercise.rounds} voltas`
+                  : `${exercise.series.length}x`}
               </StyledExerciseSeries>
             </StyledExerciseRow>
           ))}

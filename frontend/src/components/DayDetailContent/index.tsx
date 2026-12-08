@@ -1,6 +1,7 @@
 "use client";
 
 import { strings } from "@/constants/strings";
+import { recordValueText } from "@/lib/program";
 import { DayRecord, Exercise } from "@/types";
 
 import {
@@ -88,10 +89,7 @@ export default function DayDetailContent({
                       ] ?? s.seriesType}
                     </StyledSetType>
                     <StyledSetValue>
-                      {strings.sessionHistory.weightReps(
-                        s.weight,
-                        s.repsCompleted,
-                      )}
+                      {recordValueText(s)}
                     </StyledSetValue>
                     <StyledSetMeta>
                       {strings.sessionHistory.restLabel(s.restTime)}

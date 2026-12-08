@@ -87,6 +87,13 @@ export const StyledDayName = styled.h1`
   color: ${({ theme }) => theme.colors.onSurface};
 `;
 
+export const StyledDaySubtitle = styled.p`
+  margin: 0;
+  font-size: ${({ theme }) => theme.typography.titleMedium.fontSize};
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.primary};
+`;
+
 export const StyledHeroChips = styled.div`
   display: flex;
   flex-wrap: wrap;

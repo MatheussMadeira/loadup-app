@@ -4,9 +4,11 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import PageTransition from "@/components/PageTransition";
+import { useProgram } from "@/hooks/useProgram";
 import { useTodaySession } from "@/hooks/useSession";
 import { useTrainingSheet } from "@/hooks/useTrainingSheet";
 
+import ProgramTrain from "./components/ProgramTrain";
 import RestAlertsModal from "./components/RestAlertsModal";
 import SessionView from "./components/SessionView";
 import WorkoutIntro from "./components/WorkoutIntro";
@@ -14,6 +16,13 @@ import { StyledDayCardSkeleton, StyledPage } from "./styles";
 import { type AppView, todayDayOfWeek } from "./utils";
 
 export default function TrainPage() {
+  const program = useProgram();
+  if (program.isLoading && !program.data) return <TrainSkeleton />;
+  // Sem programa (ou sem rede e sem cache dele): a ficha semanal, como sempre.
+  return program.data?.active ? <ProgramTrain /> : <SheetTrain />;
+}
+
+function SheetTrain() {
   const router = useRouter();
   const [view, setView] = useState<AppView>("tabs");
 
@@ -82,6 +91,10 @@ export default function TrainPage() {
     );
   }
 
+  return <TrainSkeleton />;
+}
+
+function TrainSkeleton() {
   return (
     <PageTransition>
       <StyledPage>

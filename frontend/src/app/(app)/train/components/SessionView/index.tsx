@@ -8,7 +8,10 @@ import { CheckCircle2, MinusCircle, Pause } from "lucide-react";
 import { toast } from "sonner";
 
 import { COMPLETE_REJECTED_TOAST_ID } from "@/hooks/useOfflineSync";
+import { isLocalSessionId } from "@/lib/localSession";
+import { executionOrder } from "@/lib/program";
 import { SessionHasRejectedRecordsError } from "@/lib/recordQueue";
+import { programService } from "@/services/programService";
 
 import { strings } from "@/constants/strings";
 import {
@@ -19,7 +22,16 @@ import {
   useTodaySession,
 } from "@/hooks/useSession";
 import MuscleChip from "@/components/MuscleChip";
-import { DayOfWeek, PlateauAlert, RepRangeAlert, Series, SeriesType, TrainingDay } from "@/types";
+import {
+  DayOfWeek,
+  Exercise,
+  PlateauAlert,
+  RepRangeAlert,
+  Series,
+  SeriesType,
+  SessionRatings,
+  TrainingDay,
+} from "@/types";
 import { trainingSheetService } from "@/services/trainingSheetService";
 import { progressionService } from "@/services/progressionService";
 import { actionAlert as actionPlateauAlert } from "@/services/plateauService";
@@ -28,6 +40,7 @@ import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { usePlateauExerciseSet } from "@/hooks/usePlateauExerciseSet";
 import { resolveDisplayValue } from "@/lib/resolveDisplayValue";
 import PlateauAlertSheet from "../PlateauAlertSheet";
+import RatingsSheet from "../RatingsSheet";
 import RepRangeAlertSheet from "../RepRangeAlertSheet";
 
 import { DAY_FULL, findLastSameTypeRecord, todayIso } from "../../utils";
@@ -75,6 +88,12 @@ interface SessionViewProps {
   dayOfWeek: DayOfWeek;
   sheetDay: TrainingDay | undefined;
   onBack: () => void;
+  /**
+   * Modo programa: o treino vem do programa (sheetDay montado a partir dele),
+   * as sugestões de peso vão para o treino e as três notas são pedidas ao
+   * concluir.
+   */
+  program?: { workoutId: string; title: string; boxingToday?: boolean };
 }
 
 const SERIES_TYPE_LABEL: Record<SeriesType, string> = {
@@ -94,6 +113,7 @@ export default function SessionView({
   dayOfWeek,
   sheetDay,
   onBack,
+  program,
 }: SessionViewProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -109,8 +129,10 @@ export default function SessionView({
     stopRestTimer,
   } = useRestTimer();
 
-  const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0);
-  const [currentSeriesIndex, setCurrentSeriesIndex] = useState(0);
+  // Posição na ordem de execução (série por série; num circuito, volta por volta).
+  const [stepIndex, setStepIndex] = useState(0);
+  const [showRatings, setShowRatings] = useState(false);
+  const lastRatingsRef = useRef<SessionRatings>({});
   const [showEditDrawer, setShowEditDrawer] = useState(false);
   const [showRestTimer, setShowRestTimer] = useState(false);
   const [restDuration, setRestDuration] = useState(0);
@@ -149,11 +171,13 @@ export default function SessionView({
   const hasInitialized = useRef(false);
 
   useEffect(() => {
+    // Modo programa: a sessão nasce no início do treino, nunca pela ficha.
+    if (program) return;
     if (session.isError && !createAttempted) {
       setCreateAttempted(true);
       createSession.mutate(todayIso());
     }
-  }, [session.isError, createAttempted, createSession]);
+  }, [session.isError, createAttempted, createSession, program]);
 
   const sessionData = session.data;
   const exercises = useMemo(
@@ -161,6 +185,10 @@ export default function SessionView({
     [sheetDay?.exercises],
   );
   const totalSeries = exercises.reduce((acc, ex) => acc + ex.series.length, 0);
+  const steps = useMemo(() => executionOrder(exercises), [exercises]);
+  const step = steps[stepIndex];
+  const currentExerciseIndex = step?.exerciseIndex ?? 0;
+  const currentSeriesIndex = step?.seriesIndex ?? 0;
 
   const loggedCount = useMemo(() => {
     if (!sessionData) return 0;
@@ -189,20 +217,14 @@ export default function SessionView({
 
     hasInitialized.current = true;
 
-    for (let exIdx = 0; exIdx < exercises.length; exIdx++) {
-      const exercise = exercises[exIdx];
-      for (let sIdx = 0; sIdx < exercise.series.length; sIdx++) {
-        const isLogged = sessionData.records?.some(
-          (r) => r.exerciseName === exercise.name && r.seriesOrder === sIdx + 1,
-        );
-        if (!isLogged) {
-          setCurrentExerciseIndex(exIdx);
-          setCurrentSeriesIndex(sIdx);
-          return;
-        }
-      }
-    }
-  }, [sessionData, exercises, isReadOnly]);
+    const firstPending = steps.findIndex(({ exerciseIndex, seriesIndex }) => {
+      const exercise = exercises[exerciseIndex];
+      return !sessionData.records?.some(
+        (r) => r.exerciseName === exercise.name && r.seriesOrder === seriesIndex + 1,
+      );
+    });
+    if (firstPending !== -1) setStepIndex(firstPending);
+  }, [sessionData, exercises, steps, isReadOnly]);
   const completeSession = useCompleteSession(sessionData?._id ?? "");
   const startSession = useStartSession(sessionData?._id ?? "");
   const pauseSession = usePauseSession(sessionData?._id ?? "");
@@ -225,7 +247,9 @@ export default function SessionView({
     const sessionId = sessionData?._id;
     if (!sessionId || isReadOnly) return;
 
-    startSessionRef.current();
+    // Sessão local (início ainda na fila): o cronômetro do servidor começa
+    // quando ela ganhar o id real e este efeito rodar de novo.
+    if (!isLocalSessionId(sessionId)) startSessionRef.current();
     void acquireWakeLock();
 
     const handleVisibility = () => {
@@ -309,9 +333,16 @@ export default function SessionView({
   // a última série chega ao servidor antes do session.completed). Sem rede,
   // fica guardada e o usuário segue para a tela de concluído.
   const handleConclude = useCallback(
-    (force = false) => {
+    (force = false, ratings?: SessionRatings) => {
+      // Modo programa: as três notas antes de concluir.
+      if (program && ratings === undefined) {
+        setShowRatings(true);
+        return;
+      }
+      if (ratings) lastRatingsRef.current = ratings;
+      const hasRatings = ratings && Object.keys(ratings).length > 0;
       completeSession.mutate(
-        { status: "completed", force },
+        { status: "completed", force, ...(hasRatings && { ratings }) },
         {
           onSuccess: (outcome) => {
             if (outcome.kind === "queued") {
@@ -346,7 +377,7 @@ export default function SessionView({
                   duration: 15000,
                   action: {
                     label: "Concluir assim mesmo",
-                    onClick: () => handleConclude(true),
+                    onClick: () => handleConclude(true, program ? lastRatingsRef.current : undefined),
                   },
                 },
               );
@@ -357,7 +388,27 @@ export default function SessionView({
         },
       );
     },
-    [completeSession, router],
+    [completeSession, router, program],
+  );
+
+  // Peso sugerido das séries de trabalho: no treino do programa (pela ordem
+  // da série no plano) ou no dia da ficha semanal.
+  const saveSuggestedWeight = useCallback(
+    (exercise: Exercise, newWeight: number, markAsNew = false) => {
+      const orders = Array.from(
+        new Set(
+          exercise.series
+            .map((s, idx) => ({ type: s.type, order: program ? (s.order ?? idx + 1) : idx + 1 }))
+            .filter((s) => s.type === "working")
+            .map((s) => s.order),
+        ),
+      );
+      const updates = orders.map((seriesOrder) => ({ seriesOrder, suggestedWeight: newWeight }));
+      return program
+        ? programService.setWorkoutSuggestedWeight(program.workoutId, exercise._id, updates, markAsNew)
+        : trainingSheetService.bulkUpdateSuggestedWeight(dayOfWeek, exercise._id, updates, markAsNew);
+    },
+    [program, dayOfWeek],
   );
 
   const handleDismissRest = useCallback(() => {
@@ -380,23 +431,11 @@ export default function SessionView({
       if (!alert) return;
 
       const exercise = exercises.find((ex) => ex.name === alert.exerciseName);
-      if (exercise) {
-        const workingSeriesOrders = exercise.series
-          .map((s, idx) => ({ type: s.type, seriesOrder: idx + 1 }))
-          .filter((s) => s.type === "working");
-        await trainingSheetService.bulkUpdateSuggestedWeight(
-          dayOfWeek,
-          exercise._id,
-          workingSeriesOrders.map(({ seriesOrder }) => ({
-            seriesOrder,
-            suggestedWeight: newWeight,
-          })),
-        );
-      }
+      if (exercise) await saveSuggestedWeight(exercise, newWeight);
 
       advanceEndOfSessionQueue();
     },
-    [endOfSessionAlerts, exercises, dayOfWeek, advanceEndOfSessionQueue],
+    [endOfSessionAlerts, exercises, saveSuggestedWeight, advanceEndOfSessionQueue],
   );
 
   const handleAlertDismiss = useCallback(() => {
@@ -447,13 +486,12 @@ export default function SessionView({
 
       setResolvedNextWeight(null);
 
-      const hasMoreSeries = currentSeriesIndex < exercise.series.length - 1;
-      const hasMoreExercises = currentExerciseIndex < exercises.length - 1;
-
-      if (!hasMoreSeries && !hasMoreExercises) {
+      const nextStep = steps[stepIndex + 1];
+      if (!nextStep) {
         handleConclude();
         return;
       }
+      const nextExercise = exercises[nextStep.exerciseIndex];
 
       const withRest = restTime > 0;
 
@@ -465,21 +503,13 @@ export default function SessionView({
         startRestTimer(restTime, null);
       }
 
-      const nextTarget = hasMoreSeries
-        ? {
-            exerciseName: exercise.name,
-            muscleGroup: exercise.muscleGroup,
-            isNewExercise: false,
-            series: exercise.series[currentSeriesIndex + 1],
-            seriesOrder: currentSeriesIndex + 2,
-          }
-        : {
-            exerciseName: exercises[currentExerciseIndex + 1].name,
-            muscleGroup: exercises[currentExerciseIndex + 1].muscleGroup,
-            isNewExercise: true,
-            series: exercises[currentExerciseIndex + 1].series[0],
-            seriesOrder: 1,
-          };
+      const nextTarget = {
+        exerciseName: nextExercise.name,
+        muscleGroup: nextExercise.muscleGroup,
+        isNewExercise: nextStep.exerciseIndex !== currentExerciseIndex,
+        series: nextExercise.series[nextStep.seriesIndex],
+        seriesOrder: nextStep.seriesIndex + 1,
+      };
 
       try {
         let lastWeight: number | null = null;
@@ -492,14 +522,16 @@ export default function SessionView({
           );
           // Só serve de fallback se for da MESMA série (type) — senão o peso
           // de um aquecimento vaza pra prévia de uma série de trabalho.
-          const previousRecord = hasMoreSeries
-            ? findLastSameTypeRecord(
-                sessionData?.records,
-                exercise.name,
-                nextTarget.series.type,
-                nextTarget.seriesOrder,
-              )
-            : null;
+          // Num circuito, a volta anterior do mesmo exercício também conta.
+          const previousRecord =
+            nextStep.seriesIndex > 0
+              ? findLastSameTypeRecord(
+                  sessionData?.records,
+                  nextExercise.name,
+                  nextTarget.series.type,
+                  nextTarget.seriesOrder,
+                )
+              : null;
 
           lastWeight = await resolveLastWeight(
             nextTarget.exerciseName,
@@ -527,17 +559,13 @@ export default function SessionView({
 
         // Avanca so no fim: com descanso, isso acontece escondido atras do
         // overlay; sem descanso, e a transicao direta pra proxima serie.
-        if (hasMoreSeries) {
-          setCurrentSeriesIndex((prev) => prev + 1);
-        } else {
-          setCurrentExerciseIndex((prev) => prev + 1);
-          setCurrentSeriesIndex(0);
-        }
+        setStepIndex((prev) => prev + 1);
       }
     },
     [
       currentExerciseIndex,
-      currentSeriesIndex,
+      steps,
+      stepIndex,
       exercises,
       sessionData,
       handleConclude,
@@ -562,17 +590,8 @@ export default function SessionView({
         if (newWeight != null) {
           const exercise = exercises[currentExerciseIndex];
           if (exercise) {
-            const workingSeriesOrders = exercise.series
-              .map((s, idx) => ({ type: s.type, seriesOrder: idx + 1 }))
-              .filter((s) => s.type === "working")
-              .map(({ seriesOrder }) => ({ seriesOrder, suggestedWeight: newWeight }));
             await Promise.all([
-              trainingSheetService.bulkUpdateSuggestedWeight(
-                dayOfWeek,
-                exercise._id,
-                workingSeriesOrders,
-                true,
-              ),
+              saveSuggestedWeight(exercise, newWeight, true),
               actionPlateauAlert(pending.alert._id, newWeight),
             ]);
           }
@@ -582,7 +601,7 @@ export default function SessionView({
         setIsAdvancing(false);
       }
     },
-    [pendingPlateauAlert, exercises, currentExerciseIndex, dayOfWeek, advanceAfterSeries],
+    [pendingPlateauAlert, exercises, currentExerciseIndex, saveSuggestedWeight, advanceAfterSeries],
   );
 
   const handleSeriesConclude = async () => {
@@ -682,6 +701,7 @@ export default function SessionView({
         <StyledExerciseFocus>
           <StyledSeriesTypeBadgeFocus>
             {SERIES_TYPE_LABEL[currentSeries.type]}
+            {step?.round && ` · VOLTA ${step.round}/${step.rounds}`}
           </StyledSeriesTypeBadgeFocus>
           <StyledExerciseNameRow>
             <StyledExerciseNameFocus>
@@ -713,7 +733,8 @@ export default function SessionView({
             previousWeight={previousSeriesWeight}
             previousReps={previousSeriesReps}
             previousRestTime={previousSeriesRestTime}
-            dayOfWeek={dayOfWeek}
+            dayOfWeek={program ? undefined : dayOfWeek}
+            allowBodyweight={!!program}
           />
         </StyledExerciseFocus>
 
@@ -754,7 +775,7 @@ export default function SessionView({
           {!isReadOnly && (
             <StyledMenuBtn
               onClick={() => pauseSession.mutate()}
-              disabled={pauseSession.isPending}
+              disabled={pauseSession.isPending || isLocalSessionId(sessionData?._id)}
               aria-label="Pausar treino"
             >
               <Pause size={20} />
@@ -774,7 +795,7 @@ export default function SessionView({
         {isReadOnly && (
           <>
             <StyledExerciseNameFocus as="h1">
-              {DAY_FULL[dayOfWeek]}
+              {program?.title ?? DAY_FULL[dayOfWeek]}
             </StyledExerciseNameFocus>
           </>
         )}
@@ -881,6 +902,18 @@ export default function SessionView({
                   ? `${endOfSessionAlertTotal - endOfSessionAlerts.length + 1} de ${endOfSessionAlertTotal}`
                   : undefined
               }
+            />
+          )}
+
+          {showRatings && (
+            <RatingsSheet
+              boxingToday={program?.boxingToday}
+              busy={completeSession.isPending}
+              onCancel={() => setShowRatings(false)}
+              onSubmit={(ratings) => {
+                setShowRatings(false);
+                handleConclude(false, ratings);
+              }}
             />
           )}
 

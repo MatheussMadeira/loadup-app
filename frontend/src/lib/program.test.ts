@@ -127,3 +127,38 @@ describe("workoutTitle", () => {
     expect(workoutTitle("Treino B")).toBe("Treino B");
   });
 });
+
+describe("plannedSeriesLabel / homeSession", () => {
+  it("mostra o corte do deload", async () => {
+    const { plannedSeriesLabel } = await import("./program");
+    expect(plannedSeriesLabel({ series: [1, 2, 3], plannedWorkingSets: 2, originalWorkingSets: 3 })).toBe(
+      "3 séries (trabalho 2 de 3)",
+    );
+    expect(plannedSeriesLabel({ series: [1], plannedWorkingSets: 1, originalWorkingSets: 1 })).toBe("1 série");
+    expect(plannedSeriesLabel({ series: [1], groupId: "c", rounds: 2, originalRounds: 3 })).toBe("2 voltas (de 3)");
+  });
+
+  it("prefere a sessão local de hoje à do servidor", async () => {
+    const { homeSession, buildLocalSession } = await import("./program");
+    const local = buildLocalSession({
+      clientId: "abc12345",
+      userId: "u",
+      date: "2026-12-08",
+      workoutId: "w",
+      workoutName: "A",
+      createdAt: 0,
+    });
+    expect(homeSession(local, null, "2026-12-08")).toBe(local);
+    expect(homeSession(local, null, "2026-12-09")).toBeNull();
+    expect(homeSession({ ...local, workoutId: null }, null, "2026-12-08")).toBeNull();
+  });
+});
+
+describe("recordValueText", () => {
+  it("reps, tempo e distância", async () => {
+    const { recordValueText } = await import("./program");
+    expect(recordValueText({ weight: 40, repsCompleted: 10 })).toBe("40 kg × 10 rep");
+    expect(recordValueText({ durationSec: 45 })).toBe("45 s");
+    expect(recordValueText({ distanceM: 200, weight: 16 })).toBe("200 m · 16 kg");
+  });
+});

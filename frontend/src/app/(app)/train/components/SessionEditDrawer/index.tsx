@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { strings } from "@/constants/strings";
 import { useUpdateRecord, useDeleteRecord } from "@/hooks/useSession";
+import { recordValueText } from "@/lib/program";
 import { Exercise, LoggedSet, TrainingSession } from "@/types";
 import { SERIES_ABBR, SERIES_COLOR } from "../../utils";
 import { useScrollLock } from "@/hooks/useScrollLock";
@@ -265,10 +266,7 @@ export default function SessionEditDrawer({
                           </EditFieldsRow>
                         ) : (
                           <SeriesStats>
-                            <SeriesStatItem>{record.weight} kg</SeriesStatItem>
-                            <SeriesStatItem>
-                              {record.repsCompleted} reps
-                            </SeriesStatItem>
+                            <SeriesStatItem>{recordValueText(record)}</SeriesStatItem>
                             <SeriesStatItem>
                               {record.restTime}s
                             </SeriesStatItem>
@@ -298,14 +296,17 @@ export default function SessionEditDrawer({
                             </>
                           ) : (
                             <>
-                              <IconBtn
-                                type="button"
-                                onClick={() => handleEditClick(record)}
-                                disabled={isBusy}
-                                aria-label={strings.common.ariaEditSet}
-                              >
-                                <Pencil size={14} />
-                              </IconBtn>
+                              {/* A edição só muda carga, reps e descanso: não serve para série de tempo/distância. */}
+                              {record.repsCompleted !== undefined && (
+                                <IconBtn
+                                  type="button"
+                                  onClick={() => handleEditClick(record)}
+                                  disabled={isBusy}
+                                  aria-label={strings.common.ariaEditSet}
+                                >
+                                  <Pencil size={14} />
+                                </IconBtn>
+                              )}
                               <IconBtn
                                 type="button"
                                 $variant="danger"

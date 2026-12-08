@@ -37,8 +37,11 @@ export interface DayRecord {
   exerciseName: string;
   seriesType: string;
   seriesOrder: number;
-  weight: number;
-  repsCompleted: number;
+  /** Ausentes numa série só de tempo ou distância (modo programa). */
+  weight?: number;
+  repsCompleted?: number;
+  durationSec?: number;
+  distanceM?: number;
   restTime: number;
 }
 
