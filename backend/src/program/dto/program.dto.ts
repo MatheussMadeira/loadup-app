@@ -120,6 +120,67 @@ export class UpsertProgramDto {
   weeklySessionTarget?: number;
 }
 
+/**
+ * Atualização parcial do programa (MCP update_program): só os campos
+ * enviados mudam. Sem programa ainda, rotation é obrigatória.
+ */
+export class UpdateProgramDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(60)
+  name?: string;
+
+  @IsOptional()
+  @raw()
+  @IsString()
+  @Matches(DATE_ONLY, { message: 'startDate deve ser YYYY-MM-DD' })
+  startDate?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  cycleWeeks?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  @ValidateNested({ each: true })
+  @Type(() => ProgramWeekDto)
+  weeks?: ProgramWeekDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_PROGRAM_WORKOUTS)
+  @IsMongoId({ each: true })
+  rotation?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_PROGRAM_WORKOUTS)
+  @IsMongoId({ each: true })
+  optional?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => ProgramRestRuleDto)
+  restRules?: ProgramRestRuleDto[];
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(14)
+  weeklySessionTarget?: number;
+}
+
 /** Liga/desliga o modo programa sem apagar nada. */
 export class SetProgramActiveDto {
   @IsBoolean()

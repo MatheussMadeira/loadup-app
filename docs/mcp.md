@@ -59,6 +59,10 @@ Regras:
 | `update_workout_exercise` | altera um exercício (só os campos enviados) | escrita, idempotente |
 | `remove_workout_exercise` | tira um exercício do treino | **destrutiva** |
 | `delete_workout` | apaga um treino (recusa se estiver no programa) | **destrutiva** |
+| `replace_exercise` | troca um exercício mantendo posição, séries, circuito e "principal" (sem a carga do antigo; o histórico dele fica) | **destrutiva** (pede confirmação) |
+| `reorder_workout_exercises` | reordena os exercícios do treino (os `_id` de todos, na ordem nova) | escrita, idempotente |
+| `update_program` | cria ou altera o programa: fila, opcionais, semanas com RIR e deload, meta semanal, regras de descanso entre pares. Parcial: só o que vier muda; listas enviadas substituem as atuais | **destrutiva** (pede confirmação), idempotente |
+| `create_program_from_sheet` | um treino por dia de treino da ficha, na ordem dela, no fim da fila (sem programa, cria um e liga o modo programa) | escrita |
 | `get_history` | sessões, séries e notas num intervalo | leitura |
 | `get_progress` | evolução de um exercício (melhor série, e1RM, ciclos) | leitura |
 | `get_weekly_sets_by_muscle` | séries por músculo na semana (alvo 10–12) | leitura |
@@ -72,6 +76,8 @@ Regras:
 
 - Entrada inválida e erros de negócio voltam como resultado com `isError: true`, com o `code` da API no texto (ex.: `WORKOUT_NOT_FOUND: Treino não encontrado`). Assim o Claude pode corrigir e tentar de novo.
 - Ferramenta desconhecida é erro JSON-RPC `-32602`.
+
+**Montar o programa pela IA:** crie os treinos (`create_workout`, ou `create_program_from_sheet` para partir da ficha), depois `update_program` com `rotation` (obrigatória na primeira vez), `optional`, `cycleWeeks` + `weeks` (`volumeMultiplier` 0.6 = deload; `rirMin`/`rirMax` null = sem alvo), `weeklySessionTarget` e `restRules` (`[]` = nenhuma). Mudar `cycleWeeks` sem mandar `weeks` mantém as semanas que já existem. Erros próprios: `PROGRAM_ROTATION_REQUIRED` (sem programa e sem fila) e `INVALID_PROGRAM` (semanas, RIR, treino repetido, fila com mais de 20).
 
 As séries de um treino planejado não têm `side`: o lado vale para a série registrada. No plano, use `perSide` no exercício ou na série.
 

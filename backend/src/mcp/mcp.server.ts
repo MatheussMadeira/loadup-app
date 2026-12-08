@@ -6,7 +6,7 @@ import { callTool, listTools } from './mcp.tools';
 /**
  * Servidor MCP (fase 3) sobre o SDK oficial (@modelcontextprotocol/sdk).
  *
- * Usa o Server de baixo nível em vez do McpServer porque as 18 ferramentas
+ * Usa o Server de baixo nível em vez do McpServer porque as ferramentas
  * já têm JSON Schema próprio e validação pelos DTOs da API (mcp.tools.ts);
  * o McpServer exigiria reescrever tudo em zod. Um servidor por requisição:
  * o transporte é sem sessão (ver McpController).

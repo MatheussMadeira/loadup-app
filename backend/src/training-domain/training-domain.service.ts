@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ExerciseCatalogService, CustomExerciseInput } from '../exercise-catalog/exercise-catalog.service';
 import { HistoryService } from '../progression/history.service';
-import { ProgramService } from '../program/program.service';
+import { ProgramInput, ProgramService } from '../program/program.service';
 import { SuggestionService } from '../program/suggestion.service';
 import {
   ReplaceExerciseInput,
@@ -68,6 +68,30 @@ export class TrainingDomainService {
   /** Cada dia de treino da ficha semanal vira um treino, na ordem da ficha. */
   createWorkoutsFromSheet(userId: string) {
     return this.workouts.createWorkoutsFromSheet(userId);
+  }
+
+  /** O programa do usuário (ativo ou não), ou null. */
+  getProgram(userId: string) {
+    return this.program.getProgram(userId);
+  }
+
+  /** Atualização parcial do programa (cria com a fila, se ainda não existir). */
+  updateProgram(userId: string, data: Partial<ProgramInput>) {
+    return this.program.updateProgram(userId, data);
+  }
+
+  /**
+   * Treinos a partir da ficha semanal, postos no fim da fila do programa
+   * (cria o programa com eles, se ainda não existir).
+   */
+  async createProgramFromSheet(userId: string) {
+    const created = await this.workouts.createWorkoutsFromSheet(userId);
+    const ids = created.map((w) => String(w._id));
+    const current = await this.program.getProgram(userId);
+    const program = await this.program.updateProgram(userId, {
+      rotation: [...(current?.rotation.map(String) ?? []), ...ids],
+    });
+    return { workouts: created, program };
   }
 
   addExerciseToWorkout(userId: string, workoutId: string, data: WorkoutExerciseInput) {

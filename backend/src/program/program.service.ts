@@ -10,6 +10,7 @@ import {
   addSaoPauloDays,
   getSaoPauloStartOfDayUtc,
   parseSaoPauloDay,
+  saoPauloDayKey,
 } from '../common/utils/timezone.util';
 import {
   TrainingSession,
@@ -20,6 +21,7 @@ import { TrainingSessionService } from '../training-session/training-session.ser
 import { Workout, WorkoutDocument, workoutLabel } from '../workouts/workout.schema';
 import { Activity, ActivityDocument, ActivityType } from './activity.schema';
 import { DEFAULT_WEEKLY_SESSION_TARGET, Program, ProgramDocument } from './program.schema';
+import { MAX_PROGRAM_WORKOUTS } from './dto/program.dto';
 import { saoPauloWeekStart } from '../progression/week-streak';
 import { buildQueue, CycleInfo, cycleInfo, cutRecommendation, QueueWorkout, weekSummary } from './program.insights';
 import {
@@ -118,6 +120,48 @@ export class ProgramService {
         { upsert: true, new: true, runValidators: true },
       )
       .exec();
+  }
+
+  /**
+   * Atualização parcial (MCP update_program): o que não vier fica como está.
+   * Mudar cycleWeeks sem mandar weeks mantém as semanas que existem (as novas
+   * entram sem RIR e sem deload). Sem programa ainda: rotation obrigatória,
+   * startDate padrão hoje e o modo programa liga.
+   */
+  async updateProgram(userId: string, data: Partial<ProgramInput>, now = new Date()) {
+    const current = await this.getProgram(userId);
+    if (!current && !data.rotation?.length) {
+      throw new BadRequestException({ message: 'Para criar o programa, informe a fila (rotation)', code: 'PROGRAM_ROTATION_REQUIRED' });
+    }
+    const rotation = data.rotation ?? current!.rotation.map(String);
+    if (rotation.length > MAX_PROGRAM_WORKOUTS) {
+      throw new BadRequestException({ message: `A fila tem no máximo ${MAX_PROGRAM_WORKOUTS} treinos`, code: 'INVALID_PROGRAM' });
+    }
+    const cycleWeeks = data.cycleWeeks ?? current?.cycleWeeks ?? DEFAULT_WEEKS.length;
+    let weeks: ProgramInput['weeks'] = data.weeks;
+    if (!weeks && current) {
+      const byWeek = new Map((current.weeks as WeekPlan[]).map((w) => [w.week, w]));
+      weeks = Array.from({ length: cycleWeeks }, (_, i) => {
+        const w = byWeek.get(i + 1);
+        return w
+          ? { week: w.week, rirMin: w.rirMin ?? null, rirMax: w.rirMax ?? null, volumeMultiplier: w.volumeMultiplier }
+          : { week: i + 1, rirMin: null, rirMax: null, volumeMultiplier: 1 };
+      });
+    }
+    return this.upsertProgram(userId, {
+      name: data.name ?? current?.name,
+      startDate: data.startDate ?? saoPauloDayKey(current?.startDate ?? getSaoPauloStartOfDayUtc(now)),
+      cycleWeeks,
+      weeks,
+      rotation,
+      optional: data.optional ?? current?.optional.map(String) ?? [],
+      restRules:
+        data.restRules ??
+        current?.restRules.map((r) => ({ workoutIds: r.workoutIds.map(String), minHours: r.minHours })) ??
+        [],
+      active: data.active ?? current?.active ?? true,
+      weeklySessionTarget: data.weeklySessionTarget ?? current?.weeklySessionTarget ?? DEFAULT_WEEKLY_SESSION_TARGET,
+    });
   }
 
   private resolveWeeks(cycleWeeks: number, weeks?: ProgramInput['weeks']): WeekPlan[] {

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'crypto';
 import { MCP_TOOLS } from '../src/mcp/mcp.tools';
-import { bearer, closeTestApp, createTestApp, registerUser, TestContext, TestUser } from './utils/test-app';
+import { bearer, closeTestApp, createSheetWithExercise, createTestApp, registerUser, TestContext, TestUser } from './utils/test-app';
 
 /** Fase 3: OAuth do conector (descoberta, registro, PKCE, tokens) e o servidor /mcp. */
 describe('Fase 3: MCP (e2e)', () => {
@@ -209,7 +209,66 @@ describe('Fase 3: MCP (e2e)', () => {
       expect(json(await call(token, 'list_workouts'))).toEqual([]);
     });
 
+    it('monta o programa pela IA: update_program, replace_exercise, reorder e create_program_from_sheet', async () => {
+      const user = await registerUser(ctx);
+      const { access_token: token } = await connect(user);
+      const ids: string[] = [];
+      for (const name of ['P1', 'P2', 'P3']) {
+        ids.push(json(await call(token, 'create_workout', {
+          name,
+          exercises: [
+            { exercise: 'Agachamento livre', sets: [{ repsMin: 4, repsMax: 6, load: 100, rir: 2 }] },
+            { exercise: 'Remada curvada', sets: [{ reps: 8 }] },
+          ],
+        }))._id);
+      }
+
+      const needsRotation = await call(token, 'update_program', { weeklySessionTarget: 4 });
+      expect(needsRotation).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('PROGRAM_ROTATION_REQUIRED') }] });
+
+      const created = json(await call(token, 'update_program', {
+        rotation: [ids[0], ids[1]],
+        optional: [ids[2]],
+        cycleWeeks: 3,
+        weeks: [
+          { week: 1, rirMin: 3, volumeMultiplier: 1 },
+          { week: 2, rirMin: 1, rirMax: 2, volumeMultiplier: 1 },
+          { week: 3, rirMin: null, volumeMultiplier: 0.6 },
+        ],
+        restRules: [{ workoutIds: [ids[0], ids[1]], minHours: 48 }],
+        weeklySessionTarget: 4,
+      }));
+      expect(created).toMatchObject({ active: true, cycleWeeks: 3, weeklySessionTarget: 4, rotation: [ids[0], ids[1]], optional: [ids[2]] });
+      expect(created.weeks[0]).toMatchObject({ week: 1, rirMin: 3, rirMax: 3 });
+
+      // Parcial: só a meta e o ciclo mudam; as semanas que existem ficam.
+      const partial = json(await call(token, 'update_program', { cycleWeeks: 4, restRules: [] }));
+      expect(partial).toMatchObject({ weeklySessionTarget: 4, rotation: [ids[0], ids[1]], restRules: [] });
+      expect(partial.weeks.map((w: { volumeMultiplier: number }) => w.volumeMultiplier)).toEqual([1, 1, 0.6, 1]);
+      expect((await call(token, 'update_program', { restRules: [{ workoutIds: [ids[0]], minHours: 48 }] })).isError).toBe(true);
+
+      const workout = json(await call(token, 'get_workout', { workoutId: ids[0] }));
+      const [squat, row] = workout.exercises;
+      const swapped = json(await call(token, 'replace_exercise', { workoutId: ids[0], exerciseId: squat._id, newExercise: 'Agachamento búlgaro' }));
+      expect(swapped.exercise).toMatchObject({ name: 'Agachamento búlgaro', order: 1 });
+      expect(swapped.exercise.series[0]).toMatchObject({ repsMin: 4, repsMax: 6, rirTarget: 2 });
+      expect((await call(token, 'replace_exercise', { workoutId: ids[0], exerciseId: squat._id })).isError).toBe(true);
+
+      const reordered = json(await call(token, 'reorder_workout_exercises', { workoutId: ids[0], exerciseOrder: [row._id, swapped.exercise._id] }));
+      expect(reordered.exercises.map((e: { name: string }) => e.name)).toEqual(['Remada curvada', 'Agachamento búlgaro']);
+      expect((await call(token, 'reorder_workout_exercises', { workoutId: ids[0], exerciseOrder: [row._id] })).isError).toBe(true);
+
+      await createSheetWithExercise(ctx, user.token);
+      const fromSheet = json(await call(token, 'create_program_from_sheet'));
+      expect(fromSheet.workouts.map((w: { name: string }) => w.name)).toEqual(['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']);
+      expect(fromSheet.program.rotation).toHaveLength(9);
+      expect(fromSheet.program.rotation.slice(0, 2)).toEqual([ids[0], ids[1]]);
+
+      expect(Object.fromEntries(MCP_TOOLS.map((t) => [t.name, t.annotations.destructiveHint]))).toMatchObject({ update_program: true, replace_exercise: true, reorder_workout_exercises: false, create_program_from_sheet: false });
+    });
+
     it('toda ferramenta tem schema de objeto e anotações coerentes', () => {
+      expect(MCP_TOOLS).toHaveLength(22);
       for (const tool of MCP_TOOLS) {
         expect(tool.inputSchema).toMatchObject({ type: 'object' });
         expect(tool.annotations.readOnlyHint && tool.annotations.destructiveHint).toBe(false);

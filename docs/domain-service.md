@@ -495,6 +495,17 @@ Peso do corpo sobe 1 rep (a carga extra fica). Distância e tempo sobem o increm
 
 Leitura do modo programa, também na camada. Todas usam o fuso de São Paulo.
 
+### `updateProgram(userId, { name?, startDate?, cycleWeeks?, weeks?, rotation?, optional?, restRules?, active?, weeklySessionTarget? }): Promise<Program>`
+
+Atualização parcial do programa (a ferramenta MCP `update_program`). O que não vier fica como está; listas enviadas substituem as atuais. Mudar `cycleWeeks` sem `weeks` mantém as semanas existentes (as novas entram sem RIR e sem deload). Sem programa ainda: `rotation` obrigatória, `startDate` padrão hoje, modo programa ligado. Valida como o `PUT /program`.
+
+- **REST:** não tem rota própria (o app usa `PUT /program`, que substitui tudo).
+- **Erros:** `PROGRAM_ROTATION_REQUIRED` (400), `INVALID_PROGRAM` (400: semanas, RIR, treino repetido, fila com mais de 20), `WORKOUT_NOT_FOUND` (404).
+
+### `createProgramFromSheet(userId): Promise<{ workouts; program }>`
+
+`createWorkoutsFromSheet` e, em seguida, os treinos criados no fim da fila (sem programa: cria um com eles, ligado). Ferramenta MCP `create_program_from_sheet`.
+
 ### `getQueue(userId): Promise<Queue>`
 
 Cada treino do programa com o estado. A regra de descanso é **aviso forte, não trava**: começar antes pede confirmação na tela.

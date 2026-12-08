@@ -5,11 +5,12 @@ import { MEASURE_TYPES } from '../common/exercise/measure-type';
 import { toPlain } from '../common/interceptors/transform.interceptor';
 import { SERIES_TYPES } from '../common/series/series-type';
 import { ListCatalogQueryDto } from '../exercise-catalog/dto/catalog.dto';
-import { DateQueryDto, ListRangeQueryDto, WeekQueryDto } from '../program/dto/program.dto';
+import { DateQueryDto, ListRangeQueryDto, MAX_PROGRAM_WORKOUTS, UpdateProgramDto, WeekQueryDto } from '../program/dto/program.dto';
 import { TrainingDomainService } from '../training-domain/training-domain.service';
 import { workoutLabel } from '../workouts/workout.schema';
 import {
   CreateWorkoutDto,
+  ReplaceWorkoutExerciseDto,
   UpdateWorkoutDto,
   UpdateWorkoutExerciseDto,
   WorkoutExerciseDto,
@@ -100,6 +101,50 @@ const object = (properties: Record<string, JsonSchema>, required: string[] = [])
   properties,
   ...(required.length && { required }),
 });
+
+const WORKOUT_IDS = (description: string): JsonSchema => ({
+  type: 'array',
+  maxItems: MAX_PROGRAM_WORKOUTS,
+  uniqueItems: true,
+  items: id('Id do treino.'),
+  description,
+});
+
+const PROGRAM_PROPS: Record<string, JsonSchema> = {
+  name: { type: 'string', minLength: 1, maxLength: 60, description: 'Nome do programa.' },
+  startDate: day('Início da semana 1 do ciclo (YYYY-MM-DD, SP). Padrão: o atual; sem programa, hoje.'),
+  cycleWeeks: { type: 'integer', minimum: 1, maximum: 12, description: 'Semanas por ciclo. Mudar sem mandar weeks mantém as semanas existentes (as novas entram sem RIR e sem deload).' },
+  weeks: {
+    type: 'array',
+    maxItems: 12,
+    description: 'Todas as semanas do ciclo (1 a cycleWeeks, uma vez cada). volumeMultiplier < 1 = deload (0.6 é o padrão: séries de trabalho × 0,6, mesma carga). rirMin/rirMax null = sem RIR alvo.',
+    items: object(
+      {
+        week: { type: 'integer', minimum: 1, maximum: 12 },
+        rirMin: { type: ['integer', 'null'], minimum: 0, maximum: 10 },
+        rirMax: { type: ['integer', 'null'], minimum: 0, maximum: 10, description: 'Padrão: igual a rirMin.' },
+        volumeMultiplier: { type: 'number', minimum: 0.1, maximum: 2, description: '1 = normal; 0.6 = deload.' },
+      },
+      ['week', 'volumeMultiplier'],
+    ),
+  },
+  rotation: WORKOUT_IDS('A fila, na ordem (ids de list_workouts). Substitui a fila inteira. Obrigatória se o programa ainda não existe.'),
+  optional: WORKOUT_IDS('Treinos opcionais (fora da fila). Substitui a lista inteira.'),
+  restRules: {
+    type: 'array',
+    maxItems: 30,
+    description: 'Regras de descanso: intervalo mínimo entre dois treinos. Substitui todas; [] = nenhuma regra. É aviso, não trava.',
+    items: object(
+      {
+        workoutIds: { type: 'array', minItems: 2, maxItems: 2, items: id('Id do treino.'), description: 'O par de treinos.' },
+        minHours: { type: 'integer', minimum: 1, maximum: 168 },
+      },
+      ['workoutIds', 'minHours'],
+    ),
+  },
+  weeklySessionTarget: { type: 'integer', minimum: 1, maximum: 14, description: 'Meta de treinos por semana (seg–dom).' },
+  active: { type: 'boolean', description: 'Liga/desliga o modo programa (desligado = ficha semanal).' },
+};
 
 // ---- Validação com os DTOs
 
@@ -287,6 +332,68 @@ export const MCP_TOOLS: McpTool[] = [
     inputSchema: object({ workoutId: id('Id do treino.') }, ['workoutId']),
     annotations: write('Apagar treino', true, true),
     run: (domain, userId, args) => domain.deleteWorkout(userId, requireId(args, 'workoutId')),
+  },
+  {
+    name: 'update_program',
+    description:
+      'Cria ou altera o programa: fila de treinos (ordem), opcionais, semanas do ciclo com RIR alvo e deload, meta semanal e regras de descanso entre pares de treinos. Só os campos enviados mudam; listas enviadas substituem as atuais. Sem programa ainda, informe rotation (o modo programa liga). Mostre o que vai mudar e confirme com o usuário antes.',
+    inputSchema: object(PROGRAM_PROPS),
+    annotations: write('Alterar programa', true, true),
+    async run(domain, userId, args) {
+      return domain.updateProgram(userId, await check(UpdateProgramDto, args));
+    },
+  },
+  {
+    name: 'replace_exercise',
+    description:
+      'Troca um exercício do treino (pelo _id interno de get_workout) por outro, mantendo a posição, as séries, o circuito e o "principal". A carga sugerida não passa (era do antigo); o histórico do antigo continua guardado. Novo exercício pelo nome (fora do catálogo vira personalizado) ou pelo id. Confirme com o usuário antes.',
+    inputSchema: object(
+      {
+        workoutId: id('Id do treino.'),
+        exerciseId: { type: 'string', description: '_id do exercício a trocar, dentro do treino (get_workout).' },
+        newExercise: { type: 'string', minLength: 1, maxLength: 80, description: 'Nome do novo exercício.' },
+        newExerciseId: id('Ou o id do novo exercício (list_exercises).'),
+        muscleGroup: { type: 'string', minLength: 1, maxLength: 40, description: 'Grupo muscular do novo; padrão: o do catálogo.' },
+      },
+      ['workoutId', 'exerciseId'],
+    ),
+    annotations: write('Trocar exercício', true),
+    async run(domain, userId, args) {
+      const dto = await check(ReplaceWorkoutExerciseDto, {
+        exercise: args.newExercise,
+        exerciseId: args.newExerciseId,
+        muscleGroup: args.muscleGroup,
+      });
+      return domain.replaceWorkoutExercise(userId, requireId(args, 'workoutId'), requireId(args, 'exerciseId'), dto);
+    },
+  },
+  {
+    name: 'reorder_workout_exercises',
+    description: 'Reordena os exercícios de um treino: os _id de TODOS os exercícios (get_workout), na ordem nova. Séries e cargas não mudam.',
+    inputSchema: object(
+      {
+        workoutId: id('Id do treino.'),
+        exerciseOrder: { type: 'array', minItems: 1, maxItems: 30, uniqueItems: true, items: { type: 'string' }, description: 'Os _id de todos os exercícios, na ordem nova.' },
+      },
+      ['workoutId', 'exerciseOrder'],
+    ),
+    annotations: write('Reordenar exercícios', false, true),
+    async run(domain, userId, args) {
+      const dto = await check(UpdateWorkoutDto, { exerciseOrder: args.exerciseOrder });
+      if (!dto.exerciseOrder?.length) throw new ToolInputError('exerciseOrder é obrigatório');
+      return domain.updateWorkout(userId, requireId(args, 'workoutId'), { exerciseOrder: dto.exerciseOrder });
+    },
+  },
+  {
+    name: 'create_program_from_sheet',
+    description:
+      'Cria um treino para cada dia de treino da ficha semanal (com exercícios), na ordem da ficha: nome do dia ("Segunda"...), rótulos A, B, C... e as mesmas séries. Os treinos entram no fim da fila do programa (sem programa, cria um com eles e liga o modo programa). A ficha não muda.',
+    inputSchema: object({}),
+    annotations: write('Criar programa a partir da ficha'),
+    async run(domain, userId) {
+      const { workouts, program } = await domain.createProgramFromSheet(userId);
+      return { workouts: workouts.map((w) => workoutSummary(w.toObject())), program };
+    },
   },
   {
     name: 'get_history',
