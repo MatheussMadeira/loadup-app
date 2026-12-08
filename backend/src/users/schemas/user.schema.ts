@@ -1,6 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
 
+export const THEME_PREFERENCES = ['dark', 'light', 'system'] as const;
+export type ThemePreference = (typeof THEME_PREFERENCES)[number];
+
 export type UserDocument = User & Document;
 
 @Schema({ timestamps: true })
@@ -20,6 +23,10 @@ export class User {
 
   @Prop({ default: false })
   isPublic: boolean;
+
+  /** Aparência do app (fase R). Só o próprio usuário vê: fora de PUBLIC_USER_FIELDS. */
+  @Prop({ type: String, enum: THEME_PREFERENCES, default: 'dark' })
+  themePreference: ThemePreference;
 
   createdAt: Date;
   updatedAt: Date;

@@ -2,11 +2,13 @@ import { Injectable, ConflictException, NotFoundException } from '@nestjs/common
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import * as bcrypt from 'bcrypt';
-import { User, UserDocument } from './schemas/user.schema';
+import { ThemePreference, User, UserDocument } from './schemas/user.schema';
 import { escapeRegex } from '../common/utils/regex.util';
 
 /** Campos de User que podem sair numa resposta da API. */
 export const PUBLIC_USER_FIELDS = '_id name isPublic createdAt';
+/** O próprio perfil: os públicos mais email e preferências. */
+export const OWN_USER_FIELDS = `${PUBLIC_USER_FIELDS} email themePreference`;
 
 export { escapeRegex };
 
@@ -48,16 +50,26 @@ export class UsersService {
       .exec();
   }
 
-  async updateProfile(userId: string, data: { name?: string; isPublic?: boolean }) {
+  async getOwnProfile(userId: string) {
+    const user = await this.userModel.findById(userId).select(OWN_USER_FIELDS).exec();
+    if (!user) throw new NotFoundException('User not found');
+    return user;
+  }
+
+  async updateProfile(
+    userId: string,
+    data: { name?: string; isPublic?: boolean; themePreference?: ThemePreference },
+  ) {
     // Monta o $set campo a campo: mesmo que um campo extra passe pelo DTO no
     // futuro, ele não chega ao banco.
-    const update: { name?: string; isPublic?: boolean } = {};
+    const update: { name?: string; isPublic?: boolean; themePreference?: ThemePreference } = {};
     if (data.name !== undefined) update.name = data.name;
     if (data.isPublic !== undefined) update.isPublic = data.isPublic;
+    if (data.themePreference !== undefined) update.themePreference = data.themePreference;
 
     const user = await this.userModel
-      .findByIdAndUpdate(userId, { $set: update }, { new: true })
-      .select(PUBLIC_USER_FIELDS)
+      .findByIdAndUpdate(userId, { $set: update }, { new: true, runValidators: true })
+      .select(OWN_USER_FIELDS)
       .exec();
     if (!user) throw new NotFoundException('User not found');
     return user;

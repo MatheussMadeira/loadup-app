@@ -37,6 +37,32 @@ describe('C1 PATCH /users/me (e2e)', () => {
     expect(JSON.stringify(res.body)).not.toMatch(/\$2[aby]\$/); // nenhum hash bcrypt
   });
 
+  it('guarda a aparência no perfil e devolve só ao próprio usuário', async () => {
+    const me0 = await ctx.http().get('/users/me').set(bearer(user.token)).expect(200);
+    expect(me0.body).toMatchObject({ _id: user.id, email: user.email, themePreference: 'dark' });
+    expect(me0.body).not.toHaveProperty('passwordHash');
+
+    const res = await ctx
+      .http()
+      .patch('/users/me')
+      .set(bearer(user.token))
+      .send({ themePreference: 'light' })
+      .expect(200);
+    expect(res.body.themePreference).toBe('light');
+
+    const me = await ctx.http().get('/users/me').set(bearer(user.token)).expect(200);
+    expect(me.body.themePreference).toBe('light');
+
+    const other = await registerUser(ctx);
+    const pub = await ctx.http().get(`/users/${user.id}/profile`).set(bearer(other.token)).expect(200);
+    expect(pub.body).not.toHaveProperty('themePreference');
+    expect(pub.body).not.toHaveProperty('email');
+  });
+
+  it('GET /users/me exige token', async () => {
+    await ctx.http().get('/users/me').expect(401);
+  });
+
   it.each([
     ['email', { email: 'hacker@evil.com' }],
     ['passwordHash', { passwordHash: '$2b$12$abcdefghijklmnopqrstuv' }],
@@ -57,6 +83,7 @@ describe('C1 PATCH /users/me (e2e)', () => {
     ['name longo demais', { name: 'x'.repeat(61) }],
     ['name não-string', { name: 123 }],
     ['isPublic não-boolean', { isPublic: 'sim' }],
+    ['tema desconhecido', { themePreference: 'ocean' }],
   ])('valida %s com 400', async (_case, body) => {
     await ctx.http().patch('/users/me').set(bearer(user.token)).send(body).expect(400);
   });

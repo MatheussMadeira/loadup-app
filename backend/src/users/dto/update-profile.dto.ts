@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsString, Length } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, Length } from 'class-validator';
+import { THEME_PREFERENCES, ThemePreference } from '../schemas/user.schema';
 
 /**
  * Único formato aceito por PATCH /users/me. Qualquer outro campo (email,
@@ -21,4 +22,9 @@ export class UpdateProfileDto {
   @Transform(({ obj, key }) => obj[key])
   @IsBoolean()
   isPublic?: boolean;
+
+  @IsOptional()
+  @Transform(({ obj, key }) => obj[key])
+  @IsIn(THEME_PREFERENCES)
+  themePreference?: ThemePreference;
 }

@@ -34,6 +34,12 @@ export class UsersController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('me')
+  async getMe(@CurrentUser('id') userId: string) {
+    return this.usersService.getOwnProfile(userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Patch('me')
   async updateProfile(@CurrentUser('id') userId: string, @Body() body: UpdateProfileDto) {
     return this.usersService.updateProfile(userId, body);
