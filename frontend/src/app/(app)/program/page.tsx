@@ -512,7 +512,7 @@ export default function ProgramSettingsPage() {
                 <StyledHint>É um aviso forte na tela inicial, não uma trava.</StyledHint>
               </StyledCard>
 
-              <StyledSaveBar>
+              <StyledSaveBar className="lu-glass">
                 {error && form.rotation.length > 0 && <StyledError>{error}</StyledError>}
                 <StyledPrimaryBtn type="button" disabled={!!error || busy || (!!existing && !dirty)} onClick={() => save()}>
                   {upsert.isPending
