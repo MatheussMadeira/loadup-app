@@ -251,7 +251,7 @@ const Avatar = styled.div`
   align-items: center;
   justify-content: center;
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 16px;
   flex-shrink: 0;
 `;
@@ -317,7 +317,7 @@ const EmptyState = styled.div`
 
 const EmptyTitle = styled.p`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 20px;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.onSurface};

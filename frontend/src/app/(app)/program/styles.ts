@@ -30,7 +30,7 @@ export const StyledBackBtn = styled.button`
 export const StyledTitle = styled.h1`
   font-family: var(--font-barlow), sans-serif;
   font-size: ${({ theme }) => theme.typography.displayLarge.fontSize};
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.onSurface};
 `;

@@ -35,7 +35,7 @@ const StyledWrapper = styled.div`
 `;
 
 const StyledMessage = styled.p`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: ${({ theme }) => theme.typography.titleMedium.fontSize};
   font-weight: 700;
   color: ${({ theme }) => theme.colors.error};
@@ -48,7 +48,7 @@ const StyledButton = styled.button`
   background-color: ${({ theme }) => theme.colors.primary};
   color: ${({ theme }) => theme.colors.onPrimary};
   border-radius: ${({ theme }) => theme.borderRadius.pill};
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: ${({ theme }) => theme.typography.labelLarge.fontSize};
   font-weight: 600;
   letter-spacing: 0.08em;

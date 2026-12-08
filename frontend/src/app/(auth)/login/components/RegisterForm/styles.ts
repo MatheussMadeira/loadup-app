@@ -97,7 +97,7 @@ export const StyledSubmitButton = styled.button`
   color: #ffffff;
   box-shadow: 0 0 24px rgba(59, 130, 246, 0.4);
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 17px;
   text-transform: uppercase;
   letter-spacing: 0.08em;

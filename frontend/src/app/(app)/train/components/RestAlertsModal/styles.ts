@@ -73,8 +73,8 @@ export const StyledIconWrapper = styled.div`
 `;
 
 export const StyledTitle = styled.h2`
-  font-family: "Barlow Condensed", Inter, sans-serif;
-  font-weight: 900;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
   font-size: 22px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -83,7 +83,7 @@ export const StyledTitle = styled.h2`
 `;
 
 export const StyledMessage = styled.p`
-  font-family: Inter, sans-serif;
+  font-family: var(--lu-font-body);
   font-size: 14px;
   color: ${({ theme }) => theme.colors.onSurfaceMuted};
   line-height: 1.5;
@@ -103,7 +103,7 @@ export const StyledDismissBtn = styled.button`
   border: 1.5px solid ${({ theme }) => theme.colors.outlineVariant};
   background: transparent;
   color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-weight: 700;
   font-size: 14px;
   text-transform: uppercase;
@@ -124,8 +124,8 @@ export const StyledConfirmBtn = styled.button`
   border: none;
   background: ${({ theme }) => theme.colors.primary};
   color: ${({ theme }) => theme.colors.onPrimary};
-  font-family: "Barlow Condensed", Inter, sans-serif;
-  font-weight: 900;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
   font-size: 16px;
   text-transform: uppercase;
   letter-spacing: 0.06em;

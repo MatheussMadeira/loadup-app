@@ -303,7 +303,7 @@ const SaveBtn = styled.button`
 
 const PageTitle = styled.h1`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 28px;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.onSurface};
@@ -488,7 +488,7 @@ const EmptyState = styled.div`
 
 const EmptyTitle = styled.p`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 20px;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.onSurface};
@@ -546,7 +546,7 @@ const ModalIconWrapper = styled.div`
 
 const ModalTitle = styled.h2`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 22px;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.onSurface};
@@ -591,7 +591,7 @@ const ModalConfirmBtn = styled.button`
   background: ${({ theme }) => theme.colors.primary};
   color: ${({ theme }) => theme.colors.onPrimary};
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 15px;
   text-transform: uppercase;
   letter-spacing: 0.08em;

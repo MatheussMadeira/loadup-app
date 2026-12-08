@@ -78,10 +78,10 @@ export const StyledHero = styled.section`
 `;
 
 export const StyledDayName = styled.h1`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 4rem;
   line-height: 0.9;
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
   margin: 0;
   color: ${({ theme }) => theme.colors.onSurface};
@@ -130,7 +130,7 @@ export const StyledStatLabel = styled.span`
   color: ${({ theme }) => theme.colors.onSurfaceMuted};
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
 `;
 
 export const StyledStatValue = styled.span`
@@ -140,7 +140,7 @@ export const StyledStatValue = styled.span`
   font-size: 1rem;
   font-weight: 600;
   color: ${({ theme }) => theme.colors.onSurface};
-  font-family: Inter, sans-serif;
+  font-family: var(--lu-font-body);
 `;
 
 export const StyledExerciseSection = styled.section`
@@ -152,7 +152,7 @@ export const StyledExerciseSection = styled.section`
 `;
 
 export const StyledSectionLabel = styled.p`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -177,7 +177,7 @@ export const StyledExerciseRow = styled.div`
 `;
 
 export const StyledExerciseNumber = styled.span`
-  font-family: "Bebas Neue", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 1.5rem;
   font-weight: 700;
   color: ${({ theme }) => theme.colors.primaryText};
@@ -185,14 +185,14 @@ export const StyledExerciseNumber = styled.span`
 `;
 
 export const StyledExerciseName = styled.span`
-  font-family: Inter, sans-serif;
+  font-family: var(--lu-font-body);
   font-size: 1rem;
   font-weight: 600;
   color: ${({ theme }) => theme.colors.onSurface};
 `;
 
 export const StyledExerciseSeries = styled.span`
-  font-family: Inter, sans-serif;
+  font-family: var(--lu-font-body);
   font-size: ${({ theme }) => theme.typography.bodyMedium.fontSize};
   color: ${({ theme }) => theme.colors.onSurfaceMuted};
   text-align: right;
@@ -220,7 +220,7 @@ export const StyledBackLink = styled.button`
   background: none;
   border: none;
   color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  font-family: Inter, sans-serif;
+  font-family: var(--lu-font-body);
   font-size: ${({ theme }) => theme.typography.bodyMedium.fontSize};
   cursor: pointer;
   text-align: center;
@@ -234,9 +234,9 @@ export const StyledStartBtn = styled.button`
   color: ${({ theme }) => theme.colors.onPrimary};
   border: none;
   border-radius: 999px;
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 1rem;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   cursor: pointer;

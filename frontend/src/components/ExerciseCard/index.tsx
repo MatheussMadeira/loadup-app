@@ -68,7 +68,7 @@ const StyledHeader = styled.div`
 `;
 
 const StyledName = styled.h3`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: ${({ theme }) => theme.typography.titleMedium.fontSize};
   font-weight: 700;
   color: ${({ theme }) => theme.colors.onSurface};

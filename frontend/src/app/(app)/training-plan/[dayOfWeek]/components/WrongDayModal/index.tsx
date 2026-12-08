@@ -98,7 +98,7 @@ const IconWrapper = styled.div`
 
 const Title = styled.h2`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 22px;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.onSurface};

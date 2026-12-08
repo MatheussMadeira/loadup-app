@@ -139,7 +139,7 @@ export const NotifAvatar = styled.div`
   align-items: center;
   justify-content: center;
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 14px;
   flex-shrink: 0;
 `;

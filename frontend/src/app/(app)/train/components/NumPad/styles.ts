@@ -40,7 +40,7 @@ export const StyledNumPadHandle = styled.div`
 `;
 
 export const StyledNumPadHeader = styled.span`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
@@ -62,7 +62,7 @@ export const StyledNumPadDisplay = styled.div`
 `;
 
 export const StyledNumPadDisplayValue = styled.span`
-  font-family: "Bebas Neue", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 3.5rem;
   color: ${({ theme }) => theme.colors.onSurface};
   line-height: 1;
@@ -84,7 +84,7 @@ export const StyledNumPadKey = styled.button<{
   background: ${({ theme }) => theme.colors.surface};
   color: ${({ theme, $isBackspace }) =>
     $isBackspace ? theme.colors.onSurfaceMuted : theme.colors.onSurface};
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 1.6rem;
   font-weight: 700;
   display: grid;
@@ -108,7 +108,7 @@ export const StyledNumPadConfirmBtn = styled.button`
   border: none;
   background: ${({ theme }) => theme.colors.primary};
   color: ${({ theme }) => theme.colors.onPrimary};
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 1rem;
   font-weight: 700;
   text-transform: uppercase;

@@ -322,7 +322,7 @@ export const StyledSubmitBtn = styled.button`
   color: ${({ theme }) => theme.colors.onPrimary};
   font-family: var(--font-barlow), sans-serif;
   font-size: 17px;
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   cursor: pointer;

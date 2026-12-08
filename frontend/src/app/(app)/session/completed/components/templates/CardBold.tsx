@@ -124,7 +124,7 @@ const TopBar = styled.div`
 
 const Wordmark = styled.span`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 13px;
   letter-spacing: 0.14em;
   color: ${({ theme }) => theme.colors.primaryText};
@@ -132,7 +132,7 @@ const Wordmark = styled.span`
 
 const DoneBadge = styled.span`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 10px;
   letter-spacing: 0.14em;
   color: ${({ theme }) => theme.colors.success};
@@ -196,7 +196,7 @@ const PhotoText = styled.div`
 
 const PhotoDayName = styled.div`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 36px;
   color: #f8fafc;
   line-height: 0.88;

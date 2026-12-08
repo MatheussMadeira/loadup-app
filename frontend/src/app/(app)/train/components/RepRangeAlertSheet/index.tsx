@@ -214,8 +214,8 @@ const QueueLabel = styled.span`
 `;
 
 const SheetTitle = styled.span<{ $exceeded: boolean }>`
-  font-family: "Barlow Condensed", sans-serif;
-  font-weight: 900;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
   font-size: 22px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -317,7 +317,7 @@ const DismissBtn = styled.button`
   border: 1.5px solid ${({ theme }) => theme.colors.outlineVariant};
   background: transparent;
   color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  font-family: "Barlow Condensed", sans-serif;
+  font-family: var(--lu-font-display);
   font-weight: 700;
   font-size: 14px;
   text-transform: uppercase;
@@ -333,8 +333,8 @@ const ConfirmBtn = styled.button<{ $exceeded: boolean }>`
   border: none;
   background: ${({ theme }) => theme.colors.primary};
   color: ${({ theme }) => theme.colors.onPrimary};
-  font-family: "Barlow Condensed", sans-serif;
-  font-weight: 900;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
   font-size: 16px;
   text-transform: uppercase;
   letter-spacing: 0.06em;

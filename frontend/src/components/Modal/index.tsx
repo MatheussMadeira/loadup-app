@@ -135,7 +135,7 @@ const StyledCloseButton = styled.button`
 `;
 
 const StyledTitle = styled.h2`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: ${({ theme }) => theme.typography.titleLarge.fontSize};
   font-weight: 700;
   color: ${({ theme }) => theme.colors.onSurface};

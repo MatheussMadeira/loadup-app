@@ -121,7 +121,7 @@ export const StyledNameRow = styled.div`
 `;
 
 export const StyledDayName = styled.span`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 16px;
   font-weight: 700;
   color: ${({ theme }) => theme.colors.onSurface};
@@ -155,7 +155,7 @@ export const StyledControls = styled.div`
 `;
 
 export const StyledTypeBadge = styled.span<{ $training: boolean }>`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 11px;
   font-weight: 700;
   padding: 6px 12px;

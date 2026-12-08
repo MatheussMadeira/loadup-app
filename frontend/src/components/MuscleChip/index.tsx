@@ -18,7 +18,7 @@ const StyledChip = styled.span`
   border-radius: ${({ theme }) => theme.borderRadius.chip};
   background-color: ${({ theme }) => theme.colors.primaryContainer};
   color: ${({ theme }) => theme.colors.primaryText};
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: ${({ theme }) => theme.typography.labelSmall.fontSize};
   font-weight: 600;
   letter-spacing: 0.08em;

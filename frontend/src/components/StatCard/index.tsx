@@ -42,7 +42,7 @@ const StyledIcon = styled.span`
 `;
 
 const StyledValue = styled.span`
-  font-family: "Bebas Neue", Impact, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 28px;
   font-weight: 700;
   color: ${({ theme }) => theme.colors.onSurface};
@@ -52,7 +52,7 @@ const StyledValue = styled.span`
 `;
 
 const StyledUnit = styled.span`
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--lu-font-body);
   font-size: ${({ theme }) => theme.typography.labelSmall.fontSize};
   font-weight: 400;
   color: ${({ theme }) => theme.colors.onSurfaceMuted};
@@ -60,7 +60,7 @@ const StyledUnit = styled.span`
 `;
 
 const StyledLabel = styled.span`
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--lu-font-body);
   font-size: 11px;
   font-weight: 400;
   color: ${({ theme }) => theme.colors.onSurfaceMuted};

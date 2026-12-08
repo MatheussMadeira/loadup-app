@@ -169,7 +169,7 @@ export const StyledConcluirBtn = styled.button`
   cursor: pointer;
   font-family: var(--font-barlow), sans-serif;
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   display: flex;
@@ -193,7 +193,7 @@ export const StyledStartBtn = styled.button`
   cursor: pointer;
   font-family: var(--font-barlow), sans-serif;
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   display: flex;

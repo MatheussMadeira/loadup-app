@@ -76,7 +76,7 @@ export const StyledCardHeader = styled.div`
 export const StyledCardTitle = styled.h2`
   font-family: var(--font-barlow), sans-serif;
   font-size: ${({ theme }) => theme.typography.headlineMedium.fontSize};
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: -0.01em;
   color: ${({ theme }) => theme.colors.onSurface};

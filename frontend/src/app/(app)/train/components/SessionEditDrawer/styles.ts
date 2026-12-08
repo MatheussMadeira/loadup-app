@@ -55,8 +55,8 @@ export const SheetHeader = styled.div`
 `;
 
 export const SheetTitle = styled.span`
-  font-family: "Barlow Condensed", Inter, sans-serif;
-  font-weight: 900;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
   font-size: 20px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -107,7 +107,7 @@ export const ExerciseGroupHeader = styled.div`
 `;
 
 export const ExerciseGroupName = styled.h3`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 18px;
   font-weight: 800;
   color: ${({ theme }) => theme.colors.onSurface};

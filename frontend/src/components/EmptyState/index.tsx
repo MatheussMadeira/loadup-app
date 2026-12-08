@@ -42,15 +42,15 @@ const StyledWrapper = styled.div`
 `;
 
 const StyledTitle = styled.h3`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 24px;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: -0.02em;
   color: ${({ theme }) => theme.colors.onBackground};
 `;
 
 const StyledDescription = styled.p`
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--lu-font-body);
   font-size: ${({ theme }) => theme.typography.bodyMedium.fontSize};
   color: ${({ theme }) => theme.colors.onBackgroundMuted};
   max-width: 36rem;
@@ -62,7 +62,7 @@ const StyledButton = styled.button`
   background-color: ${({ theme }) => theme.colors.primary};
   color: ${({ theme }) => theme.colors.onPrimary};
   border-radius: ${({ theme }) => theme.borderRadius.pill};
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: ${({ theme }) => theme.typography.labelLarge.fontSize};
   font-weight: 600;
   letter-spacing: 0.08em;

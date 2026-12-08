@@ -32,7 +32,7 @@ export const StyledExNumCircle = styled.div`
 export const StyledExName = styled.h3`
   font-family: var(--font-barlow), sans-serif;
   font-size: 18px;
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.onSurface};
   flex: 1;

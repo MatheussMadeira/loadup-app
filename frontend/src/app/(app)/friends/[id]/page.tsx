@@ -386,7 +386,7 @@ const AvatarLarge = styled.div`
   align-items: center;
   justify-content: center;
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 26px;
   box-shadow: 0 0 32px rgba(59, 130, 246, 0.4);
   margin-bottom: 8px;
@@ -394,7 +394,7 @@ const AvatarLarge = styled.div`
 
 const HeroName = styled.h1`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 40px;
   line-height: 0.95;
   color: ${({ theme }) => theme.colors.onSurface};
@@ -616,7 +616,7 @@ const SheetHeader = styled.div`
 
 const SheetTitle = styled.h2`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 22px;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.onSurface};
@@ -801,7 +801,7 @@ const SheetConfirmBtn = styled.button`
   background: ${({ theme }) => theme.colors.primary};
   color: ${({ theme }) => theme.colors.onPrimary};
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 14px;
   text-transform: uppercase;
   letter-spacing: 0.08em;

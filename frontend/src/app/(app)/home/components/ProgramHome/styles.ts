@@ -27,7 +27,7 @@ export const StyledWorkoutName = styled.h2`
   font-family: var(--font-barlow), sans-serif;
   font-size: 2.6rem;
   line-height: 0.95;
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.onSurface};
 `;

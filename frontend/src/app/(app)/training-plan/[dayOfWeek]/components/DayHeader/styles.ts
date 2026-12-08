@@ -41,9 +41,9 @@ export const StyledBreadcrumb = styled.button`
 `;
 
 export const StyledTitle = styled.h1`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 2.6rem;
-  font-weight: 900;
+  font-weight: 800;
   line-height: 1.03;
   color: ${({ theme }) => theme.colors.onSurface};
   margin: 0;

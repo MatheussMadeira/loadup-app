@@ -126,9 +126,9 @@ const StyledHeader = styled.div`
 `;
 
 const StyledTitle = styled.h3`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: ${({ theme }) => theme.typography.headlineMedium.fontSize};
-  font-weight: 900;
+  font-weight: 800;
   color: ${({ theme }) => theme.colors.onSurface};
 `;
 
@@ -159,7 +159,7 @@ const StyledGrid = styled.div`
 `;
 
 const StyledWeekday = styled.span`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: ${({ theme }) => theme.typography.labelSmall.fontSize};
   font-weight: 600;
   color: ${({ theme }) => theme.colors.onSurfaceMuted};

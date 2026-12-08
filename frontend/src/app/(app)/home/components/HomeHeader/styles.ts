@@ -54,7 +54,7 @@ export const StyledGreetingSmall = styled.span`
 `;
 
 export const StyledGreetingName = styled.span`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 24px;
   font-weight: 700;
   color: ${({ theme }) => theme.colors.onSurface};

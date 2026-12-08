@@ -40,7 +40,7 @@ export const StyledWidgetIconWrap = styled.div`
 `;
 
 export const StyledWidgetTime = styled.span`
-  font-family: Inter, sans-serif;
+  font-family: var(--lu-font-body);
   font-size: 0.6875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
