@@ -67,7 +67,8 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     const json = subscription.toJSON();
     if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return;
 
-    const delaySeconds = Math.round((targetTime - Date.now()) / 1000);
+    // Teto do backend (1–3600 s, mesmo limite do descanso de uma série).
+    const delaySeconds = Math.min(3600, Math.round((targetTime - Date.now()) / 1000));
     if (delaySeconds <= 0) return;
 
     pushScheduledForRef.current = targetTime;

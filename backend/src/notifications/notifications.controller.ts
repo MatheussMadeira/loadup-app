@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt.guard';
 import { CancelPushDto } from './dto/cancel-push.dto';
 import { SchedulePushDto } from './dto/schedule-push.dto';
@@ -15,14 +16,14 @@ export class NotificationsController {
   }
 
   @Post('schedule')
-  schedule(@Body() dto: SchedulePushDto) {
-    this.svc.schedulePush(dto.subscription, dto.delaySeconds);
+  schedule(@CurrentUser('id') userId: string, @Body() dto: SchedulePushDto) {
+    this.svc.schedulePush(userId, dto.subscription, dto.delaySeconds);
     return { scheduled: true };
   }
 
   @Post('cancel')
-  cancel(@Body() dto: CancelPushDto) {
-    this.svc.cancelPush(dto.endpoint);
+  cancel(@CurrentUser('id') userId: string, @Body() dto: CancelPushDto) {
+    this.svc.cancelPush(userId, dto.endpoint);
     return { cancelled: true };
   }
 }
