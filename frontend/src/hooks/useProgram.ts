@@ -23,18 +23,10 @@ export const PROGRAM_KEY = ["program"] as const;
 export const PROGRAM_NEXT_KEY = ["program", "next"] as const;
 export const WORKOUTS_KEY = ["workouts"] as const;
 
-/**
- * O programa e o /program/next ficam no cache persistido por uma semana (o
- * padrão de 5 min tiraria do IndexedDB): é com eles que a tela abre dentro da
- * academia, sem sinal.
- */
-const OFFLINE_GC_MS = 7 * 24 * 60 * 60_000;
-
 export function useProgram() {
   return useQuery({
     queryKey: PROGRAM_KEY,
     queryFn: async () => (await programService.getProgram()).program,
-    gcTime: OFFLINE_GC_MS,
   });
 }
 
@@ -44,7 +36,6 @@ export function useProgramNext(enabled: boolean) {
     queryKey: PROGRAM_NEXT_KEY,
     queryFn: () => programService.getNext(),
     enabled,
-    gcTime: OFFLINE_GC_MS,
   });
 }
 

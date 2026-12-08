@@ -117,13 +117,16 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
 
     pushScheduledForRef.current = targetTime;
     persist();
-    void pushNotificationService.schedulePush(
-      {
-        endpoint: json.endpoint,
-        keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
-      },
-      delaySeconds,
-    );
+    // Sem rede o push não é agendado; o descanso segue e o som do app avisa.
+    pushNotificationService
+      .schedulePush(
+        {
+          endpoint: json.endpoint,
+          keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+        },
+        delaySeconds,
+      )
+      .catch(() => {});
   }, [isActive, targetTime, subscription, persist]);
 
   const cancelScheduledPush = useCallback(() => {
@@ -131,7 +134,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     pushScheduledForRef.current = null;
     persist();
     const endpoint = subscription?.toJSON().endpoint;
-    if (endpoint) void pushNotificationService.cancelPush(endpoint);
+    if (endpoint) pushNotificationService.cancelPush(endpoint).catch(() => {});
   }, [subscription, persist]);
 
   // Agenda o push assim que houver um ciclo ativo E a subscription estiver

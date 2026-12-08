@@ -8,6 +8,8 @@ import { CheckCircle2, MinusCircle, Pause } from "lucide-react";
 import { toast } from "sonner";
 
 import { COMPLETE_REJECTED_TOAST_ID } from "@/hooks/useOfflineSync";
+import { bestEffort } from "@/lib/bestEffort";
+import { chartLastWeight } from "@/lib/chartLastWeight";
 import { isLocalSessionId } from "@/lib/localSession";
 import { executionOrder } from "@/lib/program";
 import { SessionHasRejectedRecordsError } from "@/lib/recordQueue";
@@ -33,7 +35,6 @@ import {
   TrainingDay,
 } from "@/types";
 import { trainingSheetService } from "@/services/trainingSheetService";
-import { progressionService } from "@/services/progressionService";
 import { actionAlert as actionPlateauAlert } from "@/services/plateauService";
 import { NextExercisePreview, useRestTimer } from "@/context/RestTimerContext";
 import { useDelayedFlag } from "@/hooks/useDelayedFlag";
@@ -109,6 +110,9 @@ function waitFor(ms: number): Promise<null> {
   return new Promise((resolve) => setTimeout(() => resolve(null), ms));
 }
 
+const SUGGESTED_WEIGHT_NOT_SAVED =
+  "Não deu para salvar o novo peso sugerido agora (sem conexão?). O treino segue normalmente.";
+
 export default function SessionView({
   dayOfWeek,
   sheetDay,
@@ -173,11 +177,13 @@ export default function SessionView({
   useEffect(() => {
     // Modo programa: a sessão nasce no início do treino, nunca pela ficha.
     if (program) return;
-    if (session.isError && !createAttempted) {
+    // Só sem nada em cache: um refetch que falhou por rede no meio do treino
+    // também é isError, e aí a sessão já está na tela.
+    if (session.isError && !session.data && !createAttempted) {
       setCreateAttempted(true);
       createSession.mutate(todayIso());
     }
-  }, [session.isError, createAttempted, createSession, program]);
+  }, [session.isError, session.data, createAttempted, createSession, program]);
 
   const sessionData = session.data;
   const exercises = useMemo(
@@ -285,7 +291,7 @@ export default function SessionView({
 
   const isLoading =
     session.isLoading ||
-    (session.isError && !createAttempted) ||
+    (session.isError && !session.data && !createAttempted) ||
     createSession.isPending;
 
   const currentExercise = exercises[currentExerciseIndex];
@@ -431,7 +437,11 @@ export default function SessionView({
       if (!alert) return;
 
       const exercise = exercises.find((ex) => ex.name === alert.exerciseName);
-      if (exercise) await saveSuggestedWeight(exercise, newWeight);
+      if (exercise) {
+        await bestEffort(() => saveSuggestedWeight(exercise, newWeight), () =>
+          toast.error(SUGGESTED_WEIGHT_NOT_SAVED, { id: "suggested-weight-offline" }),
+        );
+      }
 
       advanceEndOfSessionQueue();
     },
@@ -455,18 +465,10 @@ export default function SessionView({
       });
       if (earlyResolved != null || !series) return earlyResolved;
 
-      let chartLastWeight: number | null = null;
-      try {
-        const chart = await queryClient.fetchQuery({
-          queryKey: ["progression", "chart", exerciseName, series.type],
-          queryFn: () => progressionService.getChart(exerciseName, series.type),
-        });
-        chartLastWeight = chart.chartData[chart.chartData.length - 1]?.weight ?? null;
-      } catch {
-        chartLastWeight = null;
-      }
+      // Do cache, ou da rede com teto de espera; sem rede, nem tenta.
+      const chartLast = await chartLastWeight(queryClient, exerciseName, series.type);
 
-      return resolveDisplayValue({ chartLast: chartLastWeight, previousInSession: previousWeight });
+      return resolveDisplayValue({ chartLast, previousInSession: previousWeight });
     },
     [queryClient],
   );
@@ -590,10 +592,14 @@ export default function SessionView({
         if (newWeight != null) {
           const exercise = exercises[currentExerciseIndex];
           if (exercise) {
-            await Promise.all([
-              saveSuggestedWeight(exercise, newWeight, true),
-              actionPlateauAlert(pending.alert._id, newWeight),
-            ]);
+            await bestEffort(
+              () =>
+                Promise.all([
+                  saveSuggestedWeight(exercise, newWeight, true),
+                  actionPlateauAlert(pending.alert._id, newWeight),
+                ]),
+              () => toast.error(SUGGESTED_WEIGHT_NOT_SAVED, { id: "suggested-weight-offline" }),
+            );
           }
         }
         await advanceAfterSeries(pending.restTime);

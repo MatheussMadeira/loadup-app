@@ -17,6 +17,8 @@ export function useSearchUsers(name: string) {
     queryFn: () => userService.search(name),
     enabled: name.trim().length >= 2,
     staleTime: 10000,
+    // Busca transitória: fora do cache em disco e da regra de 7 dias.
+    gcTime: 5 * 60 * 1000,
   });
 }
 

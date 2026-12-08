@@ -63,5 +63,7 @@ export function useExerciseSearchQuery(
     },
     enabled: !!((name && name.length >= 2) || (muscle && muscle !== "Todos")),
     staleTime: 5 * 60 * 1000,
+    // Busca transitória: fora do cache em disco e da regra de 7 dias.
+    gcTime: 5 * 60 * 1000,
   });
 }

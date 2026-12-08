@@ -93,7 +93,8 @@ export default function HomePage() {
   const isDone =
     isViewingToday &&
     (sessionStatus === "completed" || sessionStatus === "skipped");
-  const hasNoSheet = !sheet.isLoading && (sheet.error || !sheet.data);
+  // Com ficha em cache, um refetch que falhou (sem rede) não esconde a ficha.
+  const hasNoSheet = !sheet.isLoading && !sheet.data;
   const weeklyCompleted =
     weeklyData?.days.filter((d) => d.sessionStatus === "recorded").length ?? 0;
   const monthLabel = now.toLocaleDateString("pt-BR", {
@@ -196,7 +197,7 @@ export default function HomePage() {
                   ctaLabel={strings.home.noSheetCta}
                   onCta={() => router.push("/training-plan")}
                 />
-              ) : today.error ? (
+              ) : today.error && !today.data ? (
                 <EmptyState
                   title={strings.home.errorTitle}
                   ctaLabel={strings.home.errorRetry}

@@ -2,6 +2,7 @@
 
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import type { Query } from "@tanstack/react-query";
+import type { PersistedClient } from "@tanstack/react-query-persist-client";
 import { del, get, set } from "idb-keyval";
 
 const CACHE_KEY = "loadup-query-cache";
@@ -27,13 +28,49 @@ export const QUERY_CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
  */
 const TRANSIENT_KEYS = ["exerciseSearch", "users"];
 
+/**
+ * Vai para o disco toda query com dados, inclusive as que estão em erro.
+ * Antes só entrava "success": com a rede caindo no meio do treino, o refetch
+ * da sessão de hoje ou do programa falhava, a query virava erro e saía do
+ * IndexedDB na gravação seguinte. A Home aberta sem sinal ficava sem nada.
+ */
 export function shouldPersistQuery(query: Query): boolean {
-  if (query.state.status !== "success") return false;
+  if (query.state.data === undefined) return false;
 
   const root = query.queryKey[0];
   if (typeof root === "string" && TRANSIENT_KEYS.includes(root)) return false;
 
   return true;
+}
+
+/**
+ * O que vai para o disco é o último dado bom. Uma query que estava em erro
+ * (refetch sem rede) é gravada como sucesso, com os mesmos dados: ao reabrir,
+ * a tela não deve tratar o cache como falha, e o erro em si (um objeto que
+ * nem sobrevive ao JSON) não ajuda ninguém depois.
+ */
+export function toDiskState(client: PersistedClient): PersistedClient {
+  return {
+    ...client,
+    clientState: {
+      ...client.clientState,
+      queries: client.clientState.queries.map((q) =>
+        q.state.status === "error" && q.state.data !== undefined
+          ? {
+              ...q,
+              state: {
+                ...q.state,
+                status: "success" as const,
+                error: null,
+                fetchFailureReason: null,
+                fetchFailureCount: 0,
+                fetchStatus: "idle" as const,
+              },
+            }
+          : q,
+      ),
+    },
+  };
 }
 
 const noopStorage = {
@@ -72,6 +109,7 @@ export const queryPersister = createAsyncStoragePersister({
   storage: typeof window === "undefined" ? noopStorage : indexedDbStorage,
   key: CACHE_KEY,
   throttleTime: 1000,
+  serialize: (client) => JSON.stringify(toDiskState(client)),
 });
 
 /** Usado no logout — os dados em disco sao de um usuario que saiu. */
