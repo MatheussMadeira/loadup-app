@@ -14,3 +14,5 @@ export { Segmented } from "./Segmented";
 export { BigNumber, Card, DisplayTitle, Eyebrow, Screen, Skeleton, SrOnly } from "./primitives";
 export { ActionList } from "./ActionList";
 export type { ActionItem } from "./ActionList";
+export { ListCard } from "./ListCard";
+export type { ListRowProps } from "./ListCard";

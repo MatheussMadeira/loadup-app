@@ -97,14 +97,11 @@ const StyledTab = styled(Link)<{ $active: boolean }>`
   justify-content: center;
   gap: 3px;
   text-decoration: none;
-  color: ${({ $active }) => ($active ? "var(--lu-on-brand)" : "var(--lu-text-2)")};
-  background: ${({ $active }) => ($active ? "var(--lu-brand)" : "transparent")};
+  color: ${({ $active }) => ($active ? "var(--lu-brand-text)" : "var(--lu-text-2)")};
   font-family: var(--lu-font-body);
   font-size: var(--lu-text-nav, 11px);
   font-weight: 600;
-  transition:
-    background var(--lu-dur-tap) var(--lu-ease),
-    color var(--lu-dur-tap) var(--lu-ease);
+  transition: color var(--lu-dur-tap) var(--lu-ease);
   -webkit-tap-highlight-color: transparent;
 
   &:focus-visible {

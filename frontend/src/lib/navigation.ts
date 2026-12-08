@@ -10,8 +10,8 @@ export const NAV_TABS = [
 const TAB_ALIASES: Record<string, string[]> = {
   "/home": ["/training-plan", "/session"],
   "/queue": ["/program"],
-  "/progress": ["/history"],
-  "/profile": ["/friends"],
+  "/progress": [],
+  "/profile": ["/friends", "/history"],
 };
 
 /** Modo treino (Execução, Timer, Coach, Concluído): a barra some. */

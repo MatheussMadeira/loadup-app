@@ -16,7 +16,7 @@ describe("navegação", () => {
     expect(activeTab("/home")).toBe("/home");
     expect(activeTab("/training-plan/monday")).toBe("/home");
     expect(activeTab("/program/workouts/abc")).toBe("/queue");
-    expect(activeTab("/history")).toBe("/progress");
+    expect(activeTab("/history")).toBe("/profile");
     expect(activeTab("/friends")).toBe("/profile");
     expect(activeTab("/login")).toBeNull();
   });

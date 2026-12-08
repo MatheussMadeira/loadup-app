@@ -8,10 +8,12 @@ interface SegmentedProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   ariaLabel: string;
+  /** Seleção em limão (tema no Perfil). */
+  tone?: "neutral" | "brand";
 }
 
 /** Controle segmentado (tema, Carga/e1RM). radiogroup com setas. */
-export function Segmented<T extends string>({ options, value, onChange, ariaLabel }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ options, value, onChange, ariaLabel, tone = "neutral" }: SegmentedProps<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKeyDown = (event: React.KeyboardEvent, index: number) => {
     const delta = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
@@ -36,6 +38,7 @@ export function Segmented<T extends string>({ options, value, onChange, ariaLabe
             aria-checked={checked}
             tabIndex={checked ? 0 : -1}
             $checked={checked}
+            $brand={tone === "brand"}
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => onKeyDown(e, index)}
           >
@@ -55,14 +58,14 @@ const StyledGroup = styled.div`
   background: var(--lu-surface-2);
 `;
 
-const StyledOption = styled.button<{ $checked: boolean }>`
-  height: 40px;
-  min-height: 40px;
+const StyledOption = styled.button<{ $checked: boolean; $brand: boolean }>`
+  height: 44px;
+  min-height: 44px;
   border: 0;
   border-radius: 10px;
-  background: ${({ $checked }) => ($checked ? "var(--lu-surface)" : "transparent")};
-  box-shadow: ${({ $checked }) => ($checked ? "inset 0 0 0 1px var(--lu-line-strong)" : "none")};
-  color: ${({ $checked }) => ($checked ? "var(--lu-text)" : "var(--lu-text-2)")};
+  background: ${({ $checked, $brand }) => ($checked ? ($brand ? "var(--lu-brand)" : "var(--lu-surface)") : "transparent")};
+  box-shadow: ${({ $checked, $brand }) => ($checked && !$brand ? "inset 0 0 0 1px var(--lu-line-strong)" : "none")};
+  color: ${({ $checked, $brand }) => ($checked ? ($brand ? "var(--lu-on-brand)" : "var(--lu-text)") : "var(--lu-text-2)")};
   font-family: var(--lu-font-body);
   font-weight: 600;
   font-size: 14px;
