@@ -10,7 +10,7 @@ import {
   TrainingSession,
   TrainingSessionDocument,
 } from '../training-session/schemas/training-session.schema';
-import { getSaoPauloStartOfDayUtc } from '../common/utils/timezone.util';
+import { getSaoPauloStartOfDayUtc, parseSaoPauloDay } from '../common/utils/timezone.util';
 import { toObjectId } from '../common/utils/object-id.util';
 
 @Injectable()
@@ -68,10 +68,10 @@ export class ProgressionService {
     const normalizedName = this.normalizeLabel(exerciseName);
     const query: any = { userId: toObjectId(userId), status: { $ne: 'skipped' } };
     if (dateFrom) {
-      query.date = { ...query.date, $gte: getSaoPauloStartOfDayUtc(new Date(dateFrom)) };
+      query.date = { ...query.date, $gte: parseSaoPauloDay(dateFrom, 'dateFrom') };
     }
     if (dateTo) {
-      query.date = { ...query.date, $lte: getSaoPauloStartOfDayUtc(new Date(dateTo)) };
+      query.date = { ...query.date, $lte: parseSaoPauloDay(dateTo, 'dateTo') };
     }
     const sessions = await this.trainingSessionModel.find(query).sort({ date: -1 }).exec();
     const matched: Array<{

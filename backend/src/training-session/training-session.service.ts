@@ -15,7 +15,7 @@ import {
 import { PlateauAlert, PlateauAlertDocument } from '../plateau/schemas/plateau-alert.schema';
 import { PlateauService } from '../plateau/plateau.service';
 import { PlateauAlertItemDto } from '../plateau/dto/plateau-alert.dto';
-import { getDayOfWeek, getSaoPauloStartOfDayUtc } from '../common/utils/timezone.util';
+import { getDayOfWeek, getSaoPauloStartOfDayUtc, parseSaoPauloDay } from '../common/utils/timezone.util';
 import { toObjectId } from '../common/utils/object-id.util';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
@@ -53,7 +53,8 @@ export class TrainingSessionService {
     if (!sheet) {
       throw new NotFoundException('Training sheet not found');
     }
-    const date = getSaoPauloStartOfDayUtc(dateString ? new Date(dateString) : new Date());
+    // 'YYYY-MM-DD' é o dia de SP, não meia-noite UTC (I16: caía na véspera).
+    const date = dateString ? parseSaoPauloDay(dateString) : getSaoPauloStartOfDayUtc(new Date());
     if (date > new Date()) {
       throw new BadRequestException('Future dates are not allowed');
     }
