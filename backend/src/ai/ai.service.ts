@@ -18,6 +18,7 @@ import {
   ExerciseLike,
   HistoryLike,
   historySummary,
+  painWarningSuffix,
   planSummary,
   todaySummary,
 } from './ai.context';
@@ -217,6 +218,13 @@ export class AiService {
           answer += '\n\n';
           yield { type: 'delta', text: '\n\n' };
         }
+      }
+      // Dor/lesão: o aviso sai mesmo se o modelo esquecer.
+      answer = answer.replace(/\s+$/, '');
+      const warning = painWarningSuffix(input.message, answer);
+      if (warning) {
+        answer += warning;
+        yield { type: 'delta', text: warning };
       }
     } catch (err) {
       await this.refund(userId, day);

@@ -206,6 +206,19 @@ describe('Fase 4: Coach com IA (e2e)', () => {
       expect((await ctx.http().get('/ai/messages').set(bearer(user.token))).body).toHaveLength(countBefore);
     });
 
+    it('dor na pergunta: o servidor garante o parágrafo "Atenção:" se o modelo esquecer', async () => {
+      fake.scripts = [[text('Troque por leg press hoje.')]];
+      const evs = events((await chat({ message: 'Estou com dor no joelho no agachamento' }).expect(200)).body);
+      const streamed = evs.filter((e) => e.type === 'delta').map((e) => e.text).join('');
+      expect(streamed).toMatch(/Troque por leg press hoje\.\s+Atenção: se há dor ou suspeita de lesão/);
+      const history = (await ctx.http().get('/ai/messages').set(bearer(user.token))).body;
+      expect(history.at(-1).content).toMatch(/^Troque por leg press hoje\.\n\nAtenção: /);
+
+      fake.scripts = [[text('Pare agora.\n\nAtenção: procure um fisioterapeuta.')]];
+      const again = events((await chat({ message: 'Machuquei o ombro' }).expect(200)).body);
+      expect(again.filter((e) => e.type === 'delta').map((e) => e.text).join('').match(/Atenção:/g)).toHaveLength(1);
+    });
+
     it('limite diário do app: 429 antes do stream', async () => {
       const used = (await ctx.http().get('/ai/status').set(bearer(user.token))).body.usedToday;
       settings.dailyLimit = used + 2;
