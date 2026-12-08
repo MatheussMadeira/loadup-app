@@ -1,619 +1,349 @@
-﻿"use client";
+"use client";
 
-import React, { useEffect, useMemo, useState, KeyboardEvent } from "react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  ResponsiveContainer,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
-import { Flame, TrendingUp, Dumbbell, Trophy } from "lucide-react";
-import FriendsTab from "./components/FriendsTab";
-import EmptyState from "@/components/EmptyState";
-import PageTransition from "@/components/PageTransition";
-import { strings } from "@/constants/strings";
-import { useMonthlyCalendar } from "@/hooks/useCalendar";
-import {
-  useProgressionChart,
-  useProgressionSummary,
-} from "@/hooks/useProgression";
+import { useEffect, useMemo, useState } from "react";
+import styled from "styled-components";
+
+import { BigNumber, Card, DisplayTitle, Eyebrow, Screen, Segmented, Skeleton } from "@/components/ui";
+import { useExerciseProgress, useWeeklySets } from "@/hooks/useInsights";
+import { useProgram, useWorkouts } from "@/hooks/useProgram";
+import { useProgressionChart } from "@/hooks/useProgression";
 import { useTrainingSheet } from "@/hooks/useTrainingSheet";
-import { useAppTheme } from "@/styles/ThemeProvider";
-import { MuscleGroup } from "@/types";
-import { RotateCcw } from "lucide-react";
-import { useLogout } from "@/hooks/useAuth";
-import { authService } from "@/services/authService";
-import { userService } from "@/services/userService";
+import { formatNumberBR } from "@/lib/execution";
+import { buildProgressChart, gainLabel, metricValue, ProgressMetric, weeklyBar } from "@/lib/progressChart";
+import type { ProgressPoint } from "@/types/insights";
 
 import MonthlyHistory from "./components/MonthlyHistory";
-import ProgressionChart from "./components/ProgressionChart";
-import {
-  StyledBody,
-  StyledCard,
-  StyledChipScroll,
-  StyledExerciseChip,
-  StyledHeader,
-  StyledHeaderSkeleton,
-  StyledHint,
-  StyledImprovementBadge,
-  StyledMuscleBar,
-  StyledMuscleBarWrap,
-  StyledMuscleCount,
-  StyledMuscleList,
-  StyledMuscleName,
-  StyledMuscleRow,
-  StyledPage,
-  StyledPillLabel,
-  StyledPillValue,
-  StyledPrBanner,
-  StyledPrText,
-  StyledSectionCard,
-  StyledSectionHeading,
-  StyledSectionHeader,
-  StyledSectionIcon,
-  StyledSectionLabel,
-  StyledSectionTitle,
-  StyledSkeletonCard,
-  StyledTabBar,
-  StyledTabButton,
-  StyledTitle,
-  StyledSubtitle,
-  StyledProfileEmail,
-  StyledProfileInfo,
-  StyledProfileName,
-  StyledProfileRow,
-  StyledNameInput,
-  StyledAvatarEdit,
-  StyledAvatarWrap,
-  StyledColorSwatch,
-  StyledColorSwatchRow,
-  StyledLanguageRow,
-  StyledLanguageValue,
-  StyledPreferenceControl,
-  StyledPreferenceInfo,
-  StyledPreferenceLabel,
-  StyledPreferenceRow,
-  StyledSignOutButton,
-  StyledSwatchCheck,
-  StyledSwatchCircle,
-  StyledSwatchLabel,
-  StyledToggleGroup,
-  StyledToggleOption,
-  StyledAppearanceRow,
-  StyledControlButton,
-  StyledControlValue,
-  StyledHistoryRow,
-  StyledHistoryIcon,
-  StyledHistoryInfo,
-  StyledHistoryLabel,
-  StyledHistorySub,
-  StyledHistoryChevron,
-  StyledTabIndicator,
-} from "./styles";
-import { formatShortDate, getISOWeekKey } from "./utils";
-import { useSnapshots } from "@/hooks/useTrainingSheet";
-import { useRouter } from "next/navigation";
-import SlideTab from "@/components/SlideTab";
 
+interface ExercisePill {
+  key: string;
+  name: string;
+  exerciseId: string | null;
+  isMain: boolean;
+}
+
+const CHART_W = 318;
+const CHART_H = 150;
+
+/** Progresso (Progresso.dc.html): melhor série por sessão, séries na semana, calendário. */
 export default function ProgressPage() {
-  const { theme, preference, setPreference } = useAppTheme();
-  const [activeTab, setActiveTab] = useState<
-    "progress" | "friends" | "settings"
-  >("progress");
-  const router = useRouter();
-  const [selectedExercise, setSelectedExercise] = useState<string | null>(null);
-  const logout = useLogout();
-  const [userName, setUserName] = useState<string>(
-    () => authService.getName() || "Atleta",
-  );
-  const userEmail = authService.getEmail?.() || "";
-  const [editingName, setEditingName] = useState(false);
-  const [restSeconds, setRestSeconds] = useState(60);
-  const [weightUnit, setWeightUnit] = useState<"kg" | "lb">("kg");
-  const [language, setLanguage] = useState("Português");
-  const snapshots = useSnapshots();
-  const snapshotCount = snapshots.data?.length ?? 0;
-
-  const initials = userName
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
-  const handleNameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter") {
-      setEditingName(false);
-    }
-  };
-
-  const handleRestChange = (value: number) => {
-    setRestSeconds((current) => Math.max(10, current + value));
-  };
-
-  const handleWeightToggle = (unit: "kg" | "lb") => {
-    setWeightUnit(unit);
-  };
-
-  const handleLanguageClick = () => {
-    setLanguage((prev) => (prev === "Português" ? "English" : "Português"));
-  };
-  const handleNameBlur = async () => {
-    setEditingName(false);
-    if (userName.trim()) {
-      await userService.updateProfile({ name: userName.trim() });
-    }
-  };
-  const now = new Date();
-  const summary = useProgressionSummary();
-  const chart = useProgressionChart(selectedExercise ?? "");
+  const program = useProgram();
+  const active = !!program.data?.active;
+  const workouts = useWorkouts(active);
   const sheet = useTrainingSheet();
-  const monthly = useMonthlyCalendar(now.getFullYear(), now.getMonth() + 1);
-  const prevMonthYear =
-    now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
-  const prevMonth = now.getMonth() === 0 ? 12 : now.getMonth();
-  const prevMonthly = useMonthlyCalendar(prevMonthYear, prevMonth);
+  const weekly = useWeeklySets();
 
-  const exerciseNames = useMemo<string[]>(() => {
-    const topNames = (summary.data?.topExercises ?? []).map((e) => e.name);
-    if (topNames.length > 0) return topNames;
-    if (!sheet.data) return [];
-    const set = new Set<string>();
-    sheet.data.days.forEach((day) => {
-      if (day.status === "training")
-        day.exercises.forEach((ex) => set.add(ex.name));
-    });
-    return Array.from(set);
-  }, [summary.data, sheet.data]);
-
-  useEffect(() => {
-    if (exerciseNames.length > 0 && selectedExercise === null)
-      setSelectedExercise(exerciseNames[0]);
-  }, [exerciseNames, selectedExercise]);
-
-  const weeklyActivity = useMemo(() => {
-    const allDays = [
-      ...(prevMonthly.data?.days ?? []),
-      ...(monthly.data?.days ?? []),
-    ].filter((d) => d.sessionStatus === "recorded");
-    const weekMap = new Map<string, number>();
-    allDays.forEach((day) => {
-      const date = new Date(`${day.date.substring(0, 10)}T12:00:00`);
-      const key = getISOWeekKey(date);
-      weekMap.set(key, (weekMap.get(key) ?? 0) + 1);
-    });
-    return Array.from(weekMap.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-8)
-      .map(([, count], i) => ({ label: `S${i + 1}`, count }));
-  }, [monthly.data, prevMonthly.data]);
-
-  const muscleSeries = useMemo(() => {
-    if (!sheet.data) return [];
-    const map = new Map<string, number>();
-    sheet.data.days.forEach((day) => {
-      if (day.status === "training")
-        day.exercises.forEach((ex) => {
-          map.set(
-            ex.muscleGroup,
-            (map.get(ex.muscleGroup) ?? 0) + ex.series.length,
-          );
-        });
-    });
-    const max = Math.max(...Array.from(map.values()), 1);
-    return Array.from(map.entries())
-      .map(([group, count]) => ({
-        group: group as MuscleGroup,
-        count,
-        pct: (count / max) * 100,
-      }))
-      .sort((a, b) => b.count - a.count);
-  }, [sheet.data]);
-  const tabIndex =
-    activeTab === "progress" ? 0 : activeTab === "friends" ? 1 : 2;
-
-  const prData = useMemo(() => {
-    const data = chart.data?.chartData;
-    if (!data || data.length === 0) return null;
-    const maxWeight = chart.data!.statistics.maxWeight;
-    const prPoint = data.reduce(
-      (best, p) => (p.weight >= best.weight ? p : best),
-      data[0],
-    );
-    const firstWeight = data[0].weight;
-    const improvement =
-      firstWeight > 0 ? ((maxWeight - firstWeight) / firstWeight) * 100 : 0;
-    return {
-      weight: maxWeight,
-      reps: prPoint.reps,
-      date: formatShortDate(prPoint.date),
-      improvement,
+  // Pílulas: exercícios do programa (principais primeiro) ou da ficha.
+  const pills = useMemo<ExercisePill[]>(() => {
+    const seen = new Map<string, ExercisePill>();
+    const add = (name: string, exerciseId: string | null | undefined, isMain: boolean) => {
+      const key = exerciseId ?? name.trim().toLowerCase();
+      const current = seen.get(key);
+      if (!current) seen.set(key, { key, name, exerciseId: exerciseId ?? null, isMain });
+      else if (isMain) current.isMain = true;
     };
-  }, [chart.data]);
+    if (active) {
+      const order = program.data?.rotation ?? [];
+      const sorted = [...(workouts.data ?? [])].sort((a, b) => {
+        const ia = order.indexOf(a._id);
+        const ib = order.indexOf(b._id);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      });
+      sorted.forEach((w) =>
+        w.exercises.forEach((e) => add(e.name, e.exerciseId, !!(e as { isMain?: boolean }).isMain)),
+      );
+    } else {
+      sheet.data?.days.forEach((d) => d.status === "training" && d.exercises.forEach((e) => add(e.name, e.exerciseId, false)));
+    }
+    const list = Array.from(seen.values());
+    return [...list.filter((p) => p.isMain), ...list.filter((p) => !p.isMain)];
+  }, [active, workouts.data, sheet.data, program.data?.rotation]);
 
-  if (summary.isLoading && sheet.isLoading) {
-    return (
-      <PageTransition>
-        <StyledPage>
-          <StyledHeaderSkeleton />
-          <StyledBody>
-            <StyledSkeletonCard />
-            <StyledSkeletonCard style={{ height: 220 }} />
-          </StyledBody>
-        </StyledPage>
-      </PageTransition>
-    );
-  }
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (pills.length && (!selectedKey || !pills.some((p) => p.key === selectedKey))) setSelectedKey(pills[0].key);
+  }, [pills, selectedKey]);
+  const selected = pills.find((p) => p.key === selectedKey) ?? null;
 
-  const hasNoData =
-    !summary.isLoading &&
-    !summary.error &&
-    summary.data?.totalSessionsRecorded === 0;
+  const [metric, setMetric] = useState<ProgressMetric>("load");
+  const progress = useExerciseProgress(selected?.exerciseId ?? null);
+  // Exercício sem id do catálogo (ficha antiga): o gráfico de carga por nome.
+  const legacy = useProgressionChart(selected && !selected.exerciseId ? selected.name : "", "work");
+
+  const sessions: ProgressPoint[] = useMemo(() => {
+    if (selected?.exerciseId) return progress.data?.sessions ?? [];
+    return (legacy.data?.chartData ?? []).map((pt, i) => ({
+      sessionId: String(i),
+      date: pt.date,
+      day: pt.date.slice(0, 10),
+      workoutName: null,
+      deload: false,
+      cycle: null,
+      week: null,
+      cycleLabel: null,
+      sets: 0,
+      workSets: 0,
+      bestSet: { weight: pt.weight, reps: pt.reps },
+      e1rm: null,
+      volume: 0,
+    }));
+  }, [selected?.exerciseId, progress.data, legacy.data]);
+
+  const e1rmAvailable = !!selected?.exerciseId;
+  const effectiveMetric: ProgressMetric = e1rmAvailable ? metric : "load";
+  const chart = buildProgressChart(sessions, effectiveMetric, CHART_W, CHART_H);
+  const latest = [...sessions].reverse().find((s) => metricValue(s, effectiveMetric) !== null) ?? null;
+  const gain = gainLabel(sessions, effectiveMetric);
+  const loadingChart = selected?.exerciseId ? progress.isLoading : legacy.isLoading;
+
+  const loadingPills = (active ? workouts.isLoading : sheet.isLoading) || program.isLoading;
 
   return (
-    <PageTransition>
-      <StyledPage>
-        <StyledHeader>
-          <StyledSubtitle></StyledSubtitle>
-          <StyledTitle>{strings.progression.titleMain}</StyledTitle>
-          <StyledTabBar>
-            <StyledTabButton
-              $active={activeTab === "progress"}
-              onClick={() => setActiveTab("progress")}
+    <Screen>
+      <DisplayTitle $size={48} style={{ marginTop: 8 }}>
+        Progresso
+      </DisplayTitle>
+
+      {loadingPills ? (
+        <Skeleton $h={40} $radius={999} />
+      ) : pills.length === 0 ? (
+        <Card>
+          <Eyebrow>Sem exercícios ainda</Eyebrow>
+          <StyledMuted>Monte seus treinos e registre as primeiras séries: o progresso aparece aqui.</StyledMuted>
+        </Card>
+      ) : (
+        <StyledPills role="group" aria-label="Exercícios">
+          {pills.map((pill) => (
+            <StyledPill
+              key={pill.key}
+              type="button"
+              aria-pressed={pill.key === selectedKey}
+              $selected={pill.key === selectedKey}
+              onClick={() => setSelectedKey(pill.key)}
             >
-              Progresso
-            </StyledTabButton>
-            <StyledTabButton
-              $active={activeTab === "friends"}
-              onClick={() => setActiveTab("friends")}
-            >
-              Amigos
-            </StyledTabButton>
-            <StyledTabButton
-              $active={activeTab === "settings"}
-              onClick={() => setActiveTab("settings")}
-            >
-              Configurações
-            </StyledTabButton>
-            <StyledTabIndicator
-              $index={
-                activeTab === "progress" ? 0 : activeTab === "friends" ? 1 : 2
-              }
-              $total={3}
-            />
-          </StyledTabBar>
-        </StyledHeader>
+              {pill.name}
+            </StyledPill>
+          ))}
+        </StyledPills>
+      )}
 
-        <StyledBody>
-          <SlideTab
-            activeIndex={
-              activeTab === "progress" ? 0 : activeTab === "friends" ? 1 : 2
-            }
-          >
-            {activeTab === "progress" ? (
-              <>
-                {hasNoData && (
-                  <EmptyState
-                    title={strings.progression.noDataTitle}
-                    description={strings.progression.noDataSubtitle}
-                  />
-                )}
-
-                {weeklyActivity.length > 0 && (
-                  <StyledCard>
-                    <StyledSectionHeader>
-                      <StyledSectionIcon>
-                        <Flame size={16} />
-                      </StyledSectionIcon>
-                      <StyledSectionTitle>
-                        {strings.progression.weeklyActivityTitle}
-                      </StyledSectionTitle>
-                    </StyledSectionHeader>
-                    <ResponsiveContainer width="100%" height={120}>
-                      <BarChart
-                        data={weeklyActivity}
-                        margin={{ top: 4, right: 4, bottom: 0, left: -28 }}
-                      >
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          stroke={theme.colors.outlineVariant}
-                          opacity={0.5}
-                        />
-                        <XAxis
-                          dataKey="label"
-                          tick={{
-                            fontSize: 10,
-                            fill: theme.colors.onSurfaceMuted,
-                          }}
-                          tickLine={false}
-                          axisLine={false}
-                        />
-                        <YAxis
-                          tick={{
-                            fontSize: 10,
-                            fill: theme.colors.onSurfaceMuted,
-                          }}
-                          tickLine={false}
-                          axisLine={false}
-                          allowDecimals={false}
-                        />
-                        <Tooltip
-                          contentStyle={{
-                            borderRadius: "12px",
-                            fontSize: "12px",
-                            border: `1px solid ${theme.colors.outlineVariant}`,
-                            boxShadow: "0 4px 12px rgba(0,0,0,0.20)",
-                            backgroundColor: theme.colors.surface,
-                            color: theme.colors.onSurface,
-                          }}
-                          labelStyle={{ color: theme.colors.onSurfaceMuted }}
-                          itemStyle={{ color: theme.colors.onSurface }}
-                          cursor={{
-                            fill: theme.colors.outlineVariant,
-                            opacity: 0.4,
-                          }}
-                          formatter={(v: number) => [v, "Treinos"]}
-                        />
-                        <Bar
-                          dataKey="count"
-                          fill={theme.colors.primary}
-                          radius={[4, 4, 0, 0]}
-                          maxBarSize={28}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </StyledCard>
-                )}
-
-                <MonthlyHistory />
-
-                <StyledCard>
-                  <StyledSectionHeader>
-                    <StyledSectionIcon>
-                      <TrendingUp size={16} />
-                    </StyledSectionIcon>
-                    <StyledSectionTitle>
-                      {strings.progression.chargeProgressionTitle}
-                    </StyledSectionTitle>
-                  </StyledSectionHeader>
-                  {exerciseNames.length === 0 ? (
-                    <StyledHint>
-                      {strings.progression.noExercisesWithData}
-                    </StyledHint>
-                  ) : (
-                    <StyledChipScroll>
-                      {exerciseNames.map((name) => (
-                        <StyledExerciseChip
-                          key={name}
-                          $selected={selectedExercise === name}
-                          onClick={() => setSelectedExercise(name)}
-                        >
-                          {name}
-                        </StyledExerciseChip>
-                      ))}
-                    </StyledChipScroll>
-                  )}
-                  {prData && (
-                    <StyledPrBanner>
-                      <StyledPrText>
-                        <Trophy size={14} style={{ flexShrink: 0 }} />{" "}
-                        {strings.progression.prLabel(
-                          prData.weight,
-                          prData.reps,
-                          prData.date,
-                        )}
-                      </StyledPrText>
-                      {prData.improvement > 0 && (
-                        <StyledImprovementBadge>
-                          {strings.progression.improvement(prData.improvement)}
-                        </StyledImprovementBadge>
-                      )}
-                    </StyledPrBanner>
-                  )}
-                  {selectedExercise === null ? (
-                    <StyledHint>
-                      {strings.progression.selectExerciseHint}
-                    </StyledHint>
-                  ) : chart.isLoading ? (
-                    <StyledSkeletonCard style={{ height: 180, margin: 0 }} />
-                  ) : chart.error ? (
-                    <StyledHint>
-                      {strings.progression.noDataSubtitle}
-                    </StyledHint>
-                  ) : chart.data ? (
-                    <ProgressionChart
-                      data={chart.data}
-                      primaryColor={theme.colors.primary}
-                      primaryContainerColor={theme.colors.primaryContainer}
-                      onSurfaceMuted={theme.colors.onSurfaceMuted}
-                      surfaceColor={theme.colors.surface}
-                      onSurfaceColor={theme.colors.onSurface}
-                      outlineVariant={theme.colors.outlineVariant}
-                    />
-                  ) : null}
-                </StyledCard>
-
-                {muscleSeries.length > 0 && (
-                  <StyledCard>
-                    <StyledSectionHeader>
-                      <StyledSectionIcon>
-                        <Dumbbell size={16} />
-                      </StyledSectionIcon>
-                      <StyledSectionTitle>
-                        {strings.progression.muscleFocusTitle}
-                      </StyledSectionTitle>
-                    </StyledSectionHeader>
-                    <StyledMuscleList>
-                      {muscleSeries.map(({ group, count, pct }) => (
-                        <StyledMuscleRow key={group}>
-                          <StyledMuscleName>{group}</StyledMuscleName>
-                          <StyledMuscleBarWrap>
-                            <StyledMuscleBar
-                              $pct={pct}
-                              $bg={
-                                theme.colors.muscleGroups[group]?.text ??
-                                theme.colors.primary
-                              }
-                            />
-                          </StyledMuscleBarWrap>
-                          <StyledMuscleCount>
-                            {strings.progression.seriesUnit(count)}
-                          </StyledMuscleCount>
-                        </StyledMuscleRow>
-                      ))}
-                    </StyledMuscleList>
-                  </StyledCard>
-                )}
-              </>
-            ) : activeTab === "friends" ? (
-              <FriendsTab />
-            ) : (
-              <>
-                <StyledSectionCard>
-                  <StyledSectionHeading>PERFIL</StyledSectionHeading>
-                  <StyledProfileRow>
-                    <StyledAvatarWrap>
-                      {initials}
-                      <StyledAvatarEdit
-                        type="button"
-                        onClick={() => setEditingName(true)}
-                        aria-label="Editar nome"
-                      >
-                        ✎
-                      </StyledAvatarEdit>
-                    </StyledAvatarWrap>
-                    <StyledProfileInfo>
-                      {editingName ? (
-                        <StyledNameInput
-                          value={userName}
-                          onChange={(event) => setUserName(event.target.value)}
-                          onBlur={handleNameBlur}
-                          onKeyDown={handleNameKeyDown}
-                          autoFocus
-                        />
-                      ) : (
-                        <StyledProfileName onClick={() => setEditingName(true)}>
-                          {userName}
-                        </StyledProfileName>
-                      )}
-                      <StyledProfileEmail>{userEmail}</StyledProfileEmail>
-                    </StyledProfileInfo>
-                  </StyledProfileRow>
-                </StyledSectionCard>
-
-                <StyledSectionCard>
-                  <StyledSectionHeading>APARÊNCIA</StyledSectionHeading>
-                  <StyledAppearanceRow>
-                    <StyledSectionLabel>Aparência</StyledSectionLabel>
-                    <StyledToggleGroup>
-                      {(["dark", "light", "system"] as const).map((option) => (
-                        <StyledToggleOption
-                          key={option}
-                          type="button"
-                          $active={preference === option}
-                          onClick={() => setPreference(option)}
-                        >
-                          {option === "dark" ? "Escuro" : option === "light" ? "Claro" : "Sistema"}
-                        </StyledToggleOption>
-                      ))}
-                    </StyledToggleGroup>
-                  </StyledAppearanceRow>
-                </StyledSectionCard>
-
-                {/* <StyledSectionCard>
-                  <StyledSectionHeading>PREFERÊNCIAS</StyledSectionHeading>
-                  <StyledPreferenceRow>
-                    <StyledPreferenceInfo>
-                      <StyledPreferenceLabel>
-                        Tempo de descanso padrão
-                      </StyledPreferenceLabel>
-                    </StyledPreferenceInfo>
-                    <StyledPreferenceControl>
-                      <StyledControlButton
-                        type="button"
-                        onClick={() => handleRestChange(-5)}
-                      >
-                        −
-                      </StyledControlButton>
-                      <StyledControlValue>{restSeconds}s</StyledControlValue>
-                      <StyledControlButton
-                        type="button"
-                        onClick={() => handleRestChange(5)}
-                      >
-                        +
-                      </StyledControlButton>
-                    </StyledPreferenceControl>
-                  </StyledPreferenceRow>
-
-                  <StyledPreferenceRow>
-                    <StyledPreferenceInfo>
-                      <StyledPreferenceLabel>
-                        Unidade de peso
-                      </StyledPreferenceLabel>
-                    </StyledPreferenceInfo>
-                    <StyledToggleGroup>
-                      <StyledToggleOption
-                        type="button"
-                        $active={weightUnit === "kg"}
-                        onClick={() => handleWeightToggle("kg")}
-                      >
-                        kg
-                      </StyledToggleOption>
-                      <StyledToggleOption
-                        type="button"
-                        $active={weightUnit === "lb"}
-                        onClick={() => handleWeightToggle("lb")}
-                      >
-                        lb
-                      </StyledToggleOption>
-                    </StyledToggleGroup>
-                  </StyledPreferenceRow>
-
-                  <StyledLanguageRow
-                    type="button"
-                    onClick={handleLanguageClick}
-                  >
-                    <StyledSectionLabel>Idioma</StyledSectionLabel>
-                    <StyledLanguageValue>{language} ›</StyledLanguageValue>
-                  </StyledLanguageRow>
-                </StyledSectionCard> */}
-
-                <StyledSectionCard>
-                  <StyledSectionHeading>CONTA</StyledSectionHeading>
-                  <StyledSignOutButton type="button" onClick={logout}>
-                    Sair
-                  </StyledSignOutButton>{" "}
-                </StyledSectionCard>
-                <StyledSectionCard>
-                  <StyledSectionHeading>DADOS</StyledSectionHeading>
-                  <StyledHistoryRow
-                    type="button"
-                    onClick={() => router.push("/history")}
-                  >
-                    <StyledHistoryIcon>
-                      <RotateCcw size={18} />
-                    </StyledHistoryIcon>
-                    <StyledHistoryInfo>
-                      <StyledHistoryLabel>
-                        Histórico de versões
-                      </StyledHistoryLabel>
-                      <StyledHistorySub>
-                        {snapshotCount > 0
-                          ? `${snapshotCount} versões salvas`
-                          : "Nenhuma versão salva ainda"}
-                      </StyledHistorySub>
-                    </StyledHistoryInfo>
-                    <StyledHistoryChevron>›</StyledHistoryChevron>
-                  </StyledHistoryRow>
-                </StyledSectionCard>
-              </>
+      {selected && (
+        <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <StyledRow>
+            <Eyebrow as="h2" style={{ margin: 0 }}>
+              Melhor série de trabalho
+            </Eyebrow>
+            {e1rmAvailable && (
+              <div style={{ width: 140 }}>
+                <Segmented
+                  ariaLabel="Medida"
+                  value={metric}
+                  onChange={setMetric}
+                  options={[
+                    { value: "load", label: "Carga" },
+                    { value: "e1rm", label: "e1RM" },
+                  ]}
+                />
+              </div>
             )}
-          </SlideTab>
-        </StyledBody>
-      </StyledPage>
-    </PageTransition>
+          </StyledRow>
+
+          {loadingChart ? (
+            <Skeleton $h={190} $radius={14} />
+          ) : !chart || !latest ? (
+            <StyledMuted>
+              {effectiveMetric === "e1rm"
+                ? "Sem estimativa ainda: o e1RM precisa de séries com até 10 reps (ou reps + RIR até 12)."
+                : "Nenhuma série de trabalho registrada neste exercício."}
+            </StyledMuted>
+          ) : (
+            <>
+              <StyledValueRow>
+                <BigNumber $size={48}>
+                  {formatNumberBR(metricValue(latest, effectiveMetric)!)}
+                  <StyledUnit>
+                    {effectiveMetric === "load" ? ` kg × ${latest.bestSet?.reps ?? ""}` : " kg"}
+                  </StyledUnit>
+                </BigNumber>
+                {gain && <StyledGain>{gain}</StyledGain>}
+              </StyledValueRow>
+              <StyledChart
+                viewBox={`0 0 ${CHART_W} ${CHART_H}`}
+                role="img"
+                aria-label={`${selected.name}: ${effectiveMetric === "load" ? "carga" : "e1RM"} de ${formatNumberBR(chart.points[0].value)} a ${formatNumberBR(chart.points[chart.points.length - 1].value)} kg em ${chart.points.length} sessões`}
+              >
+                {chart.deloadBands.map((b, i) => (
+                  <rect key={i} x={b.x} y={0} width={b.width} height={chart.baseline} fill="var(--lu-surface-2)" />
+                ))}
+                <line x1={0} y1={chart.baseline} x2={CHART_W} y2={chart.baseline} stroke="var(--lu-line)" />
+                {chart.grid && (
+                  <>
+                    <line x1={0} y1={chart.grid.y} x2={CHART_W} y2={chart.grid.y} stroke="var(--lu-line)" strokeDasharray="2 4" />
+                    <text x={0} y={chart.grid.y - 6} fill="var(--lu-text-3)" fontFamily="var(--lu-font-mono)" fontSize={10}>
+                      {chart.grid.value}
+                    </text>
+                  </>
+                )}
+                <polyline points={chart.polyline} fill="none" stroke="var(--lu-brand)" strokeWidth={2.5} strokeLinejoin="round" />
+                {chart.points.map((pt, i) =>
+                  pt.deload ? (
+                    <circle key={i} cx={pt.x} cy={pt.y} r={3.5} fill="var(--lu-bg)" stroke="var(--lu-brand)" strokeWidth={2} />
+                  ) : (
+                    <circle key={i} cx={pt.x} cy={pt.y} r={pt.last ? 6 : 3.5} fill="var(--lu-brand)" />
+                  ),
+                )}
+                {chart.cycleLabels.map((c) => (
+                  <text key={c.label} x={c.x} y={CHART_H - 4} fill="var(--lu-text-2)" fontFamily="var(--lu-font-mono)" fontSize={11} textAnchor="middle">
+                    {c.label}
+                  </text>
+                ))}
+              </StyledChart>
+              <StyledMuted>
+                {chart.deloadBands.length > 0 ? "Faixas cinza: deload (mesma carga, menos séries). " : ""}
+                Aquecimento e adaptação não entram.
+              </StyledMuted>
+            </>
+          )}
+        </Card>
+      )}
+
+      <Card style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <StyledRow>
+          <Eyebrow as="h2" style={{ margin: 0 }}>
+            Séries na semana
+          </Eyebrow>
+          {weekly.data && (
+            <Eyebrow>
+              meta {weekly.data.target.min}–{weekly.data.target.max}
+            </Eyebrow>
+          )}
+        </StyledRow>
+        {weekly.isLoading ? (
+          <Skeleton $h={120} $radius={14} />
+        ) : !weekly.data || weekly.data.muscles.length === 0 ? (
+          <StyledMuted>Nenhuma série de trabalho nesta semana ainda.</StyledMuted>
+        ) : (
+          <>
+            {weekly.data.muscles.map((m) => {
+              const bar = weeklyBar(m.sets, weekly.data!.target);
+              const below = m.status === "below";
+              return (
+                <StyledMuscleRow key={m.muscleGroup}>
+                  <span>{m.muscleGroup}</span>
+                  <StyledTrack aria-hidden="true">
+                    <StyledTarget style={{ left: `${bar.targetLeftPct}%`, width: `${bar.targetWidthPct}%` }} />
+                    <StyledFill style={{ width: `${bar.fillPct}%` }} $below={below} />
+                  </StyledTrack>
+                  <StyledCount $below={below} aria-label={`${m.sets} séries${below ? ", abaixo da meta" : ""}`}>
+                    {formatNumberBR(m.sets)}
+                  </StyledCount>
+                </StyledMuscleRow>
+              );
+            })}
+            <StyledMuted>Azul: abaixo da meta. A semana termina no domingo.</StyledMuted>
+          </>
+        )}
+      </Card>
+
+      <MonthlyHistory />
+    </Screen>
   );
 }
+
+const StyledPills = styled.div`
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0 -20px;
+  padding: 0 20px 2px;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+`;
+
+const StyledPill = styled.button<{ $selected: boolean }>`
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: ${({ $selected }) => ($selected ? "0" : "1px solid var(--lu-line)")};
+  background: ${({ $selected }) => ($selected ? "var(--lu-brand)" : "var(--lu-surface)")};
+  color: ${({ $selected }) => ($selected ? "var(--lu-on-brand)" : "var(--lu-text)")};
+  font-weight: ${({ $selected }) => ($selected ? 700 : 500)};
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+`;
+
+const StyledRow = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+`;
+
+const StyledValueRow = styled.div`
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+`;
+
+const StyledUnit = styled.span`
+  font-size: 20px;
+  color: var(--lu-text-2);
+`;
+
+const StyledGain = styled.span`
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lu-brand-text);
+`;
+
+const StyledChart = styled.svg`
+  width: 100%;
+  height: auto;
+  overflow: visible;
+`;
+
+const StyledMuted = styled.p`
+  margin: 0;
+  font-size: 12px;
+  color: var(--lu-text-2);
+  line-height: 1.45;
+`;
+
+const StyledMuscleRow = styled.div`
+  display: grid;
+  grid-template-columns: 78px 1fr 28px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+`;
+
+const StyledTrack = styled.div`
+  position: relative;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--lu-surface-2);
+`;
+
+const StyledTarget = styled.div`
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  border: 1px dashed var(--lu-text-3);
+  border-radius: 4px;
+`;
+
+const StyledFill = styled.div<{ $below: boolean }>`
+  height: 100%;
+  border-radius: 5px;
+  background: ${({ $below }) => ($below ? "var(--lu-data)" : "var(--lu-brand)")};
+`;
+
+const StyledCount = styled.span<{ $below: boolean }>`
+  font-family: var(--lu-font-mono);
+  text-align: right;
+  color: ${({ $below }) => ($below ? "var(--lu-data)" : "var(--lu-text)")};
+`;
