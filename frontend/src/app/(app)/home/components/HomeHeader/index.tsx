@@ -1,117 +1,80 @@
 "use client";
 
-import { CheckCircle2, Flame, Hand, Trophy } from "lucide-react";
+import styled from "styled-components";
 
-import StatCard from "@/components/StatCard";
-import { strings } from "@/constants/strings";
-import { ProgressionSummary } from "@/types";
-import { useRouter } from "next/navigation";
+import { LogoSymbol } from "@/components/brand/LogoSymbol";
+import { IconButton } from "@/components/ui";
 import { useUnreadCount } from "@/hooks/useNotification";
-import {
-  StyledAvatar,
-  StyledAvatarRow,
-  StyledGreetingCol,
-  StyledGreetingName,
-  StyledGreetingSmall,
-  StyledHeader,
-  StyledHeaderActions,
-  StyledHeaderTopRow,
-  StyledIconButton,
-  StyledStatRow,
-} from "./styles";
+import { dateLabel } from "@/lib/homeView";
 
-interface HomeHeaderProps {
-  userName: string;
-  summary: ProgressionSummary | undefined;
-  weeklyCompleted: number;
-  onBellClick: () => void;
-  onLogout: () => void;
-}
-
-export default function HomeHeader({
-  userName,
-  summary,
-  weeklyCompleted,
-  onBellClick,
-  onLogout,
-}: HomeHeaderProps) {
-  const router = useRouter();
-  const { data: unreadData } = useUnreadCount();
-  const notifCount = unreadData?.count ?? 0;
+/** Cabeçalho do Início: símbolo, data, "Olá, nome" e o sino (ponto só com novidade). */
+export default function HomeHeader({ userName, onBellClick }: { userName: string; onBellClick: () => void }) {
+  const unread = useUnreadCount().data?.count ?? 0;
+  const first = userName.trim().split(/\s+/)[0] || userName;
   return (
     <StyledHeader>
-      <StyledHeaderTopRow>
-        <StyledAvatarRow>
-          <StyledAvatar>{userName[0]?.toUpperCase() ?? "A"}</StyledAvatar>
-          <StyledGreetingCol>
-            <StyledGreetingSmall>Olá,</StyledGreetingSmall>
-            <StyledGreetingName>{userName} </StyledGreetingName>
-          </StyledGreetingCol>
-        </StyledAvatarRow>
-
-        <StyledHeaderActions>
-          <StyledIconButton
-            aria-label={strings.common.ariaNotifications}
-            onClick={onBellClick}
-            style={{ position: "relative" }}
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" />
-            </svg>
-            {notifCount > 0 && (
-              <div
-                style={{
-                  position: "absolute",
-                  top: "-4px",
-                  right: "-4px",
-                  background: "#CF3A3A",
-                  color: "white",
-                  borderRadius: "50%",
-                  width: "18px",
-                  height: "18px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: "11px",
-                  fontWeight: "bold",
-                }}
-              >
-                {notifCount > 9 ? "9+" : notifCount}
-              </div>
-            )}
-          </StyledIconButton>
-          <StyledIconButton
-            aria-label={strings.common.ariaLogout}
-            onClick={onLogout}
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5-5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" />
-            </svg>
-          </StyledIconButton>
-        </StyledHeaderActions>
-      </StyledHeaderTopRow>
-
-      <StyledStatRow>
-        <StatCard
-          icon={<Flame size={15} />}
-          label={strings.home.statStreak}
-          // M5: semanas seguidas com treino (combina com a fila sem dia fixo).
-          value={summary?.workoutStreak?.currentWeeks ?? 0}
-          unit={strings.home.statWeeks}
-        />
-        <StatCard
-          icon={<CheckCircle2 size={15} />}
-          label={strings.home.statWeek}
-          value={weeklyCompleted}
-          unit={strings.home.statWeekUnit}
-        />
-        <StatCard
-          icon={<Trophy size={15} />}
-          label={strings.home.statTotal}
-          value={summary?.totalSessionsRecorded ?? 0}
-          unit={strings.home.statSessions}
-        />
-      </StyledStatRow>
+      <StyledLeft>
+        <LogoSymbol />
+        <div>
+          <StyledDate>{dateLabel(new Date())}</StyledDate>
+          <StyledHello>Olá, {first}</StyledHello>
+        </div>
+      </StyledLeft>
+      <StyledBell>
+        <IconButton aria-label={unread > 0 ? `Notificações: ${unread} novas` : "Notificações"} onClick={onBellClick}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0" />
+          </svg>
+        </IconButton>
+        {unread > 0 && <StyledDot aria-hidden="true" />}
+      </StyledBell>
     </StyledHeader>
   );
 }
+
+const StyledHeader = styled.header`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin: 4px 0 2px;
+`;
+
+const StyledLeft = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+`;
+
+const StyledDate = styled.span`
+  display: block;
+  font-size: 13px;
+  color: var(--lu-text-2);
+`;
+
+const StyledHello = styled.h1`
+  margin: 0;
+  font-family: var(--lu-font-body);
+  font-size: 20px;
+  font-weight: 700;
+  font-style: normal;
+  text-transform: none;
+  color: var(--lu-text);
+`;
+
+const StyledBell = styled.div`
+  position: relative;
+`;
+
+const StyledDot = styled.span`
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--lu-brand);
+  box-shadow: 0 0 0 2px var(--lu-surface);
+  pointer-events: none;
+`;
