@@ -7,6 +7,17 @@ import {
   Logger,
 } from '@nestjs/common';
 
+const DEFAULT_CODES: Record<number, string> = {
+  400: 'BAD_REQUEST',
+  401: 'UNAUTHORIZED',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  409: 'CONFLICT',
+  413: 'PAYLOAD_TOO_LARGE',
+  429: 'RATE_LIMITED',
+  500: 'INTERNAL_ERROR',
+};
+
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
@@ -20,6 +31,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return response.status(HttpStatus.CONFLICT).json({
         statusCode: HttpStatus.CONFLICT,
         message: 'Resource already exists',
+        code: 'CONFLICT',
         timestamp: new Date().toISOString(),
       });
     }
@@ -31,6 +43,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return response.status(HttpStatus.BAD_REQUEST).json({
         statusCode: HttpStatus.BAD_REQUEST,
         message: mongooseBadInput,
+        code: 'BAD_REQUEST',
         timestamp: new Date().toISOString(),
       });
     }
@@ -50,7 +63,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
       exceptionResponse && typeof exceptionResponse === 'object'
         ? (exceptionResponse as Record<string, unknown>)['code']
         : undefined;
-    const code = typeof rawCode === 'string' ? rawCode : undefined;
+    let code = typeof rawCode === 'string' ? rawCode : undefined;
+    // Extras do erro de domínio (ex.: existingId do EXERCISE_EXISTS).
+    const extras: Record<string, unknown> = {};
+    if (exceptionResponse && typeof exceptionResponse === 'object') {
+      for (const [key, value] of Object.entries(exceptionResponse as Record<string, unknown>)) {
+        if (!['message', 'code', 'statusCode', 'error'].includes(key)) extras[key] = value;
+      }
+    }
     if (typeof exceptionResponse === 'string') {
       message = exceptionResponse;
     } else if (exceptionResponse && typeof exceptionResponse === 'object') {
@@ -66,6 +86,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     } else {
       message = 'Internal server error';
     }
+    // Todo erro sai com um code estável: o do domínio ou um genérico pelo status.
+    code ??= errors ? 'VALIDATION_ERROR' : DEFAULT_CODES[status] ?? 'ERROR';
     if (status === HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error('Internal Server Error:', exception);
     }
@@ -73,7 +95,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     response.status(status).json({
       statusCode: status,
       message,
-      ...(code ? { code } : {}),
+      code,
+      ...extras,
       ...(errors ? { errors } : {}),
       timestamp: new Date().toISOString(),
     });

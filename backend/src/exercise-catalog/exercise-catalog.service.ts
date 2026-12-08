@@ -68,7 +68,7 @@ export class ExerciseCatalogService implements OnApplicationBootstrap {
           .lean<CatalogExerciseLean>()
           .exec()
       : null;
-    if (!doc) throw new NotFoundException('Exercício não encontrado');
+    if (!doc) throw new NotFoundException({ message: 'Exercício não encontrado', code: 'EXERCISE_NOT_FOUND' });
     return toView(doc);
   }
 
@@ -87,11 +87,13 @@ export class ExerciseCatalogService implements OnApplicationBootstrap {
   async createCustom(userId: string, data: CustomExerciseInput): Promise<ExerciseView> {
     const existing = await this.findByName(userId, data.name);
     if (existing) {
-      throw new ConflictException(
-        existing.custom
+      throw new ConflictException({
+        message: existing.custom
           ? 'Você já tem um exercício com esse nome'
           : 'Esse exercício já existe no catálogo',
-      );
+        code: 'EXERCISE_EXISTS',
+        existingId: String(existing._id),
+      });
     }
     const doc = await this.model.create({
       name: data.name.trim(),
