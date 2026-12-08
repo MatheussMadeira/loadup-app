@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -22,6 +23,7 @@ import { ExerciseCatalogService } from '../exercise-catalog/exercise-catalog.ser
 import { isLoadSet } from './schemas/session-record.schema';
 import { Workout, WorkoutDocument } from '../workouts/workout.schema';
 import type { SessionProgramContext, SessionRatings } from './schemas/training-session.schema';
+import { NotificationService } from '../notification/notification.service';
 
 export type RepRangeAlertType = 'exceeded' | 'below_min';
 
@@ -30,6 +32,8 @@ export interface RepRangeAlert {
   exerciseName: string;
   repsMin: number;
   repsMax: number;
+  /** A notificação do app com este alerta: o front marca como lida depois de mostrar. */
+  notificationId?: string;
 }
 
 export interface SessionCompletedEvent {
@@ -61,7 +65,10 @@ export class TrainingSessionService {
     private readonly exerciseCatalog: ExerciseCatalogService,
     @InjectModel(Workout.name)
     private readonly workoutModel: Model<WorkoutDocument>,
+    private readonly notificationService: NotificationService,
   ) {}
+
+  private readonly logger = new Logger(TrainingSessionService.name);
 
   /**
    * Exercícios planejados para a sessão: os do treino (modo programa) ou os
@@ -400,6 +407,26 @@ export class TrainingSessionService {
     return alerts;
   }
 
+  /**
+   * Grava cada alerta também como notificação do app. Se a conclusão chegou
+   * pela fila offline, ninguém viu o alerta na tela; a notificação fica no
+   * sino. Falha aqui não pode derrubar a conclusão.
+   */
+  private async withNotifications(
+    userId: string,
+    sessionId: Types.ObjectId,
+    alerts: RepRangeAlert[],
+  ): Promise<RepRangeAlert[]> {
+    if (alerts.length === 0) return alerts;
+    try {
+      const docs = await this.notificationService.createRepRange(userId, sessionId, alerts);
+      return alerts.map((a, i) => ({ ...a, notificationId: docs[i]?._id?.toString() }));
+    } catch (error) {
+      this.logger.error('Falha ao gravar a notificação do alerta de faixa', error as Error);
+      return alerts;
+    }
+  }
+
   private accumulateActiveTime(session: TrainingSessionDocument, endAt: Date = new Date()) {
     if (session.status === 'active' && session.lastResumedAt) {
       const elapsedSeconds = Math.floor(
@@ -479,7 +506,11 @@ export class TrainingSessionService {
 
     let repRangeAlerts: RepRangeAlert[] = [];
     if (status === 'completed') {
-      repRangeAlerts = await this.runRepRangeMaxDetection(userId, saved);
+      repRangeAlerts = await this.withNotifications(
+        userId,
+        saved._id,
+        await this.runRepRangeMaxDetection(userId, saved),
+      );
       this.eventEmitter.emit('session.completed', {
         userId,
         sessionId,

@@ -11,6 +11,7 @@ import { PlateauAlert, PlateauAlertSchema } from '../plateau/schemas/plateau-ale
 import { PlateauModule } from '../plateau/plateau.module';
 import { ExerciseCatalogModule } from '../exercise-catalog/exercise-catalog.module';
 import { Workout, WorkoutSchema } from '../workouts/workout.schema';
+import { NotificationModule } from '../notification/notification.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { Workout, WorkoutSchema } from '../workouts/workout.schema';
     ]),
     PlateauModule,
     ExerciseCatalogModule,
+    NotificationModule,
   ],
   controllers: [TrainingSessionController],
   providers: [TrainingSessionService],

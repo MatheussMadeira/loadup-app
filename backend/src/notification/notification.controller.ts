@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Patch, Param, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../common/guards/jwt.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { NotificationService } from './notification.service';
@@ -10,13 +10,13 @@ export class NotificationController {
   constructor(private readonly notificationService: NotificationService) {}
 
   @Get()
-  async getAll(@CurrentUser('id') userId: string) {
-    return this.notificationService.getForUser(userId);
+  async getAll(@CurrentUser('id') userId: string, @Query('include') include?: string) {
+    return this.notificationService.getForUser(userId, include === 'rep_range');
   }
 
   @Get('unread-count')
-  async getUnreadCount(@CurrentUser('id') userId: string) {
-    const count = await this.notificationService.getUnreadCount(userId);
+  async getUnreadCount(@CurrentUser('id') userId: string, @Query('include') include?: string) {
+    const count = await this.notificationService.getUnreadCount(userId, include === 'rep_range');
     return { count };
   }
 

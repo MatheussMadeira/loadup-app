@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
 
 export type NotificationDocument = Notification & Document;
+export type NotificationType = 'friend_request' | 'friend_accepted' | 'rep_range';
 
 @Schema({ timestamps: true })
 export class Notification {
@@ -10,15 +11,40 @@ export class Notification {
 
   @Prop({
     required: true,
-    enum: ['friend_request', 'friend_accepted'],
+    enum: ['friend_request', 'friend_accepted', 'rep_range'],
   })
-  type: 'friend_request' | 'friend_accepted';
+  type: NotificationType;
 
-  @Prop({ required: true, type: Types.ObjectId, ref: 'User' })
-  fromUserId: Types.ObjectId;
+  /** Só nas de amizade. */
+  @Prop({ type: Types.ObjectId, ref: 'User' })
+  fromUserId?: Types.ObjectId;
 
-  @Prop({ required: true })
-  fromUserName: string;
+  @Prop()
+  fromUserName?: string;
+
+  /**
+   * rep_range: alerta de faixa de repetição da conclusão do treino. Gravado
+   * como notificação para não se perder quando a conclusão sai da fila
+   * offline depois (aí ninguém está na tela para ver o alerta).
+   */
+  @Prop({
+    type: {
+      alertType: { type: String, enum: ['exceeded', 'below_min'] },
+      exerciseName: String,
+      repsMin: Number,
+      repsMax: Number,
+      sessionId: { type: Types.ObjectId, ref: 'TrainingSession' },
+    },
+    _id: false,
+    default: undefined,
+  })
+  repRange?: {
+    alertType: 'exceeded' | 'below_min';
+    exerciseName: string;
+    repsMin: number;
+    repsMax: number;
+    sessionId: Types.ObjectId;
+  };
 
   @Prop({ type: Types.ObjectId, ref: 'Friendship' })
   friendshipId?: Types.ObjectId;
