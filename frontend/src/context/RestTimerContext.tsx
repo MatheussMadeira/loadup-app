@@ -10,8 +10,16 @@ import {
   useRef,
   useState,
 } from "react";
+import { toast } from "sonner";
 
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import {
+  clearRestTimer,
+  formatEndedAgo,
+  PUSH_EARLY_CANCEL_SECONDS,
+  restoreRestTimer,
+  saveRestTimer,
+} from "@/lib/restTimerStorage";
 import { pushNotificationService } from "@/services/pushNotificationService";
 
 export interface NextExercisePreview {
@@ -42,6 +50,9 @@ interface RestTimerContextValue {
 
 const RestTimerContext = createContext<RestTimerContextValue | null>(null);
 
+const isVisible = () =>
+  typeof document !== "undefined" && document.visibilityState === "visible";
+
 export function RestTimerProvider({ children }: { children: ReactNode }) {
   const [isActive, setIsActive] = useState(false);
   const [targetTime, setTargetTime] = useState<number | null>(null);
@@ -49,18 +60,49 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   const [timeLeft, setTimeLeft] = useState(0);
   const [nextExercise, setNextExercise] = useState<NextExercisePreview | null>(null);
   const subscription = usePushNotifications();
+  // targetTime do ciclo cujo push está agendado no servidor (null: nenhum).
+  // Chaveado pelo ciclo, sobrevive a remounts do overlay (o provider vive no
+  // layout) e, salvo junto do timer, a um descarte do PWA.
   const pushScheduledForRef = useRef<number | null>(null);
 
-  // Agenda o push assim que houver um ciclo ativo E a subscription estiver
-  // disponível — o que pode acontecer bem depois do startRestTimer, já que o
-  // registro do service worker/subscribe é assíncrono e pode ficar suspenso
-  // enquanto o app está em background. O delay é sempre recalculado a partir
-  // de targetTime (não da duração original), então funciona corretamente não
-  // importa quando a subscription resolver. pushScheduledForRef é chaveado
-  // pelo targetTime do ciclo atual, então sobrevive a remounts do overlay
-  // (RestTimerProvider vive no layout, acima de toda a navegação) sem
-  // agendar o mesmo push duas vezes.
+  // I9: reabre o descanso que estava rodando quando o PWA foi descartado.
+  // Em efeito (não no useState inicial) para o HTML do servidor bater com o
+  // primeiro render do cliente.
   useEffect(() => {
+    const restored = restoreRestTimer<NextExercisePreview>();
+    if (!restored) return;
+    if (restored.kind === "ended") {
+      // Sem som: o fim já passou com o app fechado.
+      toast.info(`Descanso encerrado há ${formatEndedAgo(restored.endedAgoSeconds)}`, {
+        id: "rest-ended-while-closed",
+      });
+      return;
+    }
+    const { timer } = restored;
+    pushScheduledForRef.current = timer.pushScheduledFor;
+    setRestDuration(timer.restDuration);
+    setTimeLeft(Math.max(0, Math.round((timer.targetTime - Date.now()) / 1000)));
+    setTargetTime(timer.targetTime);
+    setNextExercise(timer.nextExercise);
+    setIsActive(true);
+  }, []);
+
+  const persist = useCallback(() => {
+    if (!targetTime) return;
+    saveRestTimer({
+      targetTime,
+      restDuration,
+      nextExercise,
+      pushScheduledFor: pushScheduledForRef.current,
+    });
+  }, [targetTime, restDuration, nextExercise]);
+
+  // Mantém o salvo em dia com o ciclo atual (início, preview que chega depois).
+  useEffect(() => {
+    if (isActive) persist();
+  }, [isActive, persist]);
+
+  const schedulePush = useCallback(() => {
     if (!isActive || !targetTime || !subscription) return;
     if (pushScheduledForRef.current === targetTime) return;
 
@@ -69,9 +111,12 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
 
     // Teto do backend (1–3600 s, mesmo limite do descanso de uma série).
     const delaySeconds = Math.min(3600, Math.round((targetTime - Date.now()) / 1000));
-    if (delaySeconds <= 0) return;
+    // Visível e quase no fim: o som do app avisa; não vale agendar um push
+    // que chegaria com o app em primeiro plano (I10).
+    if (delaySeconds <= 0 || (isVisible() && delaySeconds <= PUSH_EARLY_CANCEL_SECONDS)) return;
 
     pushScheduledForRef.current = targetTime;
+    persist();
     void pushNotificationService.schedulePush(
       {
         endpoint: json.endpoint,
@@ -79,7 +124,34 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
       },
       delaySeconds,
     );
-  }, [isActive, targetTime, subscription]);
+  }, [isActive, targetTime, subscription, persist]);
+
+  const cancelScheduledPush = useCallback(() => {
+    if (pushScheduledForRef.current === null) return;
+    pushScheduledForRef.current = null;
+    persist();
+    const endpoint = subscription?.toJSON().endpoint;
+    if (endpoint) void pushNotificationService.cancelPush(endpoint);
+  }, [subscription, persist]);
+
+  // Agenda o push assim que houver um ciclo ativo E a subscription estiver
+  // disponível — o que pode acontecer bem depois do startRestTimer (o
+  // subscribe é assíncrono). O delay é sempre recalculado a partir de
+  // targetTime, então funciona não importa quando a subscription resolver.
+  useEffect(() => {
+    schedulePush();
+  }, [schedulePush]);
+
+  // I10: se o push foi cancelado no fim (app visível) e o usuário sai do app
+  // antes de acabar, agenda de novo para o tempo que falta.
+  useEffect(() => {
+    if (!isActive) return;
+    const onVisibility = () => {
+      if (!isVisible()) schedulePush();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [isActive, schedulePush]);
 
   useEffect(() => {
     if (!isActive || !targetTime) return;
@@ -89,17 +161,31 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
       const clamped = Math.max(0, remaining);
       setTimeLeft(clamped);
 
+      // I10: com o app na tela, o fim é avisado pelo som do app. O push
+      // chegaria com o app em primeiro plano; no iOS, push sem notificação
+      // visível conta como violação e o Safari acaba revogando a
+      // subscription. Cancela um pouco antes do fim, para o cancelamento
+      // chegar antes do disparo.
+      if (
+        remaining <= PUSH_EARLY_CANCEL_SECONDS &&
+        isVisible() &&
+        pushScheduledForRef.current === targetTime
+      ) {
+        cancelScheduledPush();
+      }
+
       if (remaining <= 0) {
         clearInterval(interval);
         setIsActive(false);
         setTargetTime(null);
+        clearRestTimer();
         // Notifica todos os listeners (overlay ou widget) que o timer acabou
         window.dispatchEvent(new CustomEvent("rest-timer-end"));
       }
     }, 500);
 
     return () => clearInterval(interval);
-  }, [isActive, targetTime]);
+  }, [isActive, targetTime, cancelScheduledPush]);
 
   const startRestTimer = useCallback(
     (duration: number, next: NextExercisePreview | null) => {
@@ -113,24 +199,18 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   );
 
   const stopRestTimer = useCallback(() => {
-    // Se o descanso ainda estava rodando (isActive), quem chamou foi um
-    // dismiss manual (ex.: "Começar agora"/"Pular descanso") antes do fim
-    // natural — cancela o push já agendado pra não sobrar notificação
-    // "atrasada" pra um descanso que o usuário já encerrou por conta própria.
-    // Quando o fim é natural, o interval acima já zera isActive antes de
-    // chamar stopRestTimer, então esse cancelamento não roda à toa.
-    if (isActive && targetTime && subscription && pushScheduledForRef.current === targetTime) {
-      const json = subscription.toJSON();
-      if (json.endpoint) {
-        void pushNotificationService.cancelPush(json.endpoint);
-      }
-      pushScheduledForRef.current = null;
+    // Dismiss manual (ex.: "Começar agora"/"Pular descanso") antes do fim:
+    // cancela o push já agendado pra não sobrar notificação "atrasada".
+    if (isActive && targetTime && pushScheduledForRef.current === targetTime) {
+      cancelScheduledPush();
     }
+    pushScheduledForRef.current = null;
+    clearRestTimer();
     setIsActive(false);
     setTargetTime(null);
     setTimeLeft(0);
     setNextExercise(null);
-  }, [isActive, targetTime, subscription]);
+  }, [isActive, targetTime, cancelScheduledPush]);
 
   const value = useMemo(
     () => ({

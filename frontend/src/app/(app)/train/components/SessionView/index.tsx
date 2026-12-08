@@ -244,15 +244,20 @@ export default function SessionView({
     };
   }, [sessionData?._id, isReadOnly, acquireWakeLock]);
 
-  // Restaura o overlay de descanso se o contexto já tinha um timer ativo
-  // (usuário voltou de outra tela, ex.: minimizou e navegou de volta).
+  // Restaura o overlay de descanso se o contexto tem um timer ativo que não
+  // foi iniciado por esta tela: o usuário voltou de outra tela (minimizou e
+  // navegou de volta) ou o PWA foi descartado e o timer voltou do storage
+  // (I9). Neste caso o contexto só fica ativo depois do primeiro render,
+  // por isso o efeito acompanha contextIsActive em vez de rodar só no mount.
+  const restCheckedRef = useRef(false);
   useEffect(() => {
-    if (contextIsActive && contextNextExercise) {
-      setNextExercisePreview(contextNextExercise);
-      setShowRestTimer(true);
-    }
+    if (restCheckedRef.current || !contextIsActive) return;
+    restCheckedRef.current = true;
+    if (showRestTimer) return; // começou aqui mesmo
+    if (contextNextExercise) setNextExercisePreview(contextNextExercise);
+    setShowRestTimer(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // somente no mount
+  }, [contextIsActive]);
 
   const isLoading =
     session.isLoading ||
