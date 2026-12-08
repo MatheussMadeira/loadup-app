@@ -7,6 +7,8 @@ import { defineConfig } from "vitest/config";
  * bugs de fuso aparecerem aqui e não só em produção.
  */
 export default defineConfig({
+  // Componentes .tsx renderizados nos testes (renderToStaticMarkup): JSX novo.
+  esbuild: { jsx: "automatic" },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

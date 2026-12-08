@@ -10,7 +10,8 @@ import RestTimerWidget from "@/components/RestTimerWidget";
 import WorkoutTimerWidget from "@/components/WorkoutTimerWidget";
 import { RestAlertsProvider } from "@/app/(app)/train/context/RestAlertsContext";
 import { RestTimerProvider } from "@/context/RestTimerContext";
-import { useOfflineSync } from "@/hooks/useOfflineSync";
+import { OfflineSyncProvider, useOfflineSyncState } from "@/context/OfflineSyncContext";
+import { SyncStatus } from "@/components/ui";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { toast, Toaster } from "sonner";
 
@@ -70,13 +71,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
+    <OfflineSyncProvider>
     <RestAlertsProvider>
       <RestTimerProvider>
         <StyledWrapper>
           <StyledContent id="app-scroll" ref={scrollRef}>
             {children}
           </StyledContent>
-          <OfflineSyncBadge />
+          <OfflineSyncBadge hidden={pathname.startsWith("/train")} />
           <RestTimerWidget />
           <WorkoutTimerWidget />
           <BottomNavBar />
@@ -95,21 +97,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </StyledWrapper>
       </RestTimerProvider>
     </RestAlertsProvider>
+    </OfflineSyncProvider>
   );
 }
 
-/** Envia a fila offline de séries e mostra quantas ainda faltam (C4). */
-function OfflineSyncBadge() {
-  const { records, completing } = useOfflineSync();
-  if (records === 0 && !completing) return null;
-  const parts = [];
-  if (records > 0) {
-    parts.push(records === 1 ? "1 série aguardando envio" : `${records} séries aguardando envio`);
-  }
-  if (completing) parts.push("treino será concluído quando a conexão voltar");
+/**
+ * Fila offline fora do treino: a mesma pílula da Execução, só enquanto há
+ * pendência (no treino ela já fica no topo da tela).
+ */
+function OfflineSyncBadge({ hidden }: { hidden: boolean }) {
+  const { records, completing } = useOfflineSyncState();
+  if (hidden || (records === 0 && !completing)) return null;
   return (
-    <StyledSyncBadge role="status" aria-live="polite">
-      {parts.join(" · ")}
+    <StyledSyncBadge>
+      <SyncStatus />
     </StyledSyncBadge>
   );
 }
@@ -120,16 +121,6 @@ const StyledSyncBadge = styled.div`
   left: 50%;
   transform: translateX(-50%);
   z-index: 50;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  color: #fbbf24;
-  font-family: var(--font-inter), sans-serif;
-  font-size: 12px;
-  font-weight: 500;
-  pointer-events: none;
-  white-space: nowrap;
 `;
 
 // App shell: a altura e travada no viewport e o unico elemento que rola e o

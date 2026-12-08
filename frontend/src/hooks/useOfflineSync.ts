@@ -18,7 +18,20 @@ export interface OfflineSyncState {
   records: number;
   /** Há conclusão de treino esperando envio. */
   completing: boolean;
+  /** Envio em andamento. */
+  syncing: boolean;
+  /** O aparelho diz que está sem rede. */
+  online: boolean;
+  /** A última tentativa com rede falhou (servidor fora, por exemplo). */
+  failed: boolean;
 }
+
+export interface OfflineSync extends OfflineSyncState {
+  /** Tenta enviar agora (pílula "Falhou · toque para tentar de novo"). */
+  retry: () => void;
+}
+
+const isOnline = () => (typeof navigator === "undefined" ? true : navigator.onLine !== false);
 
 /** Ids de toast compartilhados com quem registrou em primeiro plano. */
 export const recordDroppedToastId = (clientId: string) => `record-dropped-${clientId}`;
@@ -29,9 +42,15 @@ export const COMPLETE_REJECTED_TOAST_ID = "complete-rejected";
  * (inclusive logo após o login), quando a rede volta, quando a aba volta ao
  * primeiro plano e a cada 20 s enquanto houver pendência.
  */
-export function useOfflineSync(): OfflineSyncState {
+export function useOfflineSync(): OfflineSync {
   const qc = useQueryClient();
-  const [state, setState] = useState<OfflineSyncState>({ records: 0, completing: false });
+  const [state, setState] = useState<OfflineSyncState>({
+    records: 0,
+    completing: false,
+    syncing: false,
+    online: isOnline(),
+    failed: false,
+  });
   const hasPending = useRef(false);
 
   const refreshCount = useCallback(async () => {
@@ -40,20 +59,32 @@ export function useOfflineSync(): OfflineSyncState {
     const records = items.filter(isRecordItem).length;
     const completing = items.some((i) => i.kind === "complete");
     hasPending.current = items.length > 0;
-    setState({ records, completing });
+    setState((prev) => ({
+      ...prev,
+      records,
+      completing,
+      online: isOnline(),
+      failed: items.length > 0 && prev.failed,
+    }));
   }, []);
 
   const sync = useCallback(async () => {
     const userId = tokenStorage.getUserId();
     if (!userId) return;
+    setState((prev) => ({ ...prev, syncing: hasPending.current, online: isOnline() }));
+    let failed = false;
     try {
       const result = await recordQueue.drain(userId);
       if (result.sent > 0 || result.dropped > 0) {
         await qc.invalidateQueries({ queryKey: TODAY_KEY });
       }
+      // Erro transitório mantém os itens: com o aparelho online, é o
+      // servidor que não respondeu (a pílula oferece tentar de novo).
+      failed = result.remaining > 0 && isOnline();
     } catch {
-      // Sem rede: tenta de novo no próximo gatilho.
+      failed = isOnline();
     } finally {
+      setState((prev) => ({ ...prev, syncing: false, failed }));
       await refreshCount();
     }
   }, [qc, refreshCount]);
@@ -127,6 +158,8 @@ export function useOfflineSync(): OfflineSyncState {
     });
 
     const onOnline = () => void sync();
+    const onOffline = () => setState((prev) => ({ ...prev, online: false }));
+    window.addEventListener("offline", onOffline);
     const onVisible = () => {
       if (document.visibilityState === "visible") void sync();
     };
@@ -140,10 +173,12 @@ export function useOfflineSync(): OfflineSyncState {
       unsubscribeQueue();
       unsubscribeEvents();
       window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", onVisible);
       window.clearInterval(timer);
     };
   }, [sync, refreshCount, qc]);
 
-  return state;
+  const retry = useCallback(() => void sync(), [sync]);
+  return { ...state, retry };
 }
