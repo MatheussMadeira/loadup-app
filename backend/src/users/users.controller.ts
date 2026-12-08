@@ -39,6 +39,8 @@ export class UsersController {
     return this.usersService.updateProfile(userId, body);
   }
 
+  // M11: era público, sem login (dava para enumerar usuários por id).
+  @UseGuards(JwtAuthGuard)
   @Get(':id/profile')
   async getProfile(@Param('id', ParseObjectIdPipe) userId: string) {
     return this.usersService.getPublicProfile(userId);

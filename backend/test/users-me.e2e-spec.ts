@@ -80,7 +80,16 @@ describe('C1 PATCH /users/me (e2e)', () => {
     expect(search.body.length).toBeGreaterThan(0);
     search.body.forEach((u: Record<string, unknown>) => expect(u).not.toHaveProperty('passwordHash'));
 
-    const profile = await ctx.http().get(`/users/${other.id}/profile`).expect(200);
+    const profile = await ctx
+      .http()
+      .get(`/users/${other.id}/profile`)
+      .set(bearer(user.token))
+      .expect(200);
     expect(profile.body).not.toHaveProperty('passwordHash');
+  });
+
+  it('perfil exige login (M11)', async () => {
+    const other = await registerUser(ctx);
+    await ctx.http().get(`/users/${other.id}/profile`).expect(401);
   });
 });
