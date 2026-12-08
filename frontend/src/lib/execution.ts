@@ -9,12 +9,16 @@ export function formatNumberBR(value: number): string {
 }
 
 /**
- * Passo do + / − da carga (SPEC: vem do exercício). O catálogo não guarda o
- * equipamento, então o nome decide: halter 2 kg, kettlebell 4 kg, o resto
- * (barra, máquina, polia) 2,5 kg. O teclado numérico cobre o resto.
+ * Passo do + / − da carga (SPEC: vem do exercício). Usa o incremento do
+ * exercício no treino quando ele está preenchido; vazio, o nome decide:
+ * halter 2 kg, kettlebell 4 kg, o resto (barra, máquina, polia) 2,5 kg.
+ * O teclado numérico cobre o resto.
  */
-export function weightStepFor(exerciseName: string): number {
-  const name = exerciseName.toLowerCase();
+export function weightStepFor(exercise: { name: string; increment?: number | null; measureType?: string }): number {
+  // Em peso do corpo, tempo ou distância o incremento é rep, s ou m: não serve de passo em kg.
+  const incrementInKg = !exercise.measureType || exercise.measureType === "load_reps";
+  if (incrementInKg && typeof exercise.increment === "number" && exercise.increment > 0) return exercise.increment;
+  const name = exercise.name.toLowerCase();
   if (/halter|dumbbell|\bdb\b/.test(name)) return 2;
   if (/kettlebell|\bkb\b/.test(name)) return 4;
   return 2.5;

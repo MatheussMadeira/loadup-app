@@ -74,7 +74,7 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
 ) {
   const measure = measureOf(series);
   const minWeight = allowBodyweight ? 0 : 0.5;
-  const weightStep = weightStepFor(exercise.name);
+  const weightStep = weightStepFor(exercise);
   const addRecord = useAddRecord(sessionId);
   const chart = useProgressionChart(exercise.name, series.type);
   const pendingRecordRef = useRef<Promise<AddRecordResponse | null> | null>(null);

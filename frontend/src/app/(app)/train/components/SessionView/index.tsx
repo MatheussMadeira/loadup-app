@@ -680,6 +680,12 @@ export default function SessionView({
   };
 
   const titleLabel = (program?.title ?? DAY_FULL[dayOfWeek]).toUpperCase();
+  /** Incremento e medida do exercício do alerta, para o passo do + / − da carga. */
+  const alertExerciseStep = (exerciseName: string) => {
+    const exercise = exercises.find((ex) => ex.name === exerciseName);
+    return { increment: exercise?.increment, measureType: exercise?.measureType };
+  };
+
   const progress = exerciseProgress(exercises, sessionData?.records, currentExerciseIndex);
   const actionsDisabled = completeSession.isPending || showRestTimer || isAdvancing;
 
@@ -932,6 +938,7 @@ export default function SessionView({
           {endOfSessionAlerts[0] && (
             <RepRangeAlertSheet
               alert={endOfSessionAlerts[0]}
+              {...alertExerciseStep(endOfSessionAlerts[0].exerciseName)}
               currentWeight={seriesInputRef.current?.getWeight() ?? 0}
               onConfirm={(w) => { void handleAlertConfirm(w); }}
               onDismiss={handleAlertDismiss}
@@ -947,6 +954,7 @@ export default function SessionView({
           {pendingPlateauAlert && (
             <PlateauAlertSheet
               alert={pendingPlateauAlert.alert}
+              {...alertExerciseStep(pendingPlateauAlert.alert.exerciseName)}
               currentWeight={pendingPlateauAlert.weight}
               onConfirm={(w) => { void handlePlateauResolve(w); }}
               onDismiss={() => { void handlePlateauResolve(); }}

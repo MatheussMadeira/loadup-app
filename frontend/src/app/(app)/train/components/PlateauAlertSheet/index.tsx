@@ -14,12 +14,15 @@ interface PlateauAlertSheetProps {
   currentWeight: number;
   onConfirm: (newWeight: number) => void;
   onDismiss: () => void;
+  /** Incremento do exercício no treino (fase 2e); vazio, o passo sai do nome. */
+  increment?: number | null;
+  measureType?: string;
 }
 
 /** Estagnação de carga: sugere a carga nova para o próximo treino. */
-export default function PlateauAlertSheet({ alert, currentWeight, onConfirm, onDismiss }: PlateauAlertSheetProps) {
+export default function PlateauAlertSheet({ alert, currentWeight, onConfirm, onDismiss, increment, measureType }: PlateauAlertSheetProps) {
   useScrollLock();
-  const step = weightStepFor(alert.exerciseName);
+  const step = weightStepFor({ name: alert.exerciseName, increment, measureType });
   const [weight, setWeight] = useState(currentWeight + step);
 
   useEffect(() => {

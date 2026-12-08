@@ -54,6 +54,9 @@ export interface Exercise {
   exerciseId?: string | null;
   groupId?: string;
   rounds?: number;
+  /** Fase 2e: incremento de progressão do exercício no treino (kg na carga). Vazio: passo pelo nome. */
+  increment?: number | null;
+  measureType?: "load_reps" | "bodyweight_reps" | "time" | "distance";
 }
 
 export interface TrainingDay {
