@@ -1,0 +1,18 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+/**
+ * Testes unitários do front (fila offline, timer, helpers de data).
+ * Lógica pura, sem navegador: ambiente node. TZ=UTC como no backend, para os
+ * bugs de fuso aparecerem aqui e não só em produção.
+ */
+export default defineConfig({
+  resolve: {
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+  },
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.ts"],
+    env: { TZ: "UTC" },
+  },
+});

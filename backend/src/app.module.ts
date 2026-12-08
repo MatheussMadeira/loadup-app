@@ -22,6 +22,9 @@ import { HealthController } from './health/health.controller';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
+      // Nos testes o ambiente vem só de test/setup-env.ts: o .env local aponta
+      // para o Atlas de produção e nunca pode ser carregado pelo Jest.
+      ignoreEnvFile: process.env.NODE_ENV === 'test',
     }),
     EventEmitterModule.forRoot(),
     MongooseModule.forRootAsync({
