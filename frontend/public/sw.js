@@ -11,8 +11,8 @@ self.addEventListener('push', (event) => {
         if (clients.some((c) => c.focused)) return;
         return self.registration.showNotification(data.title, {
           body: data.body,
-          icon: '/icon-192x192.png',
-          badge: '/icon-192x192.png',
+          icon: '/icons/icon-192.png',
+          badge: '/icons/icon-192.png',
           tag: 'rest-timer',
           renotify: true,
         });

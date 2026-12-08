@@ -19,6 +19,35 @@ const REST_ALERT_SOUND =
 
 const ACTIVATED_STORAGE_KEY = "loadup:restAlertsActivated";
 
+const NOTIFICATION_ICON = "/icons/icon-192.png";
+
+/**
+ * M3: pelo service worker. `new Notification()` lança erro no Android dentro
+ * do PWA (lá só existe a notificação do registration). Sem worker (navegador
+ * desktop sem PWA), cai no construtor.
+ */
+async function showWelcomeNotification() {
+  const title = "Alertas de treino ativados!";
+  const options: NotificationOptions = {
+    body: "A partir de agora você será avisado quando o descanso acabar.",
+    icon: NOTIFICATION_ICON,
+    badge: NOTIFICATION_ICON,
+    tag: "alerts-enabled",
+  };
+  try {
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        await reg.showNotification(title, options);
+        return;
+      }
+    }
+    new Notification(title, options);
+  } catch {
+    // Só o aviso de boas-vindas: o resto dos alertas não depende dele.
+  }
+}
+
 type NotificationPermissionState = NotificationPermission | "unsupported";
 
 interface RestAlertsContextValue {
@@ -137,10 +166,7 @@ export function RestAlertsProvider({ children }: { children: ReactNode }) {
     // gesture) "warms up" the delivery pipeline so later ones — like the
     // rest-timer alert, fired with the app backgrounded — go through.
     if (permission === "granted") {
-      new Notification("Alertas de treino ativados!", {
-        body: "A partir de agora você será avisado quando o descanso acabar.",
-        icon: "/icon-192x192.png",
-      });
+      void showWelcomeNotification();
     }
 
     return permission;
