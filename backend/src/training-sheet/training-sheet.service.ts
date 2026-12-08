@@ -73,6 +73,38 @@ export class TrainingSheetService {
     return sheet;
   }
 
+  /**
+   * Ficha vista por um amigo (M9): só os dias e os exercícios. Sem snapshots
+   * (histórico da pessoa) nem pesos/reps sugeridos, que vêm do treino dela.
+   */
+  async getSharedTrainingSheet(userId: string) {
+    const sheet = await this.getTrainingSheet(userId);
+    return {
+      userId: sheet.userId.toString(),
+      days: sheet.days.map((day) => ({
+        dayOfWeek: day.dayOfWeek,
+        status: day.status,
+        order: day.order,
+        exercises: day.exercises.map((ex) => ({
+          name: ex.name,
+          muscleGroup: ex.muscleGroup,
+          order: ex.order,
+          type: ex.type,
+          instructions: ex.instructions,
+          videoUrl: ex.videoUrl,
+          tip: ex.tip,
+          series: ex.series.map((series) => ({
+            type: series.type,
+            repsMin: series.repsMin,
+            repsMax: series.repsMax,
+            order: series.order,
+            restTime: series.restTime,
+          })),
+        })),
+      })),
+    };
+  }
+
   async updateDayStatus(userId: string, dayOfWeek: string, status: 'training' | 'rest') {
     const sheet = await this.getTrainingSheet(userId);
     const day = sheet.days.find((d) => d.dayOfWeek === dayOfWeek);

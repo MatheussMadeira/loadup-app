@@ -144,7 +144,7 @@ export class TrainingSheetController {
       throw new ForbiddenException('No access to this training plan');
     }
 
-    return this.trainingSheetService.getTrainingSheet(targetUserId);
+    return this.trainingSheetService.getSharedTrainingSheet(targetUserId);
   }
   @Post('snapshots')
   async saveSnapshot(@CurrentUser('id') userId: string, @Body() body: SaveSnapshotDto) {
