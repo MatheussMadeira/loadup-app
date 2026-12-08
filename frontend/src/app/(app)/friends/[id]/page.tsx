@@ -81,7 +81,6 @@ export default function FriendProfilePage() {
 
   return (
     <PageWrapper>
-      <GlowBg />
 
       <TopBar>
         <BackBtn onClick={() => router.back()}>
@@ -333,38 +332,27 @@ const PageWrapper = styled.div`
   overflow-x: hidden;
 `;
 
-const GlowBg = styled.div`
-  pointer-events: none;
-  position: absolute;
-  top: -80px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  height: 100vh;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    rgba(59, 130, 246, 0.2),
-    transparent
-  );
-`;
-
 const TopBar = styled.div`
   position: relative;
   padding: 24px 20px 0;
 `;
 
 const BackBtn = styled.button`
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
   border-radius: 50%;
-  background: ${({ theme }) => theme.colors.surfaceElevated};
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  color: ${({ theme }) => theme.colors.onSurface};
+  background: var(--lu-surface);
+  border: 1px solid var(--lu-line);
+  color: var(--lu-text);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 2px;
+  }
 `;
 
 const Hero = styled.div`
@@ -388,17 +376,18 @@ const AvatarLarge = styled.div`
   font-family: var(--font-barlow), sans-serif;
   font-weight: 800;
   font-size: 26px;
-  box-shadow: 0 0 32px rgba(59, 130, 246, 0.4);
   margin-bottom: 8px;
 `;
 
 const HeroName = styled.h1`
-  font-family: var(--font-barlow), sans-serif;
+  margin: 0;
+  font-family: var(--lu-font-display);
   font-weight: 800;
+  font-style: italic;
   font-size: 40px;
   line-height: 0.95;
-  color: ${({ theme }) => theme.colors.onSurface};
-  margin: 0;
+  text-transform: uppercase;
+  color: var(--lu-text);
 `;
 
 const HeroSub = styled.p`
@@ -763,13 +752,13 @@ const WarningBanner = styled.div`
   border-radius: 12px;
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.35);
-  color: #f59e0b;
+  color: var(--lu-warn);
 `;
 
 const WarningText = styled.p`
   font-family: var(--font-inter), sans-serif;
   font-size: 13px;
-  color: #f59e0b;
+  color: var(--lu-warn);
   margin: 0;
 `;
 
@@ -806,7 +795,6 @@ const SheetConfirmBtn = styled.button`
   text-transform: uppercase;
   letter-spacing: 0.08em;
   cursor: pointer;
-  box-shadow: 0 0 24px rgba(59, 130, 246, 0.4);
   transition: opacity 150ms ease;
 
   &:disabled {

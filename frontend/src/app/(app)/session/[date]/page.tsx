@@ -151,31 +151,27 @@ const StyledPage = styled.div`
 
 const StyledHeader = styled.header`
   background: ${({ theme }) => theme.colors.background};
-  padding: 20px 16px 12px;
+  padding: 8px 20px 12px;
   display: flex;
   align-items: flex-start;
   gap: ${({ theme }) => theme.spacing.md};
 `;
 
 const StyledBackBtn = styled.button`
-  background: ${({ theme }) => theme.colors.surface};
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
   border-radius: 50%;
-  width: 40px;
-  height: 40px;
+  background: var(--lu-surface);
+  border: 1px solid var(--lu-line);
+  color: var(--lu-text);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: ${({ theme }) => theme.colors.onSurface};
   cursor: pointer;
-  font-family: inherit;
-  flex-shrink: 0;
-  transition:
-    background 180ms ease,
-    transform 180ms ease;
-  &:active {
-    background: ${({ theme }) => theme.colors.surfaceElevated};
-    transform: scale(0.98);
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 2px;
   }
 `;
 
@@ -187,18 +183,22 @@ const StyledHeaderInfo = styled.div`
 `;
 
 const StyledHeaderSub = styled.span`
+  font-family: var(--lu-font-mono);
   font-size: 12px;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
+  color: var(--lu-brand-text);
 `;
 
 const StyledHeaderTitle = styled.h1`
-  font-size: ${({ theme }) => theme.typography.displayLarge.fontSize};
-  font-weight: ${({ theme }) => theme.typography.displayLarge.fontWeight};
-  color: ${({ theme }) => theme.colors.onSurface};
-  line-height: 1.15;
+  margin: 0;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
+  font-style: italic;
+  font-size: 36px;
+  line-height: 0.95;
+  text-transform: uppercase;
+  color: var(--lu-text);
 `;
 
 const StyledHeaderDate = styled.span`
@@ -209,23 +209,22 @@ const StyledHeaderDate = styled.span`
 
 const StyledStatusBadge = styled.span<{ $good: boolean }>`
   flex-shrink: 0;
-  padding: 7px 14px;
-  border-radius: ${({ theme }) => theme.borderRadius.pill};
-  font-size: 12px;
-  font-weight: 700;
-  background: ${({ theme, $good }) =>
-    $good ? theme.colors.successContainer : theme.colors.surface};
-  color: ${({ theme, $good }) =>
-    $good ? theme.colors.success : theme.colors.onSurfaceMuted};
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
   margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: var(--lu-radius-pill);
+  font-family: var(--lu-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid ${({ $good }) => ($good ? "var(--lu-brand)" : "var(--lu-line)")};
+  color: ${({ $good }) => ($good ? "var(--lu-brand-text)" : "var(--lu-text-2)")};
 `;
 
 const StyledBody = styled.main`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.md};
-  padding: 0 16px 96px;
+  padding: 0 20px 96px;
   margin-top: ${({ theme }) => theme.spacing.md};
 `;
 
