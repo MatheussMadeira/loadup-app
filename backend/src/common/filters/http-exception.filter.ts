@@ -41,14 +41,22 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const exceptionResponse = exception instanceof HttpException ? exception.getResponse() : null;
 
     let message: string;
+    // M1: o ValidationPipe manda uma lista de erros. Antes ela ia como texto
+    // JSON dentro de `message` e o front mostrava '["...","..."]'. Agora
+    // `message` é o primeiro erro, legível, e `errors` traz todos.
+    let errors: string[] | undefined;
     if (typeof exceptionResponse === 'string') {
       message = exceptionResponse;
     } else if (exceptionResponse && typeof exceptionResponse === 'object') {
-      const r = exceptionResponse as Record<string, unknown>;
-      message =
-        typeof r['message'] === 'string'
-          ? r['message']
-          : JSON.stringify(r['message'] ?? exceptionResponse);
+      const raw = (exceptionResponse as Record<string, unknown>)['message'];
+      if (typeof raw === 'string') {
+        message = raw;
+      } else if (Array.isArray(raw) && raw.length && raw.every((m) => typeof m === 'string')) {
+        errors = raw as string[];
+        message = errors[0];
+      } else {
+        message = exception instanceof HttpException ? exception.message : 'Internal server error';
+      }
     } else {
       message = 'Internal server error';
     }
@@ -59,6 +67,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     response.status(status).json({
       statusCode: status,
       message,
+      ...(errors ? { errors } : {}),
       timestamp: new Date().toISOString(),
     });
   }
