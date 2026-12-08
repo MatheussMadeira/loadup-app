@@ -50,6 +50,14 @@ export class SessionRecord {
   @Prop({ required: false, min: 0, max: 10 })
   rirActual?: number;
 
+  /** Série por lado (fase 2e): esquerda ou direita; null/ausente = os dois juntos. */
+  @Prop({ type: String, enum: ['left', 'right', null], default: undefined })
+  side?: 'left' | 'right' | null;
+
+  /** Quando a série foi feita (relógio do aparelho, limitado a agora). */
+  @Prop({ type: Date })
+  completedAt?: Date;
+
   // Só afrouxado (600 → 3600): apertar quebraria o save de sessões antigas.
   @Prop({ required: true, min: 0, max: 3600 })
   restTime: number;

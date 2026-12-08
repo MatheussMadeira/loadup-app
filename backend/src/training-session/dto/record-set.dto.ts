@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsISO8601,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -85,6 +86,17 @@ export class RecordSetDto {
   @Min(0)
   @Max(10)
   rirActual?: number;
+
+  /** Série por lado (fase 2e). */
+  @IsOptional()
+  @IsIn(['left', 'right', null])
+  side?: 'left' | 'right' | null;
+
+  /** Quando a série foi feita, no aparelho (ISO 8601). Padrão: agora. */
+  @IsOptional()
+  @Transform(({ obj, key }) => obj[key])
+  @IsISO8601({ strict: true }, { message: 'completedAt deve ser uma data ISO 8601' })
+  completedAt?: string;
 
   /** Segundos. Mesmo teto da ficha: descanso longo não pode fazer a série ser recusada. */
   @IsInt()

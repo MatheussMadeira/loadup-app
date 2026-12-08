@@ -294,4 +294,28 @@ describe('Fase 2c, API (e2e)', () => {
       await post('qualquer', 4).expect(400);
     });
   });
+
+  describe('2e: side e completedAt nas séries', () => {
+    it('grava o lado e o horário do aparelho; horário futuro vira agora', async () => {
+      const user = await registerUser(ctx);
+      const sessionId = await createTodaySession(ctx, user.token);
+      const at = new Date(Date.now() - 10 * 60_000).toISOString();
+      const post = (extra: Record<string, unknown>, order: number) =>
+        ctx
+          .http()
+          .post(`/training-sessions/${sessionId}/records`)
+          .set(bearer(user.token))
+          .send({ exerciseName: 'Búlgaro', seriesType: 'work', seriesOrder: order, restTime: 60, weight: 16, repsCompleted: 8, ...extra });
+      await post({ side: 'left', completedAt: at }, 1).expect(201);
+      const future = new Date(Date.now() + 3_600_000).toISOString();
+      const res = await post({ side: 'right', completedAt: future }, 1).expect(201);
+      const [left, right] = res.body.session.records;
+      expect(left).toMatchObject({ side: 'left', seriesOrder: 1 });
+      expect(new Date(left.completedAt).getTime()).toBe(new Date(at).getTime());
+      expect(right.side).toBe('right');
+      expect(new Date(right.completedAt).getTime()).toBeLessThanOrEqual(Date.now());
+      await post({ side: 'meio' }, 2).expect(400);
+      await post({ completedAt: 'ontem' }, 2).expect(400);
+    });
+  });
 });

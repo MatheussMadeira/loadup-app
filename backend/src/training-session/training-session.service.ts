@@ -37,6 +37,12 @@ export interface RepRangeAlert {
   notificationId?: string;
 }
 
+/** completedAt da série: o do aparelho, se válido e não futuro; senão agora. */
+export function recordCompletedAt(value: string | undefined, now = new Date()): Date {
+  const at = value ? new Date(value) : null;
+  return at && !Number.isNaN(at.getTime()) && at.getTime() <= now.getTime() ? at : now;
+}
+
 export interface SessionCompletedEvent {
   userId: string;
   sessionId: string;
@@ -204,6 +210,8 @@ export class TrainingSessionService {
       durationSec?: number;
       distanceM?: number;
       rirActual?: number;
+      side?: 'left' | 'right' | null;
+      completedAt?: string;
       restTime: number;
     },
   ): Promise<{
@@ -231,6 +239,9 @@ export class TrainingSessionService {
       ...optional('durationSec'),
       ...optional('distanceM'),
       ...optional('rirActual'),
+      ...(payload.side !== undefined && { side: payload.side }),
+      // Relógio do aparelho (a série pode chegar pela fila depois), nunca no futuro.
+      completedAt: recordCompletedAt(payload.completedAt),
       restTime: payload.restTime,
     };
 
