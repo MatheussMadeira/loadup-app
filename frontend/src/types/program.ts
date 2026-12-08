@@ -45,7 +45,7 @@ export type ProgramWarningCode =
 export interface ProgramWarning {
   code: ProgramWarningCode;
   message: string;
-  /** boxing_low_ratings: 1 = cortar o circuito do C; 2 = também os acessórios. */
+  /** boxing_low_ratings: 1 = cortar o circuito; 2 = também os acessórios. */
   level?: 1 | 2;
   count?: number;
   /** min_gap */
