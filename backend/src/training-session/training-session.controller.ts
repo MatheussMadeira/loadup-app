@@ -64,11 +64,13 @@ export class TrainingSessionController {
     @Param('recordId', ParseObjectIdPipe) recordId: string,
     @Body() recordDto: UpdateRecordDto,
   ) {
-    const { weight, repsCompleted, restTime } = recordDto;
+    const { weight, repsCompleted, restTime, durationSec, distanceM } = recordDto;
     return this.trainingSessionService.updateSessionRecord(userId, sessionId, recordId, {
       weight,
       repsCompleted,
       restTime,
+      durationSec,
+      distanceM,
     });
   }
 
