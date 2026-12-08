@@ -50,9 +50,40 @@ const point = (sessionId, weight, reps) => ({
   sets: 4, workSets: 4, bestSet: { weight, reps }, e1rm: null, volume: 0,
 });
 
+// Cenário "coach": programa ativo, treino A em andamento e uma conversa com
+// leitura do histórico, aviso de dor e cartão de troca pendente.
+const coachWorkout = {
+  workoutId: "w-a", name: "A", optional: false, isNext: true, lastDoneAt: null, warnings: [],
+  exercises: [
+    { _id: "c1", name: "Agachamento livre", muscleGroup: "Pernas", exerciseId: "x3", series: [{ type: "work", repsMin: 4, repsMax: 6, restTime: 150, suggestedWeight: 80 }] },
+    { _id: "c2", name: "Afundo búlgaro", muscleGroup: "Pernas", exerciseId: "x4", perSide: true, series: [1, 2, 3].map((order) => ({ type: "work", order, repsMin: 8, repsMax: 8, restTime: 90, suggestedWeight: 16 })) },
+  ],
+};
+const coachSession = { ...session, status: "active", workoutId: "w-a", workoutName: "A", records: [
+  { _id: "k1", exerciseName: "Agachamento livre", seriesType: "work", seriesOrder: 1, weight: 80, repsCompleted: 6, rirActual: 2, restTime: 150 },
+] };
+const coachMessages = [
+  { _id: "m1", role: "user", content: "Posso trocar o búlgaro por leg press hoje?", tools: [], proposal: null },
+  {
+    _id: "m2", role: "assistant", tools: ["leu seu histórico de 14 dias"],
+    content: "Pode. Faça **leg press 3×8**, pés altos e afastados, RIR 2. Mantém o estímulo de perna e pede menos equilíbrio.\n\nAtenção: se a troca é por dor no joelho, pare o exercício e procure um profissional.",
+    proposal: { id: "m2", kind: "replace_exercise", workoutId: "w-a", exerciseId: "c2", newExercise: "Leg press", before: "Afundo búlgaro 3×8 por lado", after: "Leg press 3×8 por lado", status: "pending" },
+  },
+];
+
 function fixture(url) {
   const u = new URL(url);
   const p = u.pathname.replace(/^\/backend-api/, "");
+  if (globalThis.__scenario === "coach" || globalThis.__scenario === "coach-off") {
+    if (p === "/program") return { program: { _id: "p1", name: "Programa", active: true, rotation: ["w-a"], optional: [], restRules: [], cycleWeeks: 4, startDate: iso } };
+    if (p === "/program/next") return { program: { _id: "p1", name: "Programa", startDate: iso, cycleWeeks: 4 }, started: true, label: "CICLO 1 · SEMANA 2", next: coachWorkout, options: [coachWorkout], warnings: [], todaySession: coachSession, cycle: 1, week: 2, rirMin: 2, rirMax: 2, deload: false, volumeMultiplier: 1 };
+    if (p === "/training-sessions/today") return coachSession;
+    if (p === "/ai/status") return globalThis.__scenario === "coach" ? { configured: true, provider: "groq", model: "m", dailyLimit: 20, usedToday: 12, remaining: 8 } : { configured: false, provider: "groq", model: "m", dailyLimit: 20, usedToday: 0, remaining: 20 };
+    if (p === "/ai/messages") return coachMessages;
+    if (/^\/training-sessions\/[^/]+\/(start|pause)$/.test(p)) return coachSession;
+    if (p === "/plateau/alerts") return { data: [], timestamp: iso };
+    if (p.startsWith("/progression/chart/")) return { exerciseName: decodeURIComponent(p.split("/").pop()), seriesType: "work", chartData: [], statistics: { totalSessions: 0, maxWeight: 0, minWeight: 0, averageReps: 0, maxReps: 0 } };
+  }
   if (p === "/training-sessions/today") return session;
   if (p === "/workouts")
     return [{ _id: "w-b", name: "B", exercises: [
@@ -82,9 +113,12 @@ function fixture(url) {
   return {};
 }
 
-async function shoot(browser, route, theme, name, { reduced = false } = {}) {
+async function shoot(browser, route, theme, name, { reduced = false, scenario = null, click = null } = {}) {
   globalThis.__theme = theme;
-  const page = await browser.newPage();
+  globalThis.__scenario = scenario;
+  // Contexto novo por captura: sem cache persistido (IndexedDB) da anterior.
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
   if (reduced) await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await page.setBypassServiceWorker(true);
@@ -94,6 +128,7 @@ async function shoot(browser, route, theme, name, { reduced = false } = {}) {
     const url = req.url();
     const isApi = url.startsWith(`${BASE}/backend-api/`) || (!url.startsWith(BASE) && !url.startsWith("data:"));
     if (isApi) {
+      if (process.env.SHOTS_DEBUG) console.log(`[${name}] ${req.method()} ${url}`);
       if (req.method() === "OPTIONS") return req.respond({ status: 204, headers: cors() });
       return req.respond({ status: 200, contentType: "application/json", headers: cors(), body: JSON.stringify(fixture(req.url())) });
     }
@@ -119,8 +154,18 @@ async function shoot(browser, route, theme, name, { reduced = false } = {}) {
   );
   await page.goto(`${BASE}${route}`, { waitUntil: "networkidle0" });
   await new Promise((r) => setTimeout(r, 1500));
+  if (click) {
+    const target = await page.$(`[aria-label="${click}"]`);
+    if (target) {
+      await target.evaluate((el) => el.click());
+      await new Promise((r) => setTimeout(r, 300));
+      if (process.env.SHOTS_DEBUG) console.log(`[${name}] diálogos:`, await page.$$eval('[role="dialog"]', (els) => els.map((e) => e.getAttribute("aria-labelledby"))));
+    }
+    else console.log(`[${name}] sem o botão "${click}" em ${page.url()}`);
+    await new Promise((r) => setTimeout(r, 1200));
+  }
   await page.screenshot({ path: path.join(OUT, `${name}.png`) });
-  await page.close();
+  await context.close();
 }
 
 function cors() {
@@ -157,9 +202,14 @@ function assertLocalBuild() {
     args: ["--no-first-run"],
   });
   const list = (process.argv[3] || "login:dark,login:light,session/completed:dark,session/completed:light").split(",");
+  // "rota:tema" ou "rota:tema:cenário" (coach = abre o Coach na Execução; coach-off = sem chave).
   for (const item of list) {
-    const [route, theme] = item.split(":");
-    await shoot(browser, `/${route}`, theme, `${route.replace(/\//g, "_")}-${theme}`);
+    const [route, theme, scenario] = item.split(":");
+    const coach = scenario === "coach" || scenario === "coach-off";
+    await shoot(browser, `/${route}`, theme, `${route.replace(/\//g, "_")}-${theme}${scenario ? `-${scenario}` : ""}`, {
+      scenario: scenario ?? null,
+      click: coach && route === "train" ? "Perguntar ao Coach" : null,
+    });
   }
   await browser.close();
 })();
