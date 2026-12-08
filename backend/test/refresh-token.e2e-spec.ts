@@ -67,29 +67,49 @@ describe('C3 refresh token (e2e)', () => {
     await refresh(first.body.refreshToken).expect(401);
   });
 
-  it('o mesmo token reapresentado dentro da janela recebe um par novo (retry/outra aba)', async () => {
-    const user = await registerUser(ctx);
-    const winner = await refresh(user.refreshToken).expect(200);
-    // O segundo pedido (outra aba, ou retry depois de a resposta se perder no
-    // cold start) chega logo depois: não pode ficar sem token.
-    const late = await refresh(user.refreshToken).expect(200);
-    expect(late.body.refreshToken).not.toBe(winner.body.refreshToken);
-    // Os dois pares novos funcionam.
-    await refresh(winner.body.refreshToken).expect(200);
-    await refresh(late.body.refreshToken).expect(200);
-  });
+  describe('janela de 30 s depois da troca', () => {
+    it('resposta perdida (token da troca nunca usado): par novo, e o órfão é revogado', async () => {
+      const user = await registerUser(ctx);
+      // A troca acontece no servidor, mas a resposta não chega ao cliente.
+      const lost = await refresh(user.refreshToken).expect(200);
 
-  it('pares emitidos na janela são da mesma família: reuso tardio revoga todos', async () => {
-    const user = await registerUser(ctx);
-    const a = await refresh(user.refreshToken).expect(200);
-    const b = await refresh(user.refreshToken).expect(200);
-    await ctx
-      .connection.collection('refreshtokens')
-      .updateMany({ rotatedAt: { $ne: null } }, { $set: { rotatedAt: new Date(Date.now() - 60_000) } });
+      const retry = await refresh(user.refreshToken).expect(200);
+      expect(retry.body.refreshToken).not.toBe(lost.body.refreshToken);
 
-    await refresh(user.refreshToken).expect(401);
-    await refresh(a.body.refreshToken).expect(401);
-    await refresh(b.body.refreshToken).expect(401);
+      await refresh(retry.body.refreshToken).expect(200);
+      // O par que se perdeu não serve mais.
+      await refresh(lost.body.refreshToken).expect(401);
+    });
+
+    it('token da troca já usado (outra aba): 409, e a sessão da outra aba segue', async () => {
+      const user = await registerUser(ctx);
+      const tabA = await refresh(user.refreshToken).expect(200);
+      const tabAnext = await refresh(tabA.body.refreshToken).expect(200);
+
+      // Aba B chega atrasada com o token original.
+      await refresh(user.refreshToken).expect(409);
+      await refresh(tabAnext.body.refreshToken).expect(200);
+    });
+
+    it('duas retentativas simultâneas: só uma recebe par novo, a outra 409', async () => {
+      const user = await registerUser(ctx);
+      await refresh(user.refreshToken).expect(200);
+
+      const [a, b] = await Promise.all([refresh(user.refreshToken), refresh(user.refreshToken)]);
+      expect([a.status, b.status].sort()).toEqual([200, 409]);
+    });
+
+    it('reuso depois da janela revoga a família, inclusive os pares da retentativa', async () => {
+      const user = await registerUser(ctx);
+      await refresh(user.refreshToken).expect(200);
+      const retry = await refresh(user.refreshToken).expect(200);
+      await ctx
+        .connection.collection('refreshtokens')
+        .updateMany({ rotatedAt: { $ne: null } }, { $set: { rotatedAt: new Date(Date.now() - 60_000) } });
+
+      await refresh(user.refreshToken).expect(401);
+      await refresh(retry.body.refreshToken).expect(401);
+    });
   });
 
   it('refresh vencido é recusado', async () => {

@@ -35,6 +35,13 @@ export class RefreshToken {
   @Prop({ type: Date, default: null })
   revokedAt: Date | null;
 
+  /**
+   * Token emitido no lugar deste na troca. Na janela de tolerância, um par
+   * novo só sai se esse token nunca foi usado (a resposta se perdeu).
+   */
+  @Prop({ type: Types.ObjectId, default: null })
+  replacedById: Types.ObjectId | null;
+
   createdAt: Date;
 }
 
