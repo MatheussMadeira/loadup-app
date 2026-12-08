@@ -10,7 +10,11 @@ import {
   TrainingSession,
   TrainingSessionDocument,
 } from '../training-session/schemas/training-session.schema';
-import { getSaoPauloStartOfDayUtc, parseSaoPauloDay } from '../common/utils/timezone.util';
+import {
+  convertToSaoPauloISOString,
+  getSaoPauloStartOfDayUtc,
+  parseSaoPauloDay,
+} from '../common/utils/timezone.util';
 import { toObjectId } from '../common/utils/object-id.util';
 import { escapeRegex } from '../common/utils/regex.util';
 
@@ -298,52 +302,59 @@ export class ProgressionService {
         }
       });
     });
-    const records = await this.trainingSessionModel
+    // I19: sessões em ordem de data, uma contagem por sessão (não por série)
+    // e volume/cargas só das séries de trabalho.
+    const sessions = await this.trainingSessionModel
       .find({ userId: toObjectId(userId), status: 'completed' })
+      .sort({ date: 1 })
       .exec();
-    const filtered: Array<{ name: string; sessionDate: string; weight: number; reps: number }> = [];
-    records.forEach((session) => {
+    const byExercise = new Map<
+      string,
+      {
+        name: string;
+        sessions: Set<number>;
+        totalVolume: number;
+        maxWeight: number;
+        currentWeight: number;
+        lastRecorded: string;
+      }
+    >();
+    sessions.forEach((session) => {
       session.records.forEach((record) => {
-        if (exerciseMap.has(record.exerciseName.toLowerCase())) {
-          filtered.push({
-            name: exerciseMap.get(record.exerciseName.toLowerCase()) ?? record.exerciseName,
-            sessionDate: formatISO(session.date),
-            weight: record.weight,
-            reps: record.repsCompleted,
-          });
+        const key = record.exerciseName.toLowerCase();
+        if (!exerciseMap.has(key) || record.seriesType !== 'working') return;
+        const name = exerciseMap.get(key) ?? record.exerciseName;
+        const entry = byExercise.get(name) ?? {
+          name,
+          sessions: new Set<number>(),
+          totalVolume: 0,
+          maxWeight: 0,
+          currentWeight: 0,
+          lastRecorded: '',
+        };
+        const day = session.date.getTime();
+        if (!entry.sessions.has(day)) {
+          // primeira série desta sessão: ela vira a sessão mais recente
+          entry.sessions.add(day);
+          entry.currentWeight = 0;
+          entry.lastRecorded = convertToSaoPauloISOString(session.date);
         }
+        entry.totalVolume += record.weight * record.repsCompleted;
+        entry.maxWeight = Math.max(entry.maxWeight, record.weight);
+        entry.currentWeight = Math.max(entry.currentWeight, record.weight);
+        byExercise.set(name, entry);
       });
     });
-    if (!filtered.length) {
+    if (!byExercise.size) {
       throw new NotFoundException('No body-part progression found');
     }
-    const exercises = Array.from(
-      filtered
-        .reduce((map, entry) => {
-          const existing = map.get(entry.name) || {
-            name: entry.name,
-            sessionCount: 0,
-            totalVolume: 0,
-            maxWeight: 0,
-            currentWeight: 0,
-            lastRecorded: entry.sessionDate,
-          };
-          existing.sessionCount += 1;
-          existing.totalVolume += entry.weight * entry.reps;
-          existing.maxWeight = Math.max(existing.maxWeight, entry.weight);
-          existing.currentWeight = entry.weight;
-          existing.lastRecorded = entry.sessionDate;
-          map.set(entry.name, existing);
-          return map;
-        }, new Map<string, any>())
-        .values(),
-    ).map((item: any) => ({
-      name: item.name as string,
-      sessionCount: item.sessionCount as number,
-      totalVolume: item.totalVolume as number,
-      maxWeight: item.maxWeight as number,
-      currentWeight: item.currentWeight as number,
-      lastRecorded: item.lastRecorded as string,
+    const exercises = [...byExercise.values()].map((item) => ({
+      name: item.name,
+      sessionCount: item.sessions.size,
+      totalVolume: item.totalVolume,
+      maxWeight: item.maxWeight,
+      currentWeight: item.currentWeight,
+      lastRecorded: item.lastRecorded,
     }));
     const totalVolume = exercises.reduce((sum, item) => sum + item.totalVolume, 0);
     return {
@@ -353,7 +364,7 @@ export class ProgressionService {
       totalVolume: {
         value: totalVolume,
         unit: 'kg',
-        calculatedAs: 'sum of (weight x reps) across all sessions',
+        calculatedAs: 'sum of (weight x reps) of working sets across all sessions',
       },
     };
   }
