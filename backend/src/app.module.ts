@@ -21,6 +21,7 @@ import { WorkoutsModule } from './workouts/workouts.module';
 import { ProgramModule } from './program/program.module';
 import { TrainingDomainModule } from './training-domain/training-domain.module';
 import { McpModule } from './mcp/mcp.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { McpModule } from './mcp/mcp.module';
     ProgramModule,
     TrainingDomainModule,
     McpModule,
+    AiModule,
   ],
   controllers: [HealthController],
 })
