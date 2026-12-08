@@ -26,7 +26,7 @@ const FIELDS: Array<{ key: keyof SessionRatings; label: string; hint: string }> 
 /**
  * As três notas do modo programa ao concluir (0–10). Todas são opcionais; a
  * do boxe só vale se houve boxe. Duas notas de boxe ≤ 5 seguidas geram o
- * aviso de cortar o circuito do C.
+ * aviso de cortar o circuito.
  */
 export default function RatingsSheet({ boxingToday = false, busy = false, onSubmit, onCancel }: RatingsSheetProps) {
   const [mounted, setMounted] = useState(false);

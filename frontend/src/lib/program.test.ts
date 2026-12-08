@@ -96,6 +96,15 @@ describe("avisos", () => {
     const low = { code: "boxing_low_ratings" as const, message: "api", level: 2 as const, count: 3 };
     expect(warningText(low)).toMatch(/acessórios/);
     expect(
+      warningText({ ...low, message: "3 notas de boxe ≤ 5 seguidas: corte o circuito do C e os acessórios" }),
+    ).toBe("3 notas baixas seguidas no boxe: corte o circuito do C e os acessórios.");
+    expect(warningText({ ...low, level: 1, count: 2, message: "2 notas de boxe ≤ 5 seguidas: corte o circuito do A e do X" })).toBe(
+      "2 notas baixas seguidas no boxe: corte o circuito do A e do X.",
+    );
+    expect(warningText({ ...low, level: 1, count: 2, message: "2 notas de boxe ≤ 5 seguidas: corte o circuito" })).toBe(
+      "2 notas baixas seguidas no boxe: corte o circuito.",
+    );
+    expect(
       warningText({ code: "min_gap", message: "api", otherWorkoutName: "A", minHours: 48, hoursSince: 30 }),
     ).toBe("Menos de 48 h desde o A (30 h).");
     const today = { code: "already_trained_today" as const, message: "x" };
@@ -122,10 +131,12 @@ describe("sessão local", () => {
 });
 
 describe("workoutTitle", () => {
-  it("prefixa só quando falta", async () => {
+  it("prefixa só rótulos curtos; nome livre fica como está", async () => {
     const { workoutTitle } = await import("./program");
     expect(workoutTitle("A")).toBe("Treino A");
     expect(workoutTitle("Treino B")).toBe("Treino B");
+    expect(workoutTitle("Sup")).toBe("Treino Sup");
+    expect(workoutTitle("Força inferior + puxar")).toBe("Força inferior + puxar");
   });
 });
 

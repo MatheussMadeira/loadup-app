@@ -125,10 +125,13 @@ export function warningText(warning: ProgramWarning): string {
         ? `Menos de ${warning.minHours} h desde o ${warning.otherWorkoutName}` +
             (warning.hoursSince !== undefined ? ` (${warning.hoursSince} h).` : ".")
         : warning.message;
-    case "boxing_low_ratings":
+    case "boxing_low_ratings": {
+      // A API cita os treinos com circuito ("do C", "do A e do X"): não há treino fixo.
+      const owners = warning.message.match(/circuito( do .+?)?(?: e os acessórios)?$/)?.[1] ?? "";
       return warning.level === 2
-        ? `${warning.count ?? 3} notas baixas seguidas no boxe: corte o circuito do C e os acessórios.`
-        : "2 notas baixas seguidas no boxe: corte o circuito do C.";
+        ? `${warning.count ?? 3} notas baixas seguidas no boxe: corte o circuito${owners} e os acessórios.`
+        : `2 notas baixas seguidas no boxe: corte o circuito${owners}.`;
+    }
     default:
       return (warning as ProgramWarning).message;
   }
@@ -190,9 +193,14 @@ export function buildLocalSession(input: {
   };
 }
 
-/** "A" → "Treino A"; um nome que já começa com "Treino" fica como está. */
+/**
+ * Título do treino. Nome curto (rótulo, até 3 caracteres) ganha o prefixo:
+ * "A" → "Treino A". Nome livre ("Força inferior + puxar") ou que já começa
+ * com "Treino" fica como está.
+ */
 export function workoutTitle(name: string): string {
-  return /^treino\b/i.test(name.trim()) ? name.trim() : `Treino ${name.trim()}`;
+  const trimmed = name.trim();
+  return trimmed.length <= 3 && !/^treino\b/i.test(trimmed) ? `Treino ${trimmed}` : trimmed;
 }
 
 /**
