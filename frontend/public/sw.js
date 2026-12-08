@@ -1,22 +1,49 @@
-self.addEventListener('push', (event) => {
-  const data = event.data?.json() ?? {
-    title: 'Descanso encerrado!',
-    body: 'Hora de voltar ao treino 💪',
-  };
+const NOTIFICATION_ICON = '/icons/icon-192.png';
+const REST_TAG = 'rest-timer';
+/** Com o app em foco, a notificação silenciosa some depois disso. */
+const FOREGROUND_CLOSE_MS = 4000;
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * I10: todo push vira uma notificação visível. No iOS, push sem notificação
+ * conta como violação e, depois de algumas, o Safari revoga a subscription
+ * sem erro nenhum. Com o app em foco (o som do app já avisou), ela sai
+ * silenciosa e é fechada em seguida.
+ */
+async function handlePush(data) {
+  const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const focused = clients.some((c) => c.focused);
+
+  await self.registration.showNotification(data.title, {
+    body: data.body,
+    icon: NOTIFICATION_ICON,
+    badge: NOTIFICATION_ICON,
+    tag: REST_TAG,
+    renotify: !focused,
+    silent: focused,
+  });
+
+  if (focused) {
+    await wait(FOREGROUND_CLOSE_MS);
+    const shown = await self.registration.getNotifications({ tag: REST_TAG });
+    shown.forEach((n) => n.close());
+  }
+}
+
+self.addEventListener('push', (event) => {
+  let data = null;
+  try {
+    data = event.data?.json() ?? null;
+  } catch {
+    data = null;
+  }
   event.waitUntil(
-    self.clients
-      .matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clients) => {
-        if (clients.some((c) => c.focused)) return;
-        return self.registration.showNotification(data.title, {
-          body: data.body,
-          icon: '/icons/icon-192.png',
-          badge: '/icons/icon-192.png',
-          tag: 'rest-timer',
-          renotify: true,
-        });
-      }),
+    handlePush(
+      data && data.title
+        ? data
+        : { title: 'Descanso encerrado!', body: 'Hora de voltar ao treino 💪' },
+    ),
   );
 });
 
