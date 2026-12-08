@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { bearer, closeTestApp, createTestApp, registerUser, TestContext } from './utils/test-app';
 
@@ -108,5 +109,60 @@ describe('C3 refresh token (e2e)', () => {
       { expiresIn: '1h' },
     );
     await ctx.http().get('/training-sheet').set(bearer(expired)).expect(401);
+  });
+
+  describe('coleção refreshtokens', () => {
+    const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
+
+    it('tem índice TTL em expiresAt e índice único em tokenHash', async () => {
+      // Garante que o Mongoose terminou de criar os índices do schema.
+      await ctx.connection.model('RefreshToken').init();
+      const indexes = await ctx.connection.collection('refreshtokens').indexes();
+
+      const ttl = indexes.find((i) => JSON.stringify(i.key) === JSON.stringify({ expiresAt: 1 }));
+      expect(ttl?.expireAfterSeconds).toBe(0);
+
+      const hash = indexes.find((i) => JSON.stringify(i.key) === JSON.stringify({ tokenHash: 1 }));
+      expect(hash?.unique).toBe(true);
+    });
+
+    it('o banco recusa dois documentos com o mesmo tokenHash', async () => {
+      await ctx.connection.model('RefreshToken').init();
+      const col = ctx.connection.collection('refreshtokens');
+      const doc = () => ({
+        userId: null,
+        tokenHash: 'dup-hash-test',
+        familyId: 'f',
+        client: 'app',
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      await col.insertOne(doc());
+      await expect(col.insertOne(doc())).rejects.toThrow(/duplicate key/);
+    });
+
+    it('logout antecipa o expiresAt da família para o TTL apagar logo', async () => {
+      const user = await registerUser(ctx);
+      const before = Date.now();
+      await ctx.http().post('/auth/logout').send({ refreshToken: user.refreshToken }).expect(204);
+
+      const doc = await ctx.connection
+        .collection('refreshtokens')
+        .findOne({ tokenHash: sha256(user.refreshToken) });
+      expect(doc?.revokedAt).toBeInstanceOf(Date);
+      expect((doc?.expiresAt as Date).getTime()).toBeLessThanOrEqual(Date.now());
+      expect((doc?.expiresAt as Date).getTime()).toBeGreaterThanOrEqual(before - 1000);
+    });
+
+    it('token rotacionado (não revogado) continua guardado até vencer, para detectar reuso', async () => {
+      const user = await registerUser(ctx);
+      await refresh(user.refreshToken).expect(200);
+
+      const doc = await ctx.connection
+        .collection('refreshtokens')
+        .findOne({ tokenHash: sha256(user.refreshToken) });
+      expect(doc?.rotatedAt).toBeInstanceOf(Date);
+      expect(doc?.revokedAt).toBeNull();
+      expect((doc?.expiresAt as Date).getTime()).toBeGreaterThan(Date.now() + 24 * 3600 * 1000);
+    });
   });
 });

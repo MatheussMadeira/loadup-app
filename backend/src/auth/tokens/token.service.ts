@@ -122,9 +122,16 @@ export class TokenService {
     await this.revokeFamily(existing.familyId, now);
   }
 
+  /**
+   * Revoga a família e antecipa o expiresAt para agora: o índice TTL apaga os
+   * documentos na próxima passada do Mongo (~60 s). Token apagado e token
+   * revogado dão o mesmo resultado em rotate() (401), então não há motivo
+   * para guardar. Já os rotacionados e ainda válidos ficam até vencer: são
+   * eles que permitem detectar o reuso de um token vazado.
+   */
   private async revokeFamily(familyId: string, now: Date) {
     await this.refreshTokenModel
-      .updateMany({ familyId, revokedAt: null }, { $set: { revokedAt: now } })
+      .updateMany({ familyId, revokedAt: null }, { $set: { revokedAt: now, expiresAt: now } })
       .exec();
   }
 
