@@ -1,7 +1,7 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { TrainingDomainModule } from '../training-domain/training-domain.module';
-import { createAiProvider, readAiSettings } from './ai.config';
+import { AiSettings, createAiProvider, describeAi, readAiSettings } from './ai.config';
 import { AiController } from './ai.controller';
 import { CoachMessage, CoachMessageSchema, CoachUsage, CoachUsageSchema } from './ai.schemas';
 import { AI_PROVIDER, AI_SETTINGS, AiService } from './ai.service';
@@ -18,7 +18,18 @@ import { AI_PROVIDER, AI_SETTINGS, AiService } from './ai.service';
   controllers: [AiController],
   providers: [
     { provide: AI_SETTINGS, useFactory: () => readAiSettings() },
-    { provide: AI_PROVIDER, useFactory: createAiProvider, inject: [AI_SETTINGS] },
+    {
+      provide: AI_PROVIDER,
+      useFactory: (settings: AiSettings) => {
+        const info = describeAi(settings);
+        new Logger('Coach').log(
+          `provedor=${info.provider} modelo=${info.model} configurado=${info.configured}` +
+            (info.configured ? '' : ` (falta ${info.keyEnv} no ambiente)`),
+        );
+        return createAiProvider(settings);
+      },
+      inject: [AI_SETTINGS],
+    },
     AiService,
   ],
 })

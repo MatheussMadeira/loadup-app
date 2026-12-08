@@ -25,11 +25,18 @@ export const DEFAULT_GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
 export const DEFAULT_DAILY_LIMIT = 20;
 const MAX_DAILY_LIMIT = 500;
 
+const KNOWN_PROVIDERS = ['groq', 'openai'];
+
+/** Nome da variável com a chave de cada provedor (para diagnóstico, nunca o valor). */
+export function keyEnvFor(provider: string): string {
+  return provider === 'groq' ? 'GROQ_API_KEY' : 'AI_API_KEY';
+}
+
 export function readAiSettings(env: Record<string, string | undefined> = process.env): AiSettings {
   const str = (key: string) => (env[key] ?? '').trim();
   const provider = (str('AI_PROVIDER') || 'groq').toLowerCase();
   const limit = Number.parseInt(str('AI_DAILY_LIMIT'), 10);
-  const apiKey = provider === 'groq' ? str('GROQ_API_KEY') : str('AI_API_KEY');
+  const apiKey = str(keyEnvFor(provider));
   return {
     provider,
     model: str('AI_MODEL') || DEFAULT_AI_MODEL,
@@ -37,6 +44,19 @@ export function readAiSettings(env: Record<string, string | undefined> = process
     apiKey: apiKey || null,
     dailyLimit:
       Number.isFinite(limit) && limit > 0 ? Math.min(limit, MAX_DAILY_LIMIT) : DEFAULT_DAILY_LIMIT,
+  };
+}
+
+/**
+ * Resumo sem segredo para o /health e o log de boot: diz se o Coach está
+ * ligado e qual variável ele espera, para diagnosticar "não configurado".
+ */
+export function describeAi(settings: AiSettings) {
+  return {
+    configured: KNOWN_PROVIDERS.includes(settings.provider) && Boolean(settings.apiKey),
+    provider: settings.provider,
+    model: settings.model,
+    keyEnv: keyEnvFor(settings.provider),
   };
 }
 

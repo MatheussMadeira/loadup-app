@@ -1,4 +1,4 @@
-import { readAiSettings, createAiProvider, DEFAULT_AI_MODEL, DEFAULT_DAILY_LIMIT } from '../src/ai/ai.config';
+import { readAiSettings, createAiProvider, describeAi, DEFAULT_AI_MODEL, DEFAULT_DAILY_LIMIT } from '../src/ai/ai.config';
 import { AiNotConfiguredError, AiProviderError, AiRateLimitError, AiStreamEvent } from '../src/ai/providers/ai-provider';
 import { OpenAiCompatibleProvider, retryAfterSeconds } from '../src/ai/providers/openai-compatible.provider';
 import { sseData } from '../src/ai/providers/sse';
@@ -169,5 +169,13 @@ describe('Configuração do Coach', () => {
     expect(s).toMatchObject({ provider: 'openai', apiKey: 'k', baseUrl: 'https://outro/v1' });
     const anthropic = createAiProvider(readAiSettings({ AI_PROVIDER: 'anthropic', AI_API_KEY: 'k' }));
     expect(anthropic.configured).toBe(false);
+  });
+
+  it('describeAi diz o que falta sem expor a chave', () => {
+    expect(describeAi(readAiSettings({}))).toEqual({ configured: false, provider: 'groq', model: DEFAULT_AI_MODEL, keyEnv: 'GROQ_API_KEY' });
+    const on = describeAi(readAiSettings({ GROQ_API_KEY: 'gsk_segredo' }));
+    expect(on.configured).toBe(true);
+    expect(JSON.stringify(on)).not.toContain('gsk_segredo');
+    expect(describeAi(readAiSettings({ AI_PROVIDER: 'groqq', GROQ_API_KEY: 'k' }))).toMatchObject({ configured: false, keyEnv: 'AI_API_KEY' });
   });
 });
