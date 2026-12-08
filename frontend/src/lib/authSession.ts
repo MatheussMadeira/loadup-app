@@ -118,6 +118,9 @@ let inflight: Promise<boolean> | null = null;
  *
  * - true: há tokens novos no storage.
  * - false: a sessão acabou de verdade (refresh inválido, expirado ou revogado).
+ * - lança RefreshConflictError: o servidor respondeu 409 (outra requisição
+ *   já renovou) e nada novo apareceu no storage. Não é motivo para deslogar:
+ *   quem chama repete com os tokens salvos.
  * - lança NetworkError/ApiError (5xx): falha transitória. Quem chama NÃO deve
  *   deslogar, para não perder o treino em andamento por causa do sinal.
  */
@@ -162,11 +165,12 @@ async function doRefresh(): Promise<boolean> {
   }
 
   if (response.status === 409) {
-    // Servidores antigos respondiam 409 quando outra aba tinha acabado de
-    // trocar o token; o par novo dela já está no localStorage compartilhado.
+    // Outra aba (ou outra requisição) já renovou com este token; o par novo
+    // dela vai para o localStorage compartilhado. Relê antes de desistir.
     if (tokenStorage.getRefresh() !== refreshToken) return true;
     await new Promise((r) => setTimeout(r, CONCURRENT_TAB_WAIT_MS));
-    return tokenStorage.getRefresh() !== refreshToken;
+    if (tokenStorage.getRefresh() !== refreshToken) return true;
+    throw new RefreshConflictError();
   }
 
   if (response.status >= 500) {
@@ -174,6 +178,14 @@ async function doRefresh(): Promise<boolean> {
   }
 
   return false;
+}
+
+/** 409 no refresh sem par novo no storage: transitório, nunca desloga. */
+export class RefreshConflictError extends Error {
+  constructor() {
+    super("A sessão está sendo renovada por outra requisição. Tente de novo.");
+    this.name = "RefreshConflictError";
+  }
 }
 
 export async function safeJson(response: Response): Promise<unknown> {

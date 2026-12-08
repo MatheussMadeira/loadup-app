@@ -126,6 +126,8 @@ export class TokenService {
    * Token que não pôde ser trocado.
    * - Trocado há menos de ROTATION_GRACE_MS e o token da troca nunca foi
    *   usado: devolve o documento para emitir um par novo (e revoga o órfão).
+   *   Só uma retentativa por token: a segunda na janela recebe 409, mesmo
+   *   que chegue depois de a primeira terminar.
    * - Trocado há menos de ROTATION_GRACE_MS e o token da troca já foi usado
    *   (ou a troca ainda está em andamento): 409.
    * - Trocado há mais tempo: vazamento, revoga a família.
@@ -138,8 +140,17 @@ export class TokenService {
       return null;
     }
 
-    // Atômico: das retentativas simultâneas, só uma revoga o órfão e segue;
-    // e se o órfão estiver sendo usado agora, só um dos lados vence.
+    // Atômico: das retentativas, só uma reserva a vez. Sem isso, uma segunda
+    // que chegasse logo depois de a primeira gravar o token novo revogaria
+    // esse token (já entregue) e também receberia um par.
+    const claimed = await this.refreshTokenModel
+      .findOneAndUpdate({ _id: existing._id, graceRetriedAt: null }, { $set: { graceRetriedAt: now } })
+      .exec();
+    if (!claimed) {
+      throw new ConflictException('Sessão já renovada por outra requisição.');
+    }
+
+    // E se o órfão estiver sendo usado agora, só um dos lados vence.
     const orphan = existing.replacedById
       ? await this.refreshTokenModel
           .findOneAndUpdate(
