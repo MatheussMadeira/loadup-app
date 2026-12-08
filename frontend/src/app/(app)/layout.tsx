@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsRestoring } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
@@ -19,6 +20,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
+  // Enquanto o cache do IndexedDB não volta, as queries parecem vazias: sem
+  // rede, a Home mostrava "sem dados" e o treino podia mandar de volta para a
+  // Home antes de o cache chegar. Ler o disco leva milissegundos.
+  const isRestoring = useIsRestoring();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -54,7 +59,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
   }, [pathname]);
 
-  if (!mounted || !tokenStorage.get()) {
+  if (!mounted || !tokenStorage.get() || isRestoring) {
     return null;
   }
 

@@ -16,6 +16,7 @@ import ShareSheet from "./components/ShareSheet";
 import type { ShareCardExercise } from "./components/WorkoutShareCard";
 
 import { useTodaySession } from "@/hooks/useSession";
+import { recordParts, recordVolume, workoutTitle } from "@/lib/program";
 import { useTrainingSheet } from "@/hooks/useTrainingSheet";
 
 export default function CompletedWorkoutPage() {
@@ -52,11 +53,16 @@ export default function CompletedWorkoutPage() {
     sunday: "DOMINGO",
   };
 
+  // Modo programa: o nome do treino (A, B…); ficha semanal: o dia.
+  const dayName = sessionData?.workoutName
+    ? workoutTitle(sessionData.workoutName).toUpperCase()
+    : (DAY_FULL[todayDayOfWeek] ?? "TREINO");
+
   const stats = useMemo(() => {
     if (!sessionData?.records)
       return { kg: 0, series: 0, exercises: 0, duration: "—" };
     const kg = sessionData.records.reduce(
-      (acc, r) => acc + r.weight * r.repsCompleted,
+      (acc, r) => acc + recordVolume(r),
       0,
     );
     const series = sessionData.records.length;
@@ -102,18 +108,22 @@ export default function CompletedWorkoutPage() {
   const topExercises = useMemo<ShareCardExercise[]>(() => {
     return groupedExercises
       .map((ex) => {
-        const working = ex.records.filter((r) => r.seriesType === "working");
-        const pool = working.length > 0 ? working : ex.records;
+        // Série de tempo/distância não tem carga para o ranking do card.
+        const loaded = ex.records.filter((r) => r.weight !== undefined && r.repsCompleted !== undefined);
+        if (loaded.length === 0) return null;
+        const working = loaded.filter((r) => r.seriesType === "working");
+        const pool = working.length > 0 ? working : loaded;
         const best = pool.reduce(
-          (b, r) => (r.weight > b.weight ? r : b),
+          (b, r) => ((r.weight ?? 0) > (b.weight ?? 0) ? r : b),
           pool[0],
         );
         return {
           name: ex.name,
-          bestWeight: best.weight,
-          bestReps: best.repsCompleted,
+          bestWeight: best.weight ?? 0,
+          bestReps: best.repsCompleted ?? 0,
         };
       })
+      .filter((e): e is ShareCardExercise => e !== null)
       .sort((a, b) => b.bestWeight - a.bestWeight)
       .slice(0, 5);
   }, [groupedExercises]);
@@ -178,7 +188,7 @@ export default function CompletedWorkoutPage() {
             <CheckCircle2 size={28} color="#22C55E" strokeWidth={2.5} />
           </CheckCircleWrapper>
           <CompletedLabel>TREINO CONCLUÍDO</CompletedLabel>
-          <DayName>{DAY_FULL[todayDayOfWeek] ?? "TREINO"}</DayName>
+          <DayName>{dayName}</DayName>
           <DateText>{today}</DateText>
         </Hero>
 
@@ -233,14 +243,13 @@ export default function CompletedWorkoutPage() {
                               record.seriesType}
                           </TypeBadge>
                           <SeriesValues>
-                            <ValueNum>{record.weight}</ValueNum>
-                            <ValueUnit>kg</ValueUnit>
-                            <Dot>·</Dot>
-                            <ValueNum>{record.repsCompleted}</ValueNum>
-                            <ValueUnit> reps</ValueUnit>
-                            <Dot>·</Dot>
-                            <ValueNum>{record.restTime}</ValueNum>
-                            <ValueUnit>s</ValueUnit>
+                            {recordParts(record).map((part, p) => (
+                              <span key={p}>
+                                {p > 0 && <Dot>·</Dot>}
+                                <ValueNum>{part.value}</ValueNum>
+                                <ValueUnit>{part.unit}</ValueUnit>
+                              </span>
+                            ))}
                           </SeriesValues>
                         </SeriesRow>
                         {i < ex.records.length - 1 && <Divider />}
@@ -269,7 +278,7 @@ export default function CompletedWorkoutPage() {
 
       {showShare && (
         <ShareSheet
-          dayName={DAY_FULL[todayDayOfWeek] ?? "TREINO"}
+          dayName={dayName}
           date={today}
           stats={stats}
           topExercises={topExercises}

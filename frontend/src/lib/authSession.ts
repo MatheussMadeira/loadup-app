@@ -47,6 +47,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Código estável que a API manda em todo erro (ex.: ALREADY_TRAINED_TODAY). */
+    readonly code?: string,
   ) {
     super(message);
     this.name = "ApiError";

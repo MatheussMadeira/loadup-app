@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { strings } from "@/constants/strings";
 import { useUpdateRecord, useDeleteRecord } from "@/hooks/useSession";
+import { recordMeasure, recordUpdatePayload, recordValueText } from "@/lib/program";
 import { Exercise, LoggedSet, TrainingSession } from "@/types";
 import { SERIES_ABBR, SERIES_COLOR } from "../../utils";
 import { useScrollLock } from "@/hooks/useScrollLock";
@@ -49,6 +50,8 @@ interface EditDraft {
   weight: string;
   repsCompleted: string;
   restTime: string;
+  /** Tempo (s) ou distância (m), numa série que mede isso. */
+  amount: string;
 }
 
 export default function SessionEditDrawer({
@@ -66,7 +69,10 @@ export default function SessionEditDrawer({
     weight: "0",
     repsCompleted: "0",
     restTime: "0",
+    amount: "0",
   });
+  // Modo programa: carga 0 = peso do corpo.
+  const minWeight = session.workoutId ? 0 : 0.5;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [startY, setStartY] = useState(0);
   const [dragY, setDragY] = useState(0);
@@ -117,9 +123,10 @@ export default function SessionEditDrawer({
   const handleEditClick = (record: LoggedSet) => {
     setEditingId(record._id);
     setDraft({
-      weight: String(record.weight),
-      repsCompleted: String(record.repsCompleted),
+      weight: String(record.weight ?? 0),
+      repsCompleted: String(record.repsCompleted ?? 0),
       restTime: String(record.restTime),
+      amount: String(record.durationSec ?? record.distanceM ?? 0),
     });
   };
 
@@ -134,18 +141,30 @@ export default function SessionEditDrawer({
     return true;
   };
 
-  const handleConfirmEdit = (recordId: string) => {
-    if (notSyncedYet(recordId)) return;
+  const handleConfirmEdit = (record: LoggedSet) => {
+    const recordId = record._id;
+    // Série ainda na fila também pode ser editada: a edição vai para a fila
+    // depois dela (só excluir espera a sincronização).
     // Mesmos limites do backend (I6).
-    const weight = Math.min(500, Math.max(0.5, parseFloat(draft.weight) || 0.5));
-    const repsCompleted = Math.min(200, Math.max(0, parseInt(draft.repsCompleted, 10) || 0));
-    const restTime = Math.min(3600, Math.max(0, parseInt(draft.restTime, 10) || 0));
+    const payload = recordUpdatePayload(
+      record,
+      { weight: draft.weight, reps: draft.repsCompleted, rest: draft.restTime, amount: draft.amount },
+      minWeight,
+    );
 
     setBusyId(recordId);
     updateRecord.mutate(
-      { recordId, payload: { weight, repsCompleted, restTime } },
+      { record, payload },
       {
-        onSuccess: () => setEditingId(null),
+        onSuccess: (outcome) => {
+          if (outcome.kind === "queued") {
+            toast.info("Sem conexão: edição salva no aparelho. Ela será enviada quando o sinal voltar.", {
+              id: "edit-queued",
+              duration: 5000,
+            });
+          }
+          setEditingId(null);
+        },
         onError: () => toast.error("Erro ao salvar. Tente novamente."),
         onSettled: () => setBusyId(null),
       },
@@ -218,7 +237,7 @@ export default function SessionEditDrawer({
                               <EditInput
                                 type="number"
                                 step={0.5}
-                                min={0.5}
+                                min={minWeight}
                                 value={draft.weight}
                                 onChange={(e) =>
                                   setDraft((d) => ({
@@ -228,6 +247,7 @@ export default function SessionEditDrawer({
                                 }
                               />
                             </EditField>
+                            {recordMeasure(record) === "reps" ? (
                             <EditField>
                               <EditFieldLabel>
                                 {strings.workout.repsShort}
@@ -245,6 +265,25 @@ export default function SessionEditDrawer({
                                 }
                               />
                             </EditField>
+                            ) : (
+                            <EditField>
+                              <EditFieldLabel>
+                                {recordMeasure(record) === "time" ? "Tempo (s)" : "Distância (m)"}
+                              </EditFieldLabel>
+                              <EditInput
+                                type="number"
+                                step={recordMeasure(record) === "time" ? 5 : 1}
+                                min={1}
+                                value={draft.amount}
+                                onChange={(e) =>
+                                  setDraft((d) => ({
+                                    ...d,
+                                    amount: e.target.value,
+                                  }))
+                                }
+                              />
+                            </EditField>
+                            )}
                             <EditField>
                               <EditFieldLabel>
                                 {strings.workout.restShort}
@@ -265,10 +304,7 @@ export default function SessionEditDrawer({
                           </EditFieldsRow>
                         ) : (
                           <SeriesStats>
-                            <SeriesStatItem>{record.weight} kg</SeriesStatItem>
-                            <SeriesStatItem>
-                              {record.repsCompleted} reps
-                            </SeriesStatItem>
+                            <SeriesStatItem>{recordValueText(record)}</SeriesStatItem>
                             <SeriesStatItem>
                               {record.restTime}s
                             </SeriesStatItem>
@@ -289,7 +325,7 @@ export default function SessionEditDrawer({
                               <IconBtn
                                 type="button"
                                 $variant="primary"
-                                onClick={() => handleConfirmEdit(record._id)}
+                                onClick={() => handleConfirmEdit(record)}
                                 disabled={isBusy}
                                 aria-label={strings.common.ariaConfirmEdit}
                               >

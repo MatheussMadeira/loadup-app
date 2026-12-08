@@ -15,11 +15,13 @@ import {
   useTrainingSheet,
   useUpdateDay,
 } from "@/hooks/useTrainingSheet";
+import { useProgram } from "@/hooks/useProgram";
 import { useTodaySession } from "@/hooks/useSession";
 import { DayOfWeek, TrainingDay } from "@/types";
 
 import DayCard from "./components/DayCard";
 import PlanHeader from "./components/PlanHeader";
+import ProgramPlan from "./components/ProgramPlan";
 import {
   StyledBody,
   StyledConcluirBtn,
@@ -34,6 +36,13 @@ import {
 import { DAYS, JS_TO_DOW } from "./utils";
 
 export default function TrainingPlanPage() {
+  const program = useProgram();
+  if (program.isLoading && !program.data) return <StyledPage />;
+  // Modo programa: os treinos do programa, só leitura (paliativo até a fase R).
+  return program.data?.active ? <ProgramPlan /> : <SheetPlan />;
+}
+
+function SheetPlan() {
   const router = useRouter();
   const sheet = useTrainingSheet();
   const createSheet = useCreateTrainingSheet();

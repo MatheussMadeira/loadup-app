@@ -2,16 +2,21 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { todayIso } from "@/lib/formatDate";
 import { RecordQueuedError, RecordRejectedError } from "@/lib/offlineQueue";
+import { buildLocalSession } from "@/lib/program";
 import {
   clearRejected,
   completionClientId,
   getRejected,
   isRecordItem,
+  isStartItem,
+  isUpdateItem,
   newClientId,
   QueuedSet,
   recordQueue,
   SessionHasRejectedRecordsError,
+  updateClientId,
 } from "@/lib/recordQueue";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { sessionService } from "@/services/sessionService";
@@ -41,10 +46,31 @@ function queuedToLoggedSet(item: QueuedSet): LoggedSet {
  * não recebeu.
  */
 async function fetchTodayWithPending(): Promise<TrainingSession> {
+  // Treino do programa iniciado sem rede e ainda na fila: a sessão de hoje é a
+  // local. Ir ao /today agora criaria (ou devolveria) outra sessão do dia.
+  const userId = tokenStorage.getUserId();
+  if (userId) {
+    const start = (await recordQueue.list(userId))
+      .filter(isStartItem)
+      .find((i) => i.payload.date === todayIso());
+    if (start) {
+      return mergePending(
+        buildLocalSession({
+          clientId: start.clientId,
+          userId,
+          date: start.payload.date,
+          workoutId: start.payload.workoutId,
+          workoutName: start.payload.workoutName,
+          program: start.payload.program,
+          createdAt: start.createdAt,
+        }),
+      );
+    }
+  }
   return mergePending(await sessionService.getTodaySession());
 }
 
-async function mergePending(session: TrainingSession): Promise<TrainingSession> {
+export async function mergePending(session: TrainingSession): Promise<TrainingSession> {
   const userId = tokenStorage.getUserId();
   if (!userId) return session;
   const queued = (await recordQueue.list(userId)).filter(
@@ -60,12 +86,27 @@ async function mergePending(session: TrainingSession): Promise<TrainingSession> 
     .map(queuedToLoggedSet);
   const completion = queued.find((i) => i.kind === "complete");
   const completionPayload = completion?.payload as CompleteSessionPayload | undefined;
+  // Edições na fila vão por cima, depois das séries (inclusive das que ainda
+  // não chegaram ao servidor): é a ordem em que o servidor vai aplicar.
+  let records = [...(session.records ?? []), ...extra];
+  for (const edit of queued.filter(isUpdateItem)) {
+    records = applyRecordChanges(records, edit.payload.recordClientId, edit.payload.changes);
+  }
   return {
     ...session,
     // Conclusão ainda na fila: a tela já trata o treino como encerrado.
     ...(completionPayload ? { status: completionPayload.status } : {}),
-    records: [...(session.records ?? []), ...extra],
+    records,
   };
+}
+
+/** A série com esse clientId com os campos editados. */
+export function applyRecordChanges(
+  records: LoggedSet[],
+  recordClientId: string,
+  changes: UpdateRecordPayload,
+): LoggedSet[] {
+  return records.map((r) => (r.clientId === recordClientId ? { ...r, ...changes } : r));
 }
 
 export function useTodaySession() {
@@ -131,6 +172,8 @@ export function useAddRecord(sessionId: string) {
           seriesOrder: payload.seriesOrder,
           weight: payload.weight,
           repsCompleted: payload.repsCompleted,
+          durationSec: payload.durationSec,
+          distanceM: payload.distanceM,
           restTime: payload.restTime,
         };
         qc.setQueryData<TrainingSession>(TODAY_KEY, {
@@ -165,19 +208,65 @@ export function useAddRecord(sessionId: string) {
 
 export { newClientId };
 
+export type UpdateRecordOutcome = { kind: "done" } | { kind: "queued" };
+
+/**
+ * Edição de série pela fila offline: um item por série (pelo clientId dela),
+ * a última edição vence, e o servidor a aplica depois do registro da própria
+ * série. A tela muda na hora; sem rede, a edição fica guardada no aparelho.
+ * Série antiga, de antes do clientId: só com rede, direto no _id.
+ */
 export function useUpdateRecord(sessionId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      recordId,
+    mutationFn: async ({
+      record,
       payload,
     }: {
-      recordId: string;
+      record: LoggedSet;
       payload: UpdateRecordPayload;
-    }) => sessionService.updateRecord(sessionId, recordId, payload),
-    onSuccess: (data) => {
-      qc.setQueryData(TODAY_KEY, data);
+    }): Promise<UpdateRecordOutcome> => {
+      if (!record.clientId) {
+        qc.setQueryData(TODAY_KEY, await sessionService.updateRecord(sessionId, record._id, payload));
+        return { kind: "done" };
+      }
+      const userId = tokenStorage.getUserId();
+      if (!userId) throw new Error("Sessão expirada. Entre de novo.");
+      try {
+        const data = (await recordQueue.submit({
+          kind: "update",
+          clientId: updateClientId(record.clientId),
+          sessionId,
+          userId,
+          payload: { recordClientId: record.clientId, changes: payload },
+          createdAt: Date.now(),
+          attempts: 0,
+        })) as TrainingSession;
+        qc.setQueryData(TODAY_KEY, await mergePending(data));
+        return { kind: "done" };
+      } catch (error) {
+        if (error instanceof RecordQueuedError) return { kind: "queued" };
+        if (error instanceof RecordRejectedError) throw error.cause;
+        throw error;
+      }
     },
+    onMutate: async ({ record, payload }) => {
+      await qc.cancelQueries({ queryKey: TODAY_KEY });
+      qc.setQueryData<TrainingSession>(TODAY_KEY, (current) =>
+        current
+          ? {
+              ...current,
+              records: (current.records ?? []).map((r) =>
+                (record.clientId && r.clientId === record.clientId) || r._id === record._id
+                  ? { ...r, ...payload }
+                  : r,
+              ),
+            }
+          : current,
+      );
+    },
+    // Recusada de vez (ou erro sem fila): a tela volta ao que o servidor tem.
+    onError: () => qc.invalidateQueries({ queryKey: TODAY_KEY }),
   });
 }
 

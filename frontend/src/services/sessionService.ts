@@ -29,6 +29,22 @@ export const sessionService = {
     );
   },
 
+  /**
+   * Edição pela fila offline: a série é achada pelo clientId (uma série feita
+   * sem rede ainda não tem _id do servidor). Idempotente: o mesmo valor.
+   */
+  updateRecordByClientId(
+    sessionId: string,
+    clientId: string,
+    payload: UpdateRecordPayload,
+  ): Promise<TrainingSession> {
+    return apiClient.patch<TrainingSession>(
+      `/training-sessions/${sessionId}/records/by-client/${encodeURIComponent(clientId)}`,
+      payload,
+      { idempotent: true },
+    );
+  },
+
   updateRecord(
     sessionId: string,
     recordId: string,

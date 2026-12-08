@@ -17,11 +17,32 @@ export interface LoggedSet {
   exerciseName: string;
   seriesType: SeriesType;
   seriesOrder: number;
-  weight: number;
-  repsCompleted: number;
+  /** Ausentes numa série só de tempo ou distância. */
+  weight?: number;
+  repsCompleted?: number;
   restTime: number;
+  durationSec?: number;
+  distanceM?: number;
+  rirActual?: number;
   /** Id gerado no aparelho (fila offline); o backend usa para deduplicar. */
   clientId?: string;
+}
+
+/** Notas de 0 a 10 dadas ao concluir (modo programa). */
+export interface SessionRatings {
+  effort?: number;
+  sleep?: number;
+  boxing?: number;
+}
+
+/** Onde o treino caiu no ciclo do programa. */
+export interface SessionProgramContext {
+  cycle: number;
+  week: number;
+  rirMin: number | null;
+  rirMax: number | null;
+  volumeMultiplier: number;
+  deload: boolean;
 }
 
 export interface TrainingSession {
@@ -37,14 +58,22 @@ export interface TrainingSession {
   startedAt?: string;
   activeSeconds: number;
   lastResumedAt?: string | null;
+  /** Modo programa: o treino da sessão (null = ficha semanal). */
+  workoutId?: string | null;
+  workoutName?: string;
+  program?: SessionProgramContext;
+  ratings?: SessionRatings;
 }
 
 export interface AddRecordPayload {
   exerciseName: string;
   seriesType: SeriesType;
   seriesOrder: number;
-  weight: number;
-  repsCompleted: number;
+  /** Série por tempo/distância: só durationSec/distanceM (carga opcional). */
+  weight?: number;
+  repsCompleted?: number;
+  durationSec?: number;
+  distanceM?: number;
   restTime: number;
   clientId?: string;
 }
@@ -69,10 +98,15 @@ export interface UpdateRecordPayload {
   weight?: number;
   repsCompleted?: number;
   restTime?: number;
+  /** Só numa série que já é por tempo / por distância. */
+  durationSec?: number;
+  distanceM?: number;
 }
 
 export interface CompleteSessionPayload {
   status: "completed" | "skipped";
   /** Hora da conclusão no aparelho (ISO); usada quando ela sai da fila offline. */
   completedAt?: string;
+  /** Modo programa: esforço, sono e boxe (0–10). */
+  ratings?: SessionRatings;
 }

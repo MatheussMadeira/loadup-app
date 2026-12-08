@@ -19,11 +19,13 @@
 
 export interface QueuedRecord<P = unknown> {
   /**
-   * 'record' (padrão, inclusive para itens gravados antes deste campo) ou
-   * 'complete': a conclusão do treino, que precisa ir depois das séries
-   * da mesma sessão.
+   * 'record' (padrão, inclusive para itens gravados antes deste campo),
+   * 'complete' (a conclusão do treino, que precisa ir depois das séries da
+   * mesma sessão), 'start' (início de sessão do modo programa, sessionId
+   * local), 'activity' (ex.: "fiz boxe hoje") ou 'update' (edição de uma
+   * série; um item por série: a edição seguinte substitui a anterior).
    */
-  kind?: "record" | "complete";
+  kind?: "record" | "complete" | "start" | "activity" | "update";
   clientId: string;
   sessionId: string;
   userId: string;
@@ -124,7 +126,13 @@ export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
 
   function enqueue(item: QueuedRecord<P>) {
     return mutate((items) => {
-      if (items.some((i) => i.clientId === item.clientId)) return items;
+      const existing = items.findIndex((i) => i.clientId === item.clientId);
+      // Edição de novo da mesma série: a última vence, no lugar da anterior
+      // (que já estava depois do registro da série).
+      if (existing !== -1 && item.kind === "update") {
+        return items.map((i, idx) => (idx === existing ? item : i));
+      }
+      if (existing !== -1) return items;
       if (item.kind === "complete") return [...items, item];
       // Série registrada depois de a conclusão entrar na fila (corrida na
       // última série): vai antes da conclusão da mesma sessão.
@@ -139,6 +147,32 @@ export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
     return mutate((items) => items.filter((i) => i.clientId !== clientId));
   }
 
+  /**
+   * Tira da fila só a versão enviada: uma edição que substituiu o item
+   * durante o envio fica para a próxima passada.
+   */
+  function removeSent(sent: QueuedRecord<P>) {
+    return mutate((items) =>
+      items.filter((i) => !(i.clientId === sent.clientId && i.createdAt === sent.createdAt)),
+    );
+  }
+
+  async function isQueued(clientId: string): Promise<boolean> {
+    return (await storage.read()).some((i) => i.clientId === clientId);
+  }
+
+  /** Troca o sessionId dos itens (sessão local que ganhou o id do servidor). */
+  function rewriteSession(fromSessionId: string, toSessionId: string) {
+    return mutate((items) =>
+      items.map((i) => (i.sessionId === fromSessionId ? { ...i, sessionId: toSessionId } : i)),
+    );
+  }
+
+  /** Tira da fila tudo de uma sessão (início recusado: nada dela vai existir). */
+  function removeSession(sessionId: string) {
+    return mutate((items) => items.filter((i) => i.sessionId !== sessionId));
+  }
+
   let running: Promise<DrainResult> | null = null;
   let rerun: string | null = null;
 
@@ -147,16 +181,24 @@ export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
     let dropped = 0;
     const pending = await list(userId);
 
-    for (const item of pending) {
+    for (const snapshot of pending) {
+      // A versão guardada agora: uma edição pode ter substituído o item.
+      const item = (await storage.read()).find((i) => i.clientId === snapshot.clientId);
+      // Saiu da fila no meio desta passada (ex.: removeSession num aviso).
+      if (!item) {
+        settle(snapshot.clientId, (w) => w.reject(new RecordQueuedError()));
+        continue;
+      }
       try {
         const result = await send(item);
-        await remove(item.clientId);
+        await removeSent(item);
         sent++;
         await runHook(() => onSent?.(item, result));
-        settle(item.clientId, (w) => w.resolve(result));
+        // Substituído durante o envio: quem espera, espera a versão nova.
+        if (!(await isQueued(item.clientId))) settle(item.clientId, (w) => w.resolve(result));
       } catch (error) {
         if (isPermanentFailure(error)) {
-          await remove(item.clientId);
+          await removeSent(item);
           dropped++;
           await runHook(() => onDropped?.(item, error));
           settle(item.clientId, (w) =>
@@ -170,7 +212,7 @@ export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
           ),
         );
         // Transitório: o resto da fila espera a próxima tentativa.
-        for (const rest of pending.slice(pending.indexOf(item))) {
+        for (const rest of pending.slice(pending.indexOf(snapshot))) {
           settle(rest.clientId, (w) => w.reject(new RecordQueuedError(error)));
         }
         break;
@@ -226,6 +268,9 @@ export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
    */
   async function submit(item: QueuedRecord<P>): Promise<R> {
     await enqueue(item);
+    // Edição que substituiu outra ainda pendente: a anterior fica guardada
+    // (agora com o valor novo) e quem a esperava é liberado.
+    settle(item.clientId, (w) => w.reject(new RecordQueuedError()));
     const result = new Promise<R>((resolve, reject) => {
       waiters.set(item.clientId, { resolve, reject });
     });
@@ -244,7 +289,7 @@ export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
     return () => listeners.delete(listener);
   }
 
-  return { enqueue, remove, list, drain, submit, subscribe };
+  return { enqueue, remove, rewriteSession, removeSession, list, drain, submit, subscribe };
 }
 
 export type OfflineQueue<P, R> = ReturnType<typeof createOfflineQueue<P, R>>;

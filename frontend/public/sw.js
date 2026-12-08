@@ -31,6 +31,10 @@ const PRECACHE_ROUTES = [
   '/history',
   '/friends',
   '/training-plan',
+  // Fluxo do treino sem rede: a conclusão e o modo programa também abrem
+  // do cache quando a navegação cai para HTML (Next sem o RSC da rota).
+  '/program',
+  '/session/completed',
 ];
 const NAVIGATION_TIMEOUT_MS = 5000;
 const MAX_STATIC_ENTRIES = 400;
