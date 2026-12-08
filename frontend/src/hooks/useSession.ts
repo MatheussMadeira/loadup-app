@@ -2,13 +2,24 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { RecordQueuedError } from "@/lib/offlineQueue";
-import { newClientId, QueuedSet, recordQueue } from "@/lib/recordQueue";
+import { RecordQueuedError, RecordRejectedError } from "@/lib/offlineQueue";
+import {
+  clearRejected,
+  completionClientId,
+  getRejected,
+  isRecordItem,
+  newClientId,
+  QueuedSet,
+  recordQueue,
+  SessionHasRejectedRecordsError,
+} from "@/lib/recordQueue";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { sessionService } from "@/services/sessionService";
 import {
   AddRecordPayload,
+  AddRecordResponse,
   CompleteSessionPayload,
+  CompleteSessionResponse,
   LoggedSet,
   TrainingSession,
   UpdateRecordPayload,
@@ -36,15 +47,25 @@ async function fetchTodayWithPending(): Promise<TrainingSession> {
 async function mergePending(session: TrainingSession): Promise<TrainingSession> {
   const userId = tokenStorage.getUserId();
   if (!userId) return session;
-  const pending = (await recordQueue.list(userId)).filter(
+  const queued = (await recordQueue.list(userId)).filter(
     (i) => i.sessionId === session._id,
   );
-  if (!pending.length) return session;
+  if (!queued.length) return session;
   const known = new Set(
     (session.records ?? []).map((r) => r.clientId).filter(Boolean),
   );
-  const extra = pending.filter((i) => !known.has(i.clientId)).map(queuedToLoggedSet);
-  return { ...session, records: [...(session.records ?? []), ...extra] };
+  const extra = queued
+    .filter(isRecordItem)
+    .filter((i) => !known.has(i.clientId))
+    .map(queuedToLoggedSet);
+  const completion = queued.find((i) => i.kind === "complete");
+  const completionPayload = completion?.payload as CompleteSessionPayload | undefined;
+  return {
+    ...session,
+    // Conclusão ainda na fila: a tela já trata o treino como encerrado.
+    ...(completionPayload ? { status: completionPayload.status } : {}),
+    records: [...(session.records ?? []), ...extra],
+  };
 }
 
 export function useTodaySession() {
@@ -89,13 +110,14 @@ export function useAddRecord(sessionId: string) {
       const userId = tokenStorage.getUserId();
       if (!userId) return Promise.reject(new Error("Sessão expirada"));
       return recordQueue.submit({
+        kind: "record",
         clientId,
         sessionId,
         userId,
         payload,
         createdAt: Date.now(),
         attempts: 0,
-      });
+      }) as Promise<AddRecordResponse>;
     },
     onMutate: async (payload) => {
       await qc.cancelQueries({ queryKey: TODAY_KEY });
@@ -170,31 +192,60 @@ export function useDeleteRecord(sessionId: string) {
   });
 }
 
-/** Séries desta sessão que continuam no aparelho depois de tentar enviar. */
-async function flushSessionRecords(sessionId: string): Promise<number> {
-  const userId = tokenStorage.getUserId();
-  if (!userId) return 0;
-  await recordQueue.drain(userId);
-  const left = await recordQueue.list(userId);
-  return left.filter((i) => i.sessionId === sessionId).length;
-}
+export type CompleteOutcome =
+  | { kind: "done"; data: CompleteSessionResponse }
+  /** Sem conexão: a conclusão ficou na fila, depois das séries da sessão. */
+  | { kind: "queued" };
 
+/**
+ * Conclusão do treino pela fila offline: vai depois das séries da mesma
+ * sessão e, sem rede, fica guardada (outcome "queued"), levando a hora real
+ * da conclusão para o tempo ativo sair certo.
+ *
+ * Só bloqueia (SessionHasRejectedRecordsError) se alguma série desta sessão
+ * foi recusada de vez pelo servidor. `force` conclui assim mesmo, depois de
+ * o usuário ver o aviso.
+ */
 export function useCompleteSession(sessionId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: CompleteSessionPayload) => {
-      // Concluir com séries ainda no aparelho fecharia a sessão sem elas.
-      const pending = await flushSessionRecords(sessionId);
-      if (pending > 0) {
-        throw new Error(
-          `${pending} série(s) ainda não foram enviadas. ` +
-            "Conecte-se à internet para concluir o treino.",
-        );
+    mutationFn: async ({
+      force,
+      ...payload
+    }: CompleteSessionPayload & { force?: boolean }): Promise<CompleteOutcome> => {
+      const userId = tokenStorage.getUserId();
+      if (!userId) throw new Error("Sessão expirada. Entre de novo.");
+
+      const rejected = await getRejected(userId, sessionId);
+      if (rejected.length && !force) throw new SessionHasRejectedRecordsError(rejected);
+      if (rejected.length) await clearRejected(userId, sessionId);
+
+      try {
+        const data = (await recordQueue.submit({
+          kind: "complete",
+          clientId: completionClientId(sessionId),
+          sessionId,
+          userId,
+          payload: { ...payload, completedAt: new Date().toISOString() },
+          createdAt: Date.now(),
+          attempts: 0,
+        })) as CompleteSessionResponse;
+        return { kind: "done", data };
+      } catch (error) {
+        if (error instanceof RecordQueuedError) return { kind: "queued" };
+        // Série recusada no meio deste mesmo envio: mesma regra do bloqueio.
+        if (error instanceof RecordRejectedError) throw error.cause;
+        throw error;
       }
-      return sessionService.completeSession(sessionId, payload);
     },
-    onSuccess: (data) => {
-      qc.setQueryData(TODAY_KEY, data.session);
+    onSuccess: (outcome, variables) => {
+      if (outcome.kind === "done") {
+        qc.setQueryData(TODAY_KEY, outcome.data.session);
+        return;
+      }
+      qc.setQueryData<TrainingSession>(TODAY_KEY, (current) =>
+        current ? { ...current, status: variables.status } : current,
+      );
     },
   });
 }

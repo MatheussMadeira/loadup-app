@@ -7,6 +7,9 @@ import { CheckCircle2, MinusCircle, Pause } from "lucide-react";
 
 import { toast } from "sonner";
 
+import { COMPLETE_REJECTED_TOAST_ID } from "@/hooks/useOfflineSync";
+import { SessionHasRejectedRecordsError } from "@/lib/recordQueue";
+
 import { strings } from "@/constants/strings";
 import {
   useCompleteSession,
@@ -297,27 +300,60 @@ export default function SessionView({
   const previousSeriesReps = previousSeriesRecord?.repsCompleted ?? null;
   const previousSeriesRestTime = previousSeriesRecord?.restTime ?? null;
 
-  const handleConclude = useCallback(() => {
-    completeSession.mutate(
-      { status: "completed" },
-      {
-        onSuccess: (data) => {
-          if (data.repRangeAlerts?.length) {
-            // Segura a navegação pra tela de concluído até esses alertas
-            // serem resolvidos — ver TrainPage (view !== "session") e o
-            // router.push no fim da fila em handleAlertConfirm/Dismiss.
-            setEndOfSessionAlertTotal(data.repRangeAlerts.length);
-            setEndOfSessionAlerts(data.repRangeAlerts);
-          } else {
-            toast.success("Treino concluído!");
-            router.push("/session/completed");
-          }
+  // A conclusão entra na fila offline depois das séries desta sessão (I13:
+  // a última série chega ao servidor antes do session.completed). Sem rede,
+  // fica guardada e o usuário segue para a tela de concluído.
+  const handleConclude = useCallback(
+    (force = false) => {
+      completeSession.mutate(
+        { status: "completed", force },
+        {
+          onSuccess: (outcome) => {
+            if (outcome.kind === "queued") {
+              toast.info(
+                "Sem conexão: o treino será concluído quando a conexão voltar.",
+                { id: "complete-queued", duration: 6000 },
+              );
+              router.push("/session/completed");
+              return;
+            }
+            const data = outcome.data;
+            if (data.repRangeAlerts?.length) {
+              // Segura a navegação pra tela de concluído até esses alertas
+              // serem resolvidos — ver TrainPage (view !== "session") e o
+              // router.push no fim da fila em handleAlertConfirm/Dismiss.
+              setEndOfSessionAlertTotal(data.repRangeAlerts.length);
+              setEndOfSessionAlerts(data.repRangeAlerts);
+            } else {
+              toast.success("Treino concluído!");
+              router.push("/session/completed");
+            }
+          },
+          onError: (error) => {
+            if (error instanceof SessionHasRejectedRecordsError) {
+              const which = error.rejected
+                .map((r) => `${r.exerciseName} (série ${r.seriesOrder})`)
+                .join(", ");
+              toast.error(
+                `${error.message} ${which}. Refaça pelo menu de edição ou conclua assim mesmo.`,
+                {
+                  id: COMPLETE_REJECTED_TOAST_ID,
+                  duration: 15000,
+                  action: {
+                    label: "Concluir assim mesmo",
+                    onClick: () => handleConclude(true),
+                  },
+                },
+              );
+              return;
+            }
+            toast.error(error.message || "Erro ao concluir treino. Tente novamente.");
+          },
         },
-        onError: (error) =>
-          toast.error(error.message || "Erro ao concluir treino. Tente novamente."),
-      },
-    );
-  }, [completeSession, router]);
+      );
+    },
+    [completeSession, router],
+  );
 
   const handleDismissRest = useCallback(() => {
     setShowRestTimer(false);

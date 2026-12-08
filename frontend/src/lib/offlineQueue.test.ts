@@ -206,4 +206,81 @@ describe("offlineQueue", () => {
 
     expect(sizes).toEqual([1, 0]);
   });
+
+  describe("conclusão do treino na fila", () => {
+    const completion = (sessionId = "s1"): QueuedRecord<Payload> => ({
+      kind: "complete",
+      clientId: `complete-${sessionId}`,
+      sessionId,
+      userId: "u1",
+      payload: { n: 0 },
+      createdAt: 0,
+      attempts: 0,
+    });
+
+    it("série registrada depois da conclusão entra antes dela (mesma sessão)", async () => {
+      const storage = memoryStorage();
+      const queue = createOfflineQueue({ storage, send: async () => "ok" });
+
+      await queue.enqueue(item(1));
+      await queue.enqueue(completion("s1"));
+      await queue.enqueue(item(2));
+
+      expect(storage.peek().map((i) => i.clientId)).toEqual([
+        "client-1",
+        "client-2",
+        "complete-s1",
+      ]);
+    });
+
+    it("série de outra sessão não passa à frente de conclusão alheia", async () => {
+      const storage = memoryStorage();
+      const queue = createOfflineQueue({ storage, send: async () => "ok" });
+
+      await queue.enqueue(completion("s0"));
+      await queue.enqueue({ ...item(1), sessionId: "s1" });
+
+      expect(storage.peek().map((i) => i.clientId)).toEqual(["complete-s0", "client-1"]);
+    });
+
+    it("conclusão espera as séries: série presa por rede segura a conclusão", async () => {
+      const storage = memoryStorage([item(1), completion("s1")]);
+      const send = vi.fn(async (i: QueuedRecord<Payload>) => {
+        if (i.kind !== "complete") throw networkError();
+        return "done";
+      });
+      const queue = createOfflineQueue({ storage, send });
+
+      await queue.drain("u1");
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(storage.peek()).toHaveLength(2);
+    });
+
+    it("conclusão repetida (duplo toque) entra uma vez só", async () => {
+      const storage = memoryStorage();
+      const queue = createOfflineQueue({ storage, send: async () => "ok" });
+
+      await queue.enqueue(completion());
+      await queue.enqueue(completion());
+
+      expect(storage.peek()).toHaveLength(1);
+    });
+  });
+
+  it("erro num callback não transforma envio bem-sucedido em falha", async () => {
+    const storage = memoryStorage();
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const queue = createOfflineQueue({
+      storage,
+      send: async () => "ok",
+      onSent: () => {
+        throw new Error("boom");
+      },
+    });
+
+    await expect(queue.submit(item(1))).resolves.toBe("ok");
+    expect(storage.peek()).toEqual([]);
+    spy.mockRestore();
+  });
 });

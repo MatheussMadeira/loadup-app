@@ -73,4 +73,6 @@ export interface UpdateRecordPayload {
 
 export interface CompleteSessionPayload {
   status: "completed" | "skipped";
+  /** Hora da conclusão no aparelho (ISO); usada quando ela sai da fila offline. */
+  completedAt?: string;
 }

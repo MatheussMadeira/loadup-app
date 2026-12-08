@@ -101,6 +101,7 @@ export class TrainingSessionController {
       userId,
       sessionId,
       updateDto.status,
+      updateDto.completedAt,
     );
     return { session, repRangeAlerts };
   }

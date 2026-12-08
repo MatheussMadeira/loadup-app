@@ -18,6 +18,12 @@
  */
 
 export interface QueuedRecord<P = unknown> {
+  /**
+   * 'record' (padrão, inclusive para itens gravados antes deste campo) ou
+   * 'complete': a conclusão do treino, que precisa ir depois das séries
+   * da mesma sessão.
+   */
+  kind?: "record" | "complete";
   clientId: string;
   sessionId: string;
   userId: string;
@@ -61,8 +67,17 @@ export interface DrainResult {
 export interface OfflineQueueOptions<P, R> {
   storage: QueueStorage<P>;
   send: SendRecord<P, R>;
-  onDropped?: (item: QueuedRecord<P>, error: unknown) => void;
-  onSent?: (item: QueuedRecord<P>, result: R) => void;
+  onDropped?: (item: QueuedRecord<P>, error: unknown) => void | Promise<void>;
+  onSent?: (item: QueuedRecord<P>, result: R) => void | Promise<void>;
+}
+
+/** Falha num aviso (onSent/onDropped) não pode virar falha de envio. */
+async function runHook(fn: () => void | Promise<void>): Promise<void> {
+  try {
+    await fn();
+  } catch (error) {
+    console.error("offlineQueue: erro no callback", error);
+  }
 }
 
 const TRANSIENT_STATUSES = new Set([401, 408, 429]);
@@ -108,9 +123,16 @@ export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
   }
 
   function enqueue(item: QueuedRecord<P>) {
-    return mutate((items) =>
-      items.some((i) => i.clientId === item.clientId) ? items : [...items, item],
-    );
+    return mutate((items) => {
+      if (items.some((i) => i.clientId === item.clientId)) return items;
+      if (item.kind === "complete") return [...items, item];
+      // Série registrada depois de a conclusão entrar na fila (corrida na
+      // última série): vai antes da conclusão da mesma sessão.
+      const at = items.findIndex(
+        (i) => i.kind === "complete" && i.sessionId === item.sessionId,
+      );
+      return at === -1 ? [...items, item] : [...items.slice(0, at), item, ...items.slice(at)];
+    });
   }
 
   function remove(clientId: string) {
@@ -130,13 +152,13 @@ export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
         const result = await send(item);
         await remove(item.clientId);
         sent++;
-        onSent?.(item, result);
+        await runHook(() => onSent?.(item, result));
         settle(item.clientId, (w) => w.resolve(result));
       } catch (error) {
         if (isPermanentFailure(error)) {
           await remove(item.clientId);
           dropped++;
-          onDropped?.(item, error);
+          await runHook(() => onDropped?.(item, error));
           settle(item.clientId, (w) =>
             w.reject(new RecordRejectedError(item as QueuedRecord, error)),
           );

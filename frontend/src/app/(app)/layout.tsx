@@ -68,13 +68,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 /** Envia a fila offline de séries e mostra quantas ainda faltam (C4). */
 function OfflineSyncBadge() {
-  const pending = useOfflineSync();
-  if (pending === 0) return null;
+  const { records, completing } = useOfflineSync();
+  if (records === 0 && !completing) return null;
+  const parts = [];
+  if (records > 0) {
+    parts.push(records === 1 ? "1 série aguardando envio" : `${records} séries aguardando envio`);
+  }
+  if (completing) parts.push("treino será concluído quando a conexão voltar");
   return (
     <StyledSyncBadge role="status" aria-live="polite">
-      {pending === 1
-        ? "1 série aguardando envio"
-        : `${pending} séries aguardando envio`}
+      {parts.join(" · ")}
     </StyledSyncBadge>
   );
 }

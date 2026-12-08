@@ -339,14 +339,25 @@ export class TrainingSessionService {
     return alerts;
   }
 
-  private accumulateActiveTime(session: TrainingSessionDocument) {
+  private accumulateActiveTime(session: TrainingSessionDocument, endAt: Date = new Date()) {
     if (session.status === 'active' && session.lastResumedAt) {
       const elapsedSeconds = Math.floor(
-        (Date.now() - session.lastResumedAt.getTime()) / 1000,
+        (endAt.getTime() - session.lastResumedAt.getTime()) / 1000,
       );
       session.activeSeconds = (session.activeSeconds ?? 0) + Math.max(0, elapsedSeconds);
       session.lastResumedAt = undefined;
     }
+  }
+
+  /** Horário do aparelho, limitado ao intervalo [último resume ou início, agora]. */
+  private resolveCompletedAt(session: TrainingSessionDocument, clientValue?: string): Date {
+    const now = new Date();
+    if (!clientValue) return now;
+    const requested = new Date(clientValue);
+    const floor = session.lastResumedAt ?? session.startedAt;
+    if (requested.getTime() > now.getTime()) return now;
+    if (floor && requested.getTime() < floor.getTime()) return floor;
+    return requested;
   }
 
   async startSession(userId: string, sessionId: string) {
@@ -379,15 +390,23 @@ export class TrainingSessionService {
     userId: string,
     sessionId: string,
     status: 'completed' | 'skipped',
+    clientCompletedAt?: string,
   ): Promise<{ session: TrainingSessionDocument; repRangeAlerts: RepRangeAlert[] }> {
     const session = await this.getTrainingSession(userId, sessionId);
 
-    this.accumulateActiveTime(session);
+    // Reenvio (fila offline, resposta perdida): a sessão já está como pedida.
+    // Devolve sem reprocessar alertas nem emitir session.completed de novo.
+    if (session.status === status) {
+      return { session, repRangeAlerts: [] };
+    }
+
+    const endAt = this.resolveCompletedAt(session, clientCompletedAt);
+    this.accumulateActiveTime(session, endAt);
 
     session.status = status;
 
     if (status === 'completed') {
-      session.completedAt = new Date();
+      session.completedAt = endAt;
     }
     const saved = await session.save();
 

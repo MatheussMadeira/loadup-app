@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { strings } from "@/constants/strings";
 import { useProgressionChart } from "@/hooks/useProgression";
 import { newClientId, useAddRecord, useUpdateRecord } from "@/hooks/useSession";
+import { recordDroppedToastId } from "@/hooks/useOfflineSync";
 import { RecordQueuedError } from "@/lib/offlineQueue";
 import { resolveDisplayValue } from "@/lib/resolveDisplayValue";
 import { trainingSheetService } from "@/services/trainingSheetService";
@@ -259,9 +260,10 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(
       // `pendingRecordRef` guarda essa mesma resposta separadamente, pra quem
       // precisa saber se veio um alerta de platô (SessionView) poder esperar
       // só por isso, sem reintroduzir a espera de round-trip aqui.
+      const clientId = newClientId();
       const pending = new Promise<AddRecordResponse | null>((resolveRecord) => {
         addRecord.mutate(
-          { ...payload, clientId: newClientId() },
+          { ...payload, clientId },
           {
             onSuccess: (data) => {
               persistSeriesSuggestions({
@@ -285,7 +287,8 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(
                   `Série ${seriesIndex + 1} de ${exercise.name} não foi salva` +
                     `${error.message ? ` (${error.message})` : ""}. ` +
                     `Refaça o registro pelo menu de edição do treino.`,
-                  { duration: 8000 },
+                  // Mesmo id do aviso do useOfflineSync: um só toast.
+                  { id: recordDroppedToastId(clientId), duration: 8000 },
                 );
               }
               resolveRecord(null);
