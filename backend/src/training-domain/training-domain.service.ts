@@ -4,6 +4,7 @@ import { HistoryService } from '../progression/history.service';
 import { ProgramService } from '../program/program.service';
 import { SuggestionService } from '../program/suggestion.service';
 import {
+  ReplaceExerciseInput,
   WorkoutExerciseInput,
   WorkoutExerciseUpdate,
   WorkoutInput,
@@ -54,8 +55,19 @@ export class TrainingDomainService {
     return this.workouts.updateWorkout(userId, workoutId, data);
   }
 
-  deleteWorkout(userId: string, workoutId: string) {
-    return this.workouts.deleteWorkout(userId, workoutId);
+  /** detach: tira o treino do programa (fila, opcionais, regras) antes de apagar. */
+  deleteWorkout(userId: string, workoutId: string, options: { detach?: boolean } = {}) {
+    return this.workouts.deleteWorkout(userId, workoutId, options);
+  }
+
+  /** Troca o exercício mantendo séries e posição; o histórico do antigo fica. */
+  replaceWorkoutExercise(userId: string, workoutId: string, exerciseId: string, data: ReplaceExerciseInput) {
+    return this.workouts.replaceWorkoutExercise(userId, workoutId, exerciseId, data);
+  }
+
+  /** Cada dia de treino da ficha semanal vira um treino, na ordem da ficha. */
+  createWorkoutsFromSheet(userId: string) {
+    return this.workouts.createWorkoutsFromSheet(userId);
   }
 
   addExerciseToWorkout(userId: string, workoutId: string, data: WorkoutExerciseInput) {

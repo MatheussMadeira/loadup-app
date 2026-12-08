@@ -13,6 +13,7 @@ import { ExerciseCatalogService } from '../exercise-catalog/exercise-catalog.ser
 import { Exercise } from '../training-sheet/schemas/exercise.schema';
 import { Series } from '../training-sheet/schemas/series.schema';
 import { Program, ProgramDocument } from '../program/program.schema';
+import { TrainingSheet, TrainingSheetDocument } from '../training-sheet/schemas/training-sheet.schema';
 import { Workout, WorkoutDocument, workoutLabel } from './workout.schema';
 import { deriveMeasureType, MeasureType } from '../common/exercise/measure-type';
 import { AnySeriesType, normalizeSeriesType } from '../common/series/series-type';
@@ -75,6 +76,24 @@ export interface WorkoutExerciseUpdate {
   increment?: number;
 }
 
+/** Troca de exercício: o novo, pelo id do catálogo ou pelo nome. */
+export interface ReplaceExerciseInput {
+  exerciseId?: string;
+  exercise?: string;
+  muscleGroup?: string;
+}
+
+const SHEET_DAY_ORDER = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const SHEET_DAY_NAMES: Record<string, string> = {
+  monday: 'Segunda',
+  tuesday: 'Terça',
+  wednesday: 'Quarta',
+  thursday: 'Quinta',
+  friday: 'Sexta',
+  saturday: 'Sábado',
+  sunday: 'Domingo',
+};
+
 /** Séries com carga e repetições de uma sessão concluída, para as sugestões. */
 export interface LoadRecord {
   exerciseName: string;
@@ -92,6 +111,7 @@ export class WorkoutsService {
   constructor(
     @InjectModel(Workout.name) private readonly workoutModel: Model<WorkoutDocument>,
     @InjectModel(Program.name) private readonly programModel: Model<ProgramDocument>,
+    @InjectModel(TrainingSheet.name) private readonly sheetModel: Model<TrainingSheetDocument>,
     private readonly catalog: ExerciseCatalogService,
   ) {}
 
@@ -153,20 +173,132 @@ export class WorkoutsService {
     return workout.save();
   }
 
-  /** Apaga o treino. 409 se ele está no programa (tire de lá primeiro). */
-  async deleteWorkout(userId: string, workoutId: string) {
+  /**
+   * Apaga o treino. Se ele está no programa: 409, salvo detach (o app), que
+   * tira o treino da fila, dos opcionais e das regras de descanso antes. O
+   * último treino da fila não sai assim (o programa ficaria sem fila).
+   * Sessões já feitas com ele continuam no histórico.
+   */
+  async deleteWorkout(userId: string, workoutId: string, options: { detach?: boolean } = {}) {
     const workout = await this.getWorkout(userId, workoutId);
-    const inProgram = await this.programModel
-      .exists({
+    const program = await this.programModel
+      .findOne({
         userId: toObjectId(userId),
-        $or: [{ rotation: workout._id }, { optional: workout._id }],
+        $or: [{ rotation: workout._id }, { optional: workout._id }, { 'restRules.workoutIds': workout._id }],
       })
       .exec();
-    if (inProgram) {
-      throw new ConflictException({ message: 'Esse treino está no programa; tire ele da fila antes de apagar', code: 'WORKOUT_IN_PROGRAM' });
+    if (program) {
+      if (!options.detach) {
+        throw new ConflictException({ message: 'Esse treino está no programa; tire ele da fila antes de apagar', code: 'WORKOUT_IN_PROGRAM' });
+      }
+      const id = String(workout._id);
+      const rotation = program.rotation.filter((r) => String(r) !== id);
+      if (!rotation.length && program.rotation.length) {
+        throw new ConflictException({ message: 'É o único treino da fila; adicione outro antes de apagar este', code: 'WORKOUT_LAST_IN_PROGRAM' });
+      }
+      program.rotation = rotation;
+      program.optional = program.optional.filter((r) => String(r) !== id);
+      program.restRules = program.restRules.filter((r) => !r.workoutIds.some((w) => String(w) === id));
+      await program.save();
     }
     await this.workoutModel.deleteOne({ _id: workout._id }).exec();
     return { deleted: true, workoutId: workout._id };
+  }
+
+  /**
+   * Troca um exercício do treino por outro mantendo as séries (sem a carga
+   * sugerida, que era do antigo), a posição, o circuito e o "principal". O
+   * novo ganha outro _id: o histórico do antigo fica guardado nas sessões
+   * e não se mistura com o do novo.
+   */
+  async replaceWorkoutExercise(userId: string, workoutId: string, exerciseId: string, input: ReplaceExerciseInput) {
+    const workout = await this.getWorkout(userId, workoutId);
+    const index = workout.exercises.findIndex((ex) => ex._id === exerciseId);
+    if (index < 0) throw new NotFoundException({ message: 'Exercício não encontrado no treino', code: 'WORKOUT_EXERCISE_NOT_FOUND' });
+    const old = plain(workout.exercises[index]);
+    let ref;
+    if (input.exerciseId) {
+      ref = await this.catalog.getExercise(userId, input.exerciseId);
+    } else if (input.exercise) {
+      ref = (
+        await this.catalog.findOrCreateCustom(userId, {
+          name: input.exercise,
+          muscleGroup: input.muscleGroup ?? old.muscleGroup ?? DEFAULT_MUSCLE_GROUP,
+          measure: measureOf(old.series),
+        })
+      ).exercise;
+    } else {
+      throw new BadRequestException({ message: 'Informe o exercício novo pelo nome (exercise) ou pelo exerciseId', code: 'EXERCISE_REQUIRED' });
+    }
+    // plain() já devolve objetos simples (subdocumentos inclusos).
+    const series = old.series.map(({ suggestedWeight: _w, suggestedWeightIsNew: _n, ...rest }) => rest as Series);
+    const replacement = {
+      _id: new Types.ObjectId().toHexString(),
+      name: ref.name,
+      muscleGroup: input.muscleGroup ?? ref.muscleGroup,
+      exerciseId: ref._id,
+      series,
+      order: old.order,
+      database: !ref.custom,
+      ...(old.groupId && { groupId: old.groupId }),
+      ...(old.rounds !== undefined && { rounds: old.rounds }),
+      ...(old.restBetweenRoundsSec !== undefined && { restBetweenRoundsSec: old.restBetweenRoundsSec }),
+      ...(ref.videoUrl && { videoUrl: ref.videoUrl }),
+      ...(ref.tip && { tip: ref.tip }),
+      measureType: old.measureType ?? deriveMeasureType(series),
+      perSide: old.perSide ?? false,
+      ...(old.isMain !== undefined && { isMain: old.isMain }),
+    } as Exercise;
+    workout.exercises = workout.exercises.map((ex, i) => (i === index ? replacement : plain(ex)));
+    workout.markModified('exercises');
+    const saved = await workout.save();
+    return { workout: saved, exercise: replacement, replaced: { _id: old._id, name: old.name, exerciseId: old.exerciseId } };
+  }
+
+  /**
+   * "Criar a partir da ficha semanal": cada dia de treino da ficha (com
+   * exercícios) vira um treino, na ordem da ficha. Nome do dia ("Segunda";
+   * com sufixo se já existir) e rótulo A, B, C... Não mexe na ficha nem no
+   * programa: quem chama decide se põe os treinos na fila.
+   */
+  async createWorkoutsFromSheet(userId: string) {
+    const sheet = await this.sheetModel.findOne({ userId: toObjectId(userId) }).lean().exec();
+    const days = (sheet?.days ?? [])
+      .filter((d) => d.status === 'training' && d.exercises.length > 0)
+      .sort((a, b) => a.order - b.order || SHEET_DAY_ORDER.indexOf(a.dayOfWeek) - SHEET_DAY_ORDER.indexOf(b.dayOfWeek));
+    if (!days.length) {
+      throw new BadRequestException({ message: 'A ficha semanal não tem dias de treino com exercícios', code: 'SHEET_EMPTY' });
+    }
+    const existing = await this.workoutModel.find({ userId: toObjectId(userId) }).select('name').lean().exec();
+    const taken = new Set(existing.map((w) => w.name));
+    const created: WorkoutDocument[] = [];
+    for (const [i, day] of days.entries()) {
+      const base = SHEET_DAY_NAMES[day.dayOfWeek] ?? day.dayOfWeek;
+      let name = base;
+      for (let n = 2; taken.has(name); n += 1) name = `${base} (${n})`;
+      taken.add(name);
+      const exercises = [...day.exercises]
+        .sort((a, b) => a.order - b.order)
+        .map((ex, j) => {
+          const series = ex.series.map((s) => ({ ...s, type: normalizeSeriesType(s.type) ?? 'work' }) as Series);
+          return {
+            ...ex,
+            _id: new Types.ObjectId().toHexString(),
+            order: j + 1,
+            series,
+            measureType: ex.measureType ?? deriveMeasureType(series),
+          } as Exercise;
+        });
+      created.push(
+        await this.workoutModel.create({
+          userId: toObjectId(userId),
+          name,
+          label: String.fromCharCode(65 + (i % 26)),
+          exercises,
+        }),
+      );
+    }
+    return created;
   }
 
   /** addExerciseToWorkout: acrescenta no fim do treino. */

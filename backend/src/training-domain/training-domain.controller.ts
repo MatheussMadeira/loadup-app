@@ -5,6 +5,8 @@ import { CreateCustomExerciseDto, ListCatalogQueryDto } from '../exercise-catalo
 import { ListRangeQueryDto, WeekQueryDto } from '../program/dto/program.dto';
 import {
   CreateWorkoutDto,
+  DeleteWorkoutQueryDto,
+  ReplaceWorkoutExerciseDto,
   UpdateWorkoutDto,
   UpdateWorkoutExerciseDto,
   WorkoutExerciseDto,
@@ -54,14 +56,20 @@ export class WorkoutsController {
     return this.domain.createWorkout(userId, body);
   }
 
+  /** Cada dia de treino da ficha semanal vira um treino, na ordem da ficha. */
+  @Post('from-sheet')
+  fromSheet(@CurrentUser('id') userId: string) {
+    return this.domain.createWorkoutsFromSheet(userId);
+  }
+
   @Patch(':workoutId')
   update(@CurrentUser('id') userId: string, @Param('workoutId') workoutId: string, @Body() body: UpdateWorkoutDto) {
     return this.domain.updateWorkout(userId, workoutId, body);
   }
 
   @Delete(':workoutId')
-  remove(@CurrentUser('id') userId: string, @Param('workoutId') workoutId: string) {
-    return this.domain.deleteWorkout(userId, workoutId);
+  remove(@CurrentUser('id') userId: string, @Param('workoutId') workoutId: string, @Query() query: DeleteWorkoutQueryDto) {
+    return this.domain.deleteWorkout(userId, workoutId, { detach: query.detach === 'true' });
   }
 
   @Post(':workoutId/exercises')
@@ -81,6 +89,17 @@ export class WorkoutsController {
     @Body() body: UpdateWorkoutExerciseDto,
   ) {
     return this.domain.updateWorkoutExercise(userId, workoutId, exerciseId, body);
+  }
+
+  /** Troca o exercício por outro mantendo séries e posição. */
+  @Post(':workoutId/exercises/:exerciseId/replace')
+  replaceExercise(
+    @CurrentUser('id') userId: string,
+    @Param('workoutId') workoutId: string,
+    @Param('exerciseId') exerciseId: string,
+    @Body() body: ReplaceWorkoutExerciseDto,
+  ) {
+    return this.domain.replaceWorkoutExercise(userId, workoutId, exerciseId, body);
   }
 
   /** Mesmo corpo da ficha: { updates: [{ seriesOrder, suggestedWeight }], markAsNew? }. */

@@ -299,3 +299,31 @@ export class UpdateWorkoutExerciseDto {
   @Max(50)
   increment?: number;
 }
+
+/** Trocar o exercício: o novo pelo id do catálogo ou pelo nome. */
+export class ReplaceWorkoutExerciseDto {
+  @IsOptional()
+  @IsMongoId()
+  exerciseId?: string;
+
+  @IsOptional()
+  @trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  exercise?: string;
+
+  @IsOptional()
+  @trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
+  muscleGroup?: string;
+}
+
+export class DeleteWorkoutQueryDto {
+  /** "true": tira do programa antes de apagar (em vez de 409). */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  detach?: 'true' | 'false';
+}

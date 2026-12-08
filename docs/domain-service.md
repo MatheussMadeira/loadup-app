@@ -276,17 +276,32 @@ Só os campos enviados mudam. Renomear não muda o rótulo.
 | `INVALID_EXERCISE_ORDER` | 400 | `exerciseOrder` faltando, repetindo ou com id estranho |
 | `EXERCISE_REQUIRED`, `INVALID_SET`, `EXERCISE_NOT_FOUND` | | como em `createWorkout` |
 
-### `deleteWorkout(userId, workoutId): Promise<{ deleted: true; workoutId: ObjectId }>`
+### `deleteWorkout(userId, workoutId, { detach? } = {}): Promise<{ deleted: true; workoutId: ObjectId }>`
 
-Apaga o treino. As sessões já feitas guardam `workoutName` e continuam legíveis no histórico. Ferramenta destrutiva: no MCP, use `destructiveHint`.
+Apaga o treino. As sessões já feitas guardam `workoutName` e continuam legíveis no histórico. Ferramenta destrutiva: no MCP, use `destructiveHint`. Com `detach` (o app usa), o treino sai antes da fila, dos opcionais e das regras de descanso que o citam.
 
-- **REST:** `DELETE /workouts/:workoutId`.
+- **REST:** `DELETE /workouts/:workoutId` (`?detach=true` para tirar do programa).
 - **Erros:**
 
 | code | status | quando |
 |---|---|---|
 | `WORKOUT_NOT_FOUND` | 404 | |
-| `WORKOUT_IN_PROGRAM` | 409 | o treino está na fila ou nos opcionais do programa (ativo ou não); tire de lá antes |
+| `WORKOUT_IN_PROGRAM` | 409 | sem `detach`: o treino está na fila, nos opcionais ou numa regra do programa (ativo ou não) |
+| `WORKOUT_LAST_IN_PROGRAM` | 409 | com `detach`: é o único treino da fila |
+
+### `replaceWorkoutExercise(userId, workoutId, exerciseId, { exerciseId? \| exercise?, muscleGroup? }): Promise<{ workout; exercise; replaced }>`
+
+Troca o exercício por outro (id do catálogo ou nome; nome novo vira personalizado). Mantém as séries (sem a carga sugerida, que era do antigo), a posição, o circuito (`groupId`, `rounds`, descanso entre voltas), `isMain`, `perSide` e a medida. O novo ganha outro `_id`: o histórico do antigo continua nas sessões e não se mistura com o do novo. `replaced` traz `_id`, `name` e `exerciseId` do antigo.
+
+- **REST:** `POST /workouts/:workoutId/exercises/:exerciseId/replace`.
+- **Erros:** `WORKOUT_NOT_FOUND`, `WORKOUT_EXERCISE_NOT_FOUND`, `EXERCISE_NOT_FOUND` (404) e `EXERCISE_REQUIRED` (400).
+
+### `createWorkoutsFromSheet(userId): Promise<Workout[]>`
+
+"Criar a partir da ficha semanal": cada dia de treino da ficha com exercícios vira um treino, na ordem da ficha. Nome do dia ("Segunda", com sufixo " (2)" se já existir), rótulo A, B, C... Copia os exercícios com as séries (tipos normalizados) e a medida. Não mexe na ficha nem no programa: o app põe os treinos na fila e o usuário salva.
+
+- **REST:** `POST /workouts/from-sheet`.
+- **Erros:** `SHEET_EMPTY` (400): sem ficha ou sem dia de treino com exercícios.
 
 ### `addExerciseToWorkout(userId, workoutId, input: WorkoutExerciseInput): Promise<{ workout: Workout; exercise: Workout['exercises'][number] }>`
 
