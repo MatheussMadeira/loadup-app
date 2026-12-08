@@ -35,6 +35,30 @@ describe('I4 rate limit em /auth (e2e)', () => {
     await login('outro@loadup.test', nextIp()).expect(401);
   });
 
+  it('trust proxy está ligado com 1 salto (Render)', () => {
+    expect(ctx.app.getHttpAdapter().getInstance().get('trust proxy')).toBe(1);
+  });
+
+  it('o IP do limite é o que o proxy acrescentou, não um forjado à esquerda', async () => {
+    // O Render acrescenta o IP real ao final do X-Forwarded-For. Um cliente
+    // pode mandar qualquer coisa antes, e isso não pode zerar o contador.
+    const realIp = nextIp();
+    for (let i = 0; i < 10; i++) {
+      await login(`spoof${i}@loadup.test`, `10.0.0.${i}, ${realIp}`).expect(401);
+    }
+    await login('spoof-final@loadup.test', `10.9.9.9, ${realIp}`).expect(429);
+  });
+
+  it('sem trust proxy todos dividiriam um contador: IPs reais diferentes contam separado', async () => {
+    const a = nextIp();
+    const b = nextIp();
+    for (let i = 0; i < 10; i++) {
+      await login(`a${i}@loadup.test`, a).expect(401);
+    }
+    await login('a-final@loadup.test', a).expect(429);
+    await login('b@loadup.test', b).expect(401);
+  });
+
   it('login: 5 tentativas por minuto por conta, mesmo trocando de IP', async () => {
     const user = await registerUser(ctx);
     for (let i = 0; i < 5; i++) {
