@@ -98,6 +98,9 @@ export interface UpdateRecordPayload {
   weight?: number;
   repsCompleted?: number;
   restTime?: number;
+  /** Só numa série que já é por tempo / por distância. */
+  durationSec?: number;
+  distanceM?: number;
 }
 
 export interface CompleteSessionPayload {

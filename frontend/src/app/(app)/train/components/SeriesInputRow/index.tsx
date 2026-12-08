@@ -16,7 +16,7 @@ import { useProgressionChart } from "@/hooks/useProgression";
 import { newClientId, useAddRecord, useUpdateRecord } from "@/hooks/useSession";
 import { recordDroppedToastId } from "@/hooks/useOfflineSync";
 import { RecordQueuedError } from "@/lib/offlineQueue";
-import { measureOf, seriesGoalLabel } from "@/lib/program";
+import { measureOf, recordUpdatePayload, seriesGoalLabel } from "@/lib/program";
 import { resolveDisplayValue } from "@/lib/resolveDisplayValue";
 import { trainingSheetService } from "@/services/trainingSheetService";
 import {
@@ -267,17 +267,14 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(
           updateRecord.mutate(
             {
               recordId: loggedSet._id,
-              // Só o que pode mudar numa série já registrada (I5).
-              payload: {
-                weight: safeWeight,
-                repsCompleted: safeReps,
-                restTime: safeRest,
-              },
+              // Só o que pode mudar numa série já registrada (I5); tempo ou
+              // distância numa série que mede isso.
+              payload: recordUpdatePayload(loggedSet, { weight, reps, rest, amount }, minWeight),
             },
             {
               onSuccess: () => {
                 setIsEditing(false);
-                persistSeriesSuggestions({
+                if (measure === "reps") persistSeriesSuggestions({
                   weight: safeWeight,
                   reps: safeReps,
                   restTime: safeRest,
@@ -376,6 +373,8 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(
       setWeight(String(loggedSet.weight ?? minWeight));
       setReps(String(loggedSet.repsCompleted ?? 0));
       setRest(String(loggedSet.restTime));
+      const loggedAmount = loggedSet.durationSec ?? loggedSet.distanceM;
+      if (loggedAmount !== undefined) setAmount(String(loggedAmount));
       setIsEditing(true);
     };
 
@@ -627,8 +626,7 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(
               </StyledCheckBtn>
             )}
 
-            {/* A edição (PATCH) só muda carga, reps e descanso. */}
-            {!isReadOnly && loggedSet && !isEditing && measure === "reps" && (
+            {!isReadOnly && loggedSet && !isEditing && (
               <StyledEditPencilBtn
                 type="button"
                 onClick={handleEditClick}

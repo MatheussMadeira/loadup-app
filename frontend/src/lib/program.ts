@@ -6,6 +6,7 @@ import type {
   Series,
   TrainingDay,
   TrainingSession,
+  UpdateRecordPayload,
 } from "@/types";
 
 import { localSessionId } from "./localSession";
@@ -248,4 +249,45 @@ export function recordValueText(record: {
         ? `${record.distanceM} m`
         : "—";
   return record.weight ? `${amount} · ${record.weight} kg` : amount;
+}
+
+/** Tipo de medida de uma série registrada. */
+export function recordMeasure(record: Pick<LoggedSet, "durationSec" | "distanceM">): SeriesMeasure {
+  if (typeof record.durationSec === "number") return "time";
+  if (typeof record.distanceM === "number") return "distance";
+  return "reps";
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/**
+ * PATCH de uma série já registrada, com os limites do backend. Série de
+ * tempo/distância manda o tempo ou a distância (e a carga, se houver); a de
+ * reps manda carga e reps, como antes.
+ */
+export function recordUpdatePayload(
+  record: Pick<LoggedSet, "durationSec" | "distanceM" | "weight">,
+  input: { weight: string; reps: string; rest: string; amount: string },
+  minWeight: number,
+): UpdateRecordPayload {
+  const restTime = clamp(parseInt(input.rest, 10) || 0, 0, 3600);
+  const parsedWeight = parseFloat(input.weight);
+  const measure = recordMeasure(record);
+  if (measure === "reps") {
+    return {
+      weight: clamp(parsedWeight >= minWeight ? parsedWeight : minWeight, 0, 500),
+      repsCompleted: clamp(parseInt(input.reps, 10) || 0, 0, 200),
+      restTime,
+    };
+  }
+  // Carga opcional: zerar só faz sentido se a série já tinha carga.
+  const weight =
+    parsedWeight > 0 ? clamp(parsedWeight, 0, 500) : record.weight !== undefined ? 0 : undefined;
+  return {
+    ...(weight !== undefined && { weight }),
+    ...(measure === "time"
+      ? { durationSec: clamp(parseInt(input.amount, 10) || 1, 1, 3600) }
+      : { distanceM: clamp(parseFloat(input.amount) || 1, 1, 50000) }),
+    restTime,
+  };
 }

@@ -92,7 +92,8 @@ export class RecordSetDto {
 }
 
 /**
- * PATCH de série: só peso, reps e descanso mudam (I5). Os demais campos são
+ * PATCH de série: só peso, reps, descanso e, numa série de tempo ou
+ * distância, o tempo e a distância mudam (I5). Os demais campos são
  * aceitos e ignorados porque versões do app ainda abertas mandam o payload
  * inteiro; o front atual já manda só os três.
  */
@@ -115,6 +116,20 @@ export class UpdateRecordDto {
   @Min(0)
   @Max(3600)
   restTime?: number;
+
+  /** Mesmos limites do POST. Só numa série que já é por tempo. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(3600)
+  durationSec?: number;
+
+  /** Mesmos limites do POST. Só numa série que já é por distância. */
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(1)
+  @Max(50000)
+  distanceM?: number;
 
   /** Legado, ignorado. */
   @IsOptional()

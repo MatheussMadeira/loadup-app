@@ -262,13 +262,29 @@ export class TrainingSessionService {
     userId: string,
     sessionId: string,
     recordId: string,
-    payload: { weight?: number; repsCompleted?: number; restTime?: number },
+    payload: {
+      weight?: number;
+      repsCompleted?: number;
+      restTime?: number;
+      durationSec?: number;
+      distanceM?: number;
+    },
   ) {
     const session = await this.getTrainingSession(userId, sessionId);
     const record = (session.records as any[]).find((r: any) => r._id?.toString() === recordId);
     if (!record) {
       throw new NotFoundException('Record not found');
     }
+    // A edição não troca o tipo da série: tempo só numa série por tempo,
+    // distância só numa por distância.
+    if (payload.durationSec !== undefined && typeof record.durationSec !== 'number') {
+      throw new BadRequestException({ message: 'Essa série não é por tempo', code: 'INVALID_RECORD_UPDATE' });
+    }
+    if (payload.distanceM !== undefined && typeof record.distanceM !== 'number') {
+      throw new BadRequestException({ message: 'Essa série não é por distância', code: 'INVALID_RECORD_UPDATE' });
+    }
+    if (payload.durationSec !== undefined) record.durationSec = payload.durationSec;
+    if (payload.distanceM !== undefined) record.distanceM = payload.distanceM;
     if (payload.weight !== undefined) {
       record.weight = payload.weight;
     }

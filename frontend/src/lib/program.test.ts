@@ -162,3 +162,23 @@ describe("recordValueText", () => {
     expect(recordValueText({ distanceM: 200, weight: 16 })).toBe("200 m · 16 kg");
   });
 });
+
+describe("recordUpdatePayload", () => {
+  it("reps: carga e reps com os limites; tempo e distância: só o que a série mede", async () => {
+    const { recordUpdatePayload, recordMeasure } = await import("./program");
+    const input = { weight: "0", reps: "300", rest: "90", amount: "45" };
+    expect(recordUpdatePayload({ weight: 40 }, input, 0.5)).toEqual({ weight: 0.5, repsCompleted: 200, restTime: 90 });
+    expect(recordUpdatePayload({ durationSec: 30 }, input, 0)).toEqual({ durationSec: 45, restTime: 90 });
+    expect(recordUpdatePayload({ distanceM: 30, weight: 24 }, { ...input, amount: "40.5" }, 0)).toEqual({
+      weight: 0,
+      distanceM: 40.5,
+      restTime: 90,
+    });
+    expect(recordUpdatePayload({ durationSec: 30 }, { ...input, amount: "99999", weight: "10" }, 0)).toEqual({
+      weight: 10,
+      durationSec: 3600,
+      restTime: 90,
+    });
+    expect(recordMeasure({ distanceM: 10 })).toBe("distance");
+  });
+});

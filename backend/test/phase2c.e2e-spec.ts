@@ -1,6 +1,14 @@
 import { randomUUID } from 'crypto';
 import { addSaoPauloDays, getSaoPauloStartOfDayUtc, saoPauloDayKey } from '../src/common/utils/timezone.util';
-import { bearer, closeTestApp, createTestApp, registerUser, TestContext, TestUser } from './utils/test-app';
+import {
+  bearer,
+  closeTestApp,
+  createTestApp,
+  createTodaySession,
+  registerUser,
+  TestContext,
+  TestUser,
+} from './utils/test-app';
 
 /** Lote 2c (parte da API): início do treino pela fila offline, codes de erro, carga sugerida no treino. */
 describe('Fase 2c, API (e2e)', () => {
@@ -146,6 +154,67 @@ describe('Fase 2c, API (e2e)', () => {
         [85, false],
         [85, true],
       ]);
+    });
+  });
+
+  describe('PATCH de série de tempo e distância', () => {
+    async function sessionWith(records: Array<Record<string, unknown>>) {
+      const user = await registerUser(ctx);
+      const sessionId = await createTodaySession(ctx, user.token);
+      let body: { records: Array<{ _id: string; exerciseName: string }> } = { records: [] };
+      for (const [i, rec] of records.entries()) {
+        const res = await ctx
+          .http()
+          .post(`/training-sessions/${sessionId}/records`)
+          .set(bearer(user.token))
+          .send({ seriesType: 'working', seriesOrder: i + 1, restTime: 60, ...rec })
+          .expect(201);
+        body = res.body.session;
+      }
+      const id = (name: string) => body.records.find((r) => r.exerciseName === name)!._id;
+      const patch = (name: string, data: Record<string, unknown>) =>
+        ctx.http().patch(`/training-sessions/${sessionId}/records/${id(name)}`).set(bearer(user.token)).send(data);
+      return { patch };
+    }
+
+    it('edita tempo, distância, carga e descanso', async () => {
+      const { patch } = await sessionWith([
+        { exerciseName: 'Prancha', durationSec: 30 },
+        { exerciseName: 'Farmer Walk', distanceM: 30, weight: 24 },
+      ]);
+      const t = await patch('Prancha', { durationSec: 45, restTime: 90 }).expect(200);
+      expect(t.body.records.find((r: { exerciseName: string }) => r.exerciseName === 'Prancha')).toMatchObject({
+        durationSec: 45,
+        restTime: 90,
+      });
+      const d = await patch('Farmer Walk', { distanceM: 40.5, weight: 28 }).expect(200);
+      expect(d.body.records.find((r: { exerciseName: string }) => r.exerciseName === 'Farmer Walk')).toMatchObject({
+        distanceM: 40.5,
+        weight: 28,
+      });
+    });
+
+    it('mesmos limites do POST', async () => {
+      const { patch } = await sessionWith([
+        { exerciseName: 'Prancha', durationSec: 30 },
+        { exerciseName: 'Farmer Walk', distanceM: 30 },
+      ]);
+      for (const bad of [{ durationSec: 0 }, { durationSec: 3601 }, { durationSec: 10.5 }]) {
+        const res = await patch('Prancha', bad).expect(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+      }
+      for (const bad of [{ distanceM: 0 }, { distanceM: 50001 }]) {
+        await patch('Farmer Walk', bad).expect(400);
+      }
+    });
+
+    it('não troca o tipo da série', async () => {
+      const { patch } = await sessionWith([
+        { exerciseName: 'Supino', weight: 60, repsCompleted: 8 },
+        { exerciseName: 'Prancha', durationSec: 30 },
+      ]);
+      expect((await patch('Supino', { durationSec: 30 }).expect(400)).body.code).toBe('INVALID_RECORD_UPDATE');
+      expect((await patch('Prancha', { distanceM: 30 }).expect(400)).body.code).toBe('INVALID_RECORD_UPDATE');
     });
   });
 });
