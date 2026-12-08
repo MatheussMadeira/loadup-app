@@ -18,6 +18,7 @@ import {
 } from 'class-validator';
 import { IsAtLeastRepsMin } from '../../common/validation/reps-range';
 import { ANY_SERIES_TYPES, AnySeriesType, NormalizeSeriesType } from '../../common/series/series-type';
+import { MEASURE_TYPES, MeasureType } from '../../common/exercise/measure-type';
 
 const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 
@@ -139,6 +140,35 @@ export class WorkoutExerciseDto {
   @IsString()
   @MaxLength(500)
   videoUrl?: string;
+
+  /** Descanso entre as voltas do circuito, em segundos. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(3600)
+  restBetweenRoundsSec?: number;
+
+  /** Como é medido; sem ele, deduzido das séries (carga × reps na dúvida). */
+  @IsOptional()
+  @IsIn(MEASURE_TYPES)
+  measureType?: MeasureType;
+
+  /** Unilateral (cada série de cada lado). */
+  @IsOptional()
+  @IsBoolean()
+  perSide?: boolean;
+
+  /** Exercício principal: +1 incremento no começo de cada ciclo. */
+  @IsOptional()
+  @IsBoolean()
+  isMain?: boolean;
+
+  /** Incremento de progressão (kg, reps, m ou s conforme a medida). */
+  @IsOptional()
+  @IsNumber()
+  @Min(0.25)
+  @Max(50)
+  increment?: number;
 }
 
 export class CreateWorkoutDto {
@@ -147,6 +177,14 @@ export class CreateWorkoutDto {
   @IsNotEmpty()
   @MaxLength(60)
   name: string;
+
+  /** Rótulo curto do treino ("A", "Sup", "P1"); sem ele, deduzido do nome. */
+  @IsOptional()
+  @trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4)
+  label?: string;
 
   @IsOptional()
   @IsString()
@@ -168,6 +206,14 @@ export class UpdateWorkoutDto {
   @IsNotEmpty()
   @MaxLength(60)
   name?: string;
+
+  /** Rótulo curto do treino ("A", "Sup", "P1"); sem ele, deduzido do nome. */
+  @IsOptional()
+  @trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4)
+  label?: string;
 
   @IsOptional()
   @IsString()
@@ -223,4 +269,33 @@ export class UpdateWorkoutExerciseDto {
   @IsString()
   @MaxLength(300)
   tip?: string;
+
+  /** Descanso entre as voltas do circuito, em segundos. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(3600)
+  restBetweenRoundsSec?: number;
+
+  /** Como é medido; sem ele, deduzido das séries (carga × reps na dúvida). */
+  @IsOptional()
+  @IsIn(MEASURE_TYPES)
+  measureType?: MeasureType;
+
+  /** Unilateral (cada série de cada lado). */
+  @IsOptional()
+  @IsBoolean()
+  perSide?: boolean;
+
+  /** Exercício principal: +1 incremento no começo de cada ciclo. */
+  @IsOptional()
+  @IsBoolean()
+  isMain?: boolean;
+
+  /** Incremento de progressão (kg, reps, m ou s conforme a medida). */
+  @IsOptional()
+  @IsNumber()
+  @Min(0.25)
+  @Max(50)
+  increment?: number;
 }

@@ -17,7 +17,7 @@ import {
   SessionProgramContext,
 } from '../training-session/schemas/training-session.schema';
 import { TrainingSessionService } from '../training-session/training-session.service';
-import { Workout, WorkoutDocument } from '../workouts/workout.schema';
+import { Workout, WorkoutDocument, workoutLabel } from '../workouts/workout.schema';
 import { Activity, ActivityDocument, ActivityType } from './activity.schema';
 import { Program, ProgramDocument } from './program.schema';
 import {
@@ -233,6 +233,7 @@ export class ProgramService {
     }
     const boxingLow = boxingLowRatingsWarning(
       ratedSessions.map((s) => s.ratings?.boxing).filter((r): r is number => typeof r === 'number'),
+      allIds.filter((id) => byId.get(id)?.exercises.some((e) => e.groupId)).map((id) => workoutLabel(byId.get(id)!)),
     );
     if (boxingLow) warnings.push(boxingLow);
 
@@ -247,6 +248,7 @@ export class ProgramService {
         return {
           workoutId: id,
           name: workout.name,
+          label: workoutLabel(workout),
           optional: optionalIds.includes(id),
           isNext: id === nextId,
           lastDoneAt: lastDoneAt.get(id) ?? null,

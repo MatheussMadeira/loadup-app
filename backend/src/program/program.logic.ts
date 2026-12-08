@@ -99,26 +99,42 @@ export type ProgramWarning =
     }
   | { code: 'boxing_low_ratings'; message: string; level: 1 | 2; count: number };
 
-/**
- * Notas de boxe ≤ 5 seguidas, da mais recente para trás: 2 seguidas sugerem
- * cortar o circuito do C; 3 ou mais, também os acessórios.
- */
-export function boxingLowRatingsWarning(boxingRatingsNewestFirst: number[]): ProgramWarning | null {
+/** Notas de boxe ≤ 5 seguidas, da mais recente para trás. */
+export function lowBoxingStreak(boxingRatingsNewestFirst: number[]): number {
   let count = 0;
   for (const rating of boxingRatingsNewestFirst) {
     if (rating > 5) break;
     count += 1;
   }
+  return count;
+}
+
+/** "do A", "do A e do C", ou "" sem treino com circuito conhecido. */
+function circuitOwners(labels: string[]) {
+  if (!labels.length) return '';
+  return ' ' + labels.map((l) => `do ${l}`).join(labels.length === 2 ? ' e ' : ', ');
+}
+
+/**
+ * 2 notas de boxe ≤ 5 seguidas sugerem cortar o circuito; 3 ou mais, também
+ * os acessórios. `circuitLabels` = rótulos dos treinos que têm circuito.
+ */
+export function boxingLowRatingsWarning(
+  boxingRatingsNewestFirst: number[],
+  circuitLabels: string[] = [],
+): ProgramWarning | null {
+  const count = lowBoxingStreak(boxingRatingsNewestFirst);
   if (count < 2) return null;
   const level: 1 | 2 = count >= 3 ? 2 : 1;
+  const owners = circuitOwners(circuitLabels);
   return {
     code: 'boxing_low_ratings',
     level,
     count,
     message:
       level === 1
-        ? `${count} notas de boxe ≤ 5 seguidas: corte o circuito do treino C`
-        : `${count} notas de boxe ≤ 5 seguidas: corte o circuito do C e os acessórios`,
+        ? `${count} notas de boxe ≤ 5 seguidas: corte o circuito${owners}`
+        : `${count} notas de boxe ≤ 5 seguidas: corte o circuito${owners} e os acessórios`,
   };
 }
 

@@ -13,7 +13,8 @@ import { ExerciseCatalogService } from '../exercise-catalog/exercise-catalog.ser
 import { Exercise } from '../training-sheet/schemas/exercise.schema';
 import { Series } from '../training-sheet/schemas/series.schema';
 import { Program, ProgramDocument } from '../program/program.schema';
-import { Workout, WorkoutDocument } from './workout.schema';
+import { Workout, WorkoutDocument, workoutLabel } from './workout.schema';
+import { deriveMeasureType, MeasureType } from '../common/exercise/measure-type';
 import { AnySeriesType, normalizeSeriesType } from '../common/series/series-type';
 
 /** Série no formato do brief (ver WorkoutSetDto). */
@@ -39,16 +40,23 @@ export interface WorkoutExerciseInput {
   rounds?: number;
   tip?: string;
   videoUrl?: string;
+  restBetweenRoundsSec?: number;
+  measureType?: MeasureType;
+  perSide?: boolean;
+  isMain?: boolean;
+  increment?: number;
 }
 
 export interface WorkoutInput {
   name: string;
+  label?: string;
   notes?: string;
   exercises?: WorkoutExerciseInput[];
 }
 
 export interface WorkoutUpdate {
   name?: string;
+  label?: string;
   notes?: string;
   exercises?: WorkoutExerciseInput[];
   exerciseOrder?: string[];
@@ -60,6 +68,11 @@ export interface WorkoutExerciseUpdate {
   groupId?: string;
   rounds?: number;
   tip?: string;
+  restBetweenRoundsSec?: number;
+  measureType?: MeasureType;
+  perSide?: boolean;
+  isMain?: boolean;
+  increment?: number;
 }
 
 /** Séries com carga e repetições de uma sessão concluída, para as sugestões. */
@@ -106,6 +119,7 @@ export class WorkoutsService {
     return this.workoutModel.create({
       userId: toObjectId(userId),
       name: data.name.trim(),
+      label: workoutLabel({ name: data.name, label: data.label }),
       ...(data.notes !== undefined && { notes: data.notes }),
       exercises,
     });
@@ -121,6 +135,7 @@ export class WorkoutsService {
       if (clash) throw new ConflictException({ message: 'Você já tem um treino com esse nome', code: 'WORKOUT_NAME_TAKEN' });
       workout.name = data.name.trim();
     }
+    if (data.label !== undefined) workout.label = data.label.trim();
     if (data.notes !== undefined) workout.notes = data.notes;
     if (data.exercises) {
       workout.exercises = await this.buildExercises(userId, data.exercises);
@@ -185,6 +200,12 @@ export class WorkoutsService {
     if (data.groupId !== undefined) exercise.groupId = data.groupId || undefined;
     if (data.rounds !== undefined) exercise.rounds = data.rounds;
     if (data.tip !== undefined) exercise.tip = data.tip || undefined;
+    if (data.restBetweenRoundsSec !== undefined) exercise.restBetweenRoundsSec = data.restBetweenRoundsSec;
+    if (data.measureType !== undefined) exercise.measureType = data.measureType;
+    else if (data.sets && !exercise.measureType) exercise.measureType = deriveMeasureType(exercise.series);
+    if (data.perSide !== undefined) exercise.perSide = data.perSide;
+    if (data.isMain !== undefined) exercise.isMain = data.isMain;
+    if (data.increment !== undefined) exercise.increment = data.increment;
     workout.markModified('exercises');
     return workout.save();
   }
@@ -324,6 +345,11 @@ export class WorkoutsService {
       ...(input.rounds !== undefined && { rounds: input.rounds }),
       ...(videoUrl && { videoUrl }),
       ...(tip && { tip }),
+      ...(input.restBetweenRoundsSec !== undefined && { restBetweenRoundsSec: input.restBetweenRoundsSec }),
+      measureType: input.measureType ?? deriveMeasureType(series),
+      perSide: input.perSide ?? series.some((s) => s.perSide === true),
+      ...(input.isMain !== undefined && { isMain: input.isMain }),
+      ...(input.increment !== undefined && { increment: input.increment }),
     } as Exercise;
   }
 }

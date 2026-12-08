@@ -19,6 +19,9 @@ import {
 } from 'class-validator';
 import { ACTIVITY_TYPES, ActivityType } from '../activity.schema';
 
+/** Treinos na fila e opcionais: qualquer quantidade razoável (fase 2e). */
+export const MAX_PROGRAM_WORKOUTS = 20;
+
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const raw = () => Transform(({ obj, key }) => obj[key]);
 
@@ -49,7 +52,7 @@ export class ProgramWeekDto {
 export class ProgramRestRuleDto {
   @IsArray()
   @ArrayMinSize(2)
-  @ArrayMaxSize(7)
+  @ArrayMaxSize(MAX_PROGRAM_WORKOUTS)
   @IsMongoId({ each: true })
   workoutIds: string[];
 
@@ -88,19 +91,19 @@ export class UpsertProgramDto {
 
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(7)
+  @ArrayMaxSize(MAX_PROGRAM_WORKOUTS)
   @IsMongoId({ each: true })
   rotation: string[];
 
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(7)
+  @ArrayMaxSize(MAX_PROGRAM_WORKOUTS)
   @IsMongoId({ each: true })
   optional?: string[];
 
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(10)
+  @ArrayMaxSize(30)
   @ValidateNested({ each: true })
   @Type(() => ProgramRestRuleDto)
   restRules?: ProgramRestRuleDto[];
