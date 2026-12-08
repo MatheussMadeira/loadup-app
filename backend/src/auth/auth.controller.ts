@@ -33,7 +33,7 @@ export class AuthController {
     return this.authService.login(loginDto.email.toLowerCase(), loginDto.password);
   }
 
-  /** Troca o refresh token por um par novo. 401: entrar de novo. 409: outra aba já renovou. */
+  /** Troca o refresh token por um par novo. 401: entrar de novo. Reenvio em até 30 s (retry, outra aba): par novo da mesma família. */
   @HttpCode(HttpStatus.OK)
   @Post('refresh')
   @RateLimit({ name: 'refresh:ip', limit: 60, windowMs: MINUTE, by: 'ip' })

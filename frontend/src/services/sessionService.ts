@@ -21,9 +21,11 @@ export const sessionService = {
     sessionId: string,
     payload: AddRecordPayload,
   ): Promise<AddRecordResponse> {
+    // Idempotente pelo clientId: pode repetir no cold start.
     return apiClient.post<AddRecordResponse>(
       `/training-sessions/${sessionId}/records`,
       payload,
+      { idempotent: !!payload.clientId },
     );
   },
 
@@ -48,9 +50,11 @@ export const sessionService = {
     sessionId: string,
     payload: CompleteSessionPayload,
   ): Promise<CompleteSessionResponse> {
+    // Idempotente no backend (concluir de novo não reprocessa).
     return apiClient.patch<CompleteSessionResponse>(
       `/training-sessions/${sessionId}/complete`,
       payload,
+      { idempotent: true },
     );
   },
 

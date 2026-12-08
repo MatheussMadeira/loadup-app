@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiClient, ApiError, NetworkError, setAuthFailureHandler } from "./apiClient";
+import { apiClient, ApiError, NetworkError, setAuthFailureHandler, setWakeUpNotifier } from "./apiClient";
 import { __resetAuthSessionForTests, fetchWithTimeout } from "./authSession";
 import { tokenStorage } from "./tokenStorage";
 
@@ -197,5 +197,96 @@ describe("apiClient + refresh", () => {
   it("5xx sem mensagem mostra texto em português", async () => {
     stubFetch(() => new Response("<html>502</html>", { status: 502 }));
     await expect(apiClient.get("/x")).rejects.toThrow(/indisponível/);
+  });
+
+  describe("servidor acordando (I20: Render free leva 30–50 s)", () => {
+    let notifier: { start: ReturnType<typeof vi.fn>; end: ReturnType<typeof vi.fn> };
+
+    beforeEach(() => {
+      notifier = { start: vi.fn(), end: vi.fn() };
+      setWakeUpNotifier(notifier);
+    });
+
+    afterEach(() => {
+      setWakeUpNotifier(null);
+      vi.useRealTimers();
+    });
+
+    /** fetch que nunca responde, até o AbortController do timeout cancelar. */
+    const hang = (init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+      });
+
+    it.each([[502], [503]])("GET com %i repete uma vez e avisa enquanto espera", async (status) => {
+      let n = 0;
+      const fetchFn = stubFetch(() => (++n === 1 ? json(status, {}) : json(200, { ok: true })));
+
+      await expect(apiClient.get("/x")).resolves.toEqual({ ok: true });
+      expect(calls(fetchFn, "/x")).toBe(2);
+      expect(notifier.start).toHaveBeenCalledTimes(1);
+      expect(notifier.end).toHaveBeenCalledTimes(1);
+    });
+
+    it("GET com timeout repete com prazo maior (60 s)", async () => {
+      vi.useFakeTimers();
+      let n = 0;
+      stubFetch((_url, init) => (++n === 1 ? hang(init) : json(200, { acordou: true })));
+
+      const pending = apiClient.get("/x");
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      await expect(pending).resolves.toEqual({ acordou: true });
+      expect(notifier.start).toHaveBeenCalledTimes(1);
+    });
+
+    it("se a segunda tentativa também falhar, o erro sobe e o aviso some", async () => {
+      stubFetch(() => json(503, {}));
+      await expect(apiClient.get("/x")).rejects.toBeInstanceOf(ApiError);
+      expect(notifier.end).toHaveBeenCalledTimes(1);
+    });
+
+    it("mutação comum não repete (POST/PATCH com 503)", async () => {
+      const fetchFn = stubFetch(() => json(503, {}));
+      await expect(apiClient.post("/training-sheet/snapshots", {})).rejects.toBeInstanceOf(ApiError);
+      await expect(apiClient.patch("/users/me", {})).rejects.toBeInstanceOf(ApiError);
+      expect(calls(fetchFn, "/training-sheet/snapshots")).toBe(1);
+      expect(calls(fetchFn, "/users/me")).toBe(1);
+      expect(notifier.start).not.toHaveBeenCalled();
+    });
+
+    it("mutação idempotente (fila offline) repete", async () => {
+      let n = 0;
+      const fetchFn = stubFetch(() => (++n === 1 ? json(502, {}) : json(201, { ok: 1 })));
+      await expect(apiClient.post("/training-sessions/s/records", {}, { idempotent: true })).resolves.toEqual({ ok: 1 });
+      expect(calls(fetchFn, "/records")).toBe(2);
+    });
+
+    it("sem rede (erro que não é timeout) não repete", async () => {
+      const fetchFn = stubFetch(() => {
+        throw new TypeError("Failed to fetch");
+      });
+      await expect(apiClient.get("/x")).rejects.toBeInstanceOf(NetworkError);
+      expect(calls(fetchFn, "/x")).toBe(1);
+      expect(notifier.start).not.toHaveBeenCalled();
+    });
+
+    it("refresh com 503 repete e a sessão continua", async () => {
+      const fresh = jwt({ sub: "u1", exp: nowSec() + 3600 });
+      let refreshCalls = 0;
+      stubFetch((url, init) => {
+        if (url.endsWith("/auth/refresh")) {
+          return ++refreshCalls === 1
+            ? json(503, {})
+            : json(200, { token: fresh, refreshToken: "refresh-2", expiresIn: 3600 });
+        }
+        return authHeader(init) === `Bearer ${fresh}` ? json(200, { ok: true }) : json(401, {});
+      });
+
+      await expect(apiClient.post("/qualquer", {})).resolves.toEqual({ ok: true });
+      expect(refreshCalls).toBe(2);
+      expect(onAuthFailure).not.toHaveBeenCalled();
+      expect(tokenStorage.getRefresh()).toBe("refresh-2");
+    });
   });
 });

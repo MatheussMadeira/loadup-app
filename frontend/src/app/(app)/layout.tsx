@@ -11,7 +11,9 @@ import { RestAlertsProvider } from "@/app/(app)/train/context/RestAlertsContext"
 import { RestTimerProvider } from "@/context/RestTimerContext";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { tokenStorage } from "@/lib/tokenStorage";
-import { Toaster } from "sonner";
+import { toast, Toaster } from "sonner";
+
+import { setWakeUpNotifier } from "@/lib/apiClient";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -25,6 +27,25 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       router.replace("/login");
     }
   }, [router]);
+
+  // Aviso enquanto o servidor acorda (Render free) e a requisição é repetida.
+  useEffect(() => {
+    let active = 0;
+    setWakeUpNotifier({
+      start() {
+        active += 1;
+        if (active === 1) toast.loading("Acordando o servidor…", { id: "server-waking" });
+      },
+      end() {
+        active = Math.max(0, active - 1);
+        if (active === 0) toast.dismiss("server-waking");
+      },
+    });
+    return () => {
+      setWakeUpNotifier(null);
+      toast.dismiss("server-waking");
+    };
+  }, []);
 
   // O container de rolagem vive no layout e sobrevive a navegacao, entao ele
   // manteria o scroll da tela anterior ao trocar de rota (o browser so faz

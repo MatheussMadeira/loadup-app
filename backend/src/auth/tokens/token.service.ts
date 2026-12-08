@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
@@ -33,9 +33,12 @@ export interface TokenSubject {
 }
 
 /**
- * Se o mesmo refresh token chegar de novo até X ms depois de ser trocado
- * (duas abas, retry de rede), não é tratado como vazamento: responde 409 e o
- * cliente relê os tokens que a outra chamada já gravou.
+ * Se o mesmo refresh token chegar de novo até X ms depois de ser trocado,
+ * não é vazamento: é outra aba ou o retry de uma resposta que se perdeu (o
+ * caso típico é o cold start do Render, em que o cliente desiste antes de o
+ * servidor responder, mas a troca acontece). Nessa janela o servidor emite
+ * um par novo da mesma família, em vez de um 409 que deixaria o cliente sem
+ * token. Fora dela, o reuso revoga a família.
  */
 const ROTATION_GRACE_MS = 30_000;
 const DEFAULT_REFRESH_TTL_DAYS = 60;
@@ -57,7 +60,7 @@ export class TokenService {
   /**
    * Troca um refresh token válido por um par novo.
    * 401: inexistente, vencido, revogado ou reuso fora da tolerância.
-   * 409: já trocado há menos de ROTATION_GRACE_MS (corrida entre abas).
+   * Reapresentado até ROTATION_GRACE_MS depois da troca: par novo, mesma família.
    */
   async rotate(
     refreshToken: string,
@@ -76,17 +79,15 @@ export class TokenService {
       )
       .exec();
 
-    if (!current) {
-      await this.handleUnusableToken(tokenHash, now);
-      throw new UnauthorizedException('Sessão expirada. Entre de novo.');
-    }
+    const source = current ?? (await this.withinGrace(tokenHash, now));
+    if (!source) throw new UnauthorizedException('Sessão expirada. Entre de novo.');
 
-    const subject = await loadSubject(current.userId.toString());
+    const subject = await loadSubject(source.userId.toString());
     if (!subject) {
-      await this.revokeFamily(current.familyId, now);
+      await this.revokeFamily(source.familyId, now);
       throw new UnauthorizedException('Sessão expirada. Entre de novo.');
     }
-    return this.issue(subject, current.familyId, current.client);
+    return this.issue(subject, source.familyId, source.client);
   }
 
   /** Logout: revoga a família do token. Token desconhecido é ignorado. */
@@ -112,14 +113,19 @@ export class TokenService {
     return { token, refreshToken, expiresIn: exp - iat };
   }
 
-  private async handleUnusableToken(tokenHash: string, now: Date) {
+  /**
+   * Token que não pôde ser trocado: devolve o documento se ele foi trocado há
+   * menos de ROTATION_GRACE_MS (retry/outra aba); se foi trocado há mais
+   * tempo, trata como vazamento e revoga a família.
+   */
+  private async withinGrace(tokenHash: string, now: Date): Promise<RefreshTokenDocument | null> {
     const existing = await this.refreshTokenModel.findOne({ tokenHash }).exec();
-    if (!existing || existing.revokedAt || existing.expiresAt <= now) return;
+    if (!existing || existing.revokedAt || existing.expiresAt <= now) return null;
     if (existing.rotatedAt && now.getTime() - existing.rotatedAt.getTime() <= ROTATION_GRACE_MS) {
-      throw new ConflictException('Sessão já renovada por outra requisição.');
+      return existing;
     }
-    // Token já trocado sendo reapresentado: trata como vazamento.
     await this.revokeFamily(existing.familyId, now);
+    return null;
   }
 
   /**

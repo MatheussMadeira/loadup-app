@@ -1,14 +1,14 @@
 import {
   API_BASE_URL,
   ApiError,
-  fetchWithTimeout,
+  fetchWithWakeRetry,
   PROACTIVE_REFRESH_MS,
   refreshSession,
   safeJson,
 } from "./authSession";
 import { tokenStorage } from "./tokenStorage";
 
-export { ApiError, NetworkError } from "./authSession";
+export { ApiError, NetworkError, setWakeUpNotifier } from "./authSession";
 
 type AuthFailureHandler = () => void;
 
@@ -51,18 +51,29 @@ async function refreshIfExpiring(): Promise<void> {
   }
 }
 
-async function send(path: string, init: RequestInit, json: boolean): Promise<Response> {
+interface RequestOptions {
+  json?: boolean;
+  /**
+   * Repetir uma vez se o servidor estiver acordando (timeout, 502, 503).
+   * Padrão: só GET. Mutações só com `idempotent: true` (fila offline).
+   */
+  retry?: boolean;
+}
+
+async function send(path: string, init: RequestInit, json: boolean, retry: boolean): Promise<Response> {
   const headers = new Headers(init.headers);
   if (json) headers.set("Content-Type", "application/json");
   const token = tokenStorage.get();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  return fetchWithTimeout(`${API_BASE_URL}${path}`, { ...init, headers });
+  return fetchWithWakeRetry(`${API_BASE_URL}${path}`, { ...init, headers }, retry);
 }
 
-async function request<T>(path: string, init: RequestInit, json = true): Promise<T> {
+async function request<T>(path: string, init: RequestInit, options: RequestOptions = {}): Promise<T> {
+  const json = options.json ?? true;
+  const retry = options.retry ?? init.method === "GET";
   if (!isAuthPath(path)) await refreshIfExpiring();
 
-  let response = await send(path, init, json);
+  let response = await send(path, init, json, retry);
 
   if (response.status === 401 && !isAuthPath(path)) {
     // Uma tentativa de renovar e repetir. Se a renovação falhar por rede, o
@@ -72,7 +83,7 @@ async function request<T>(path: string, init: RequestInit, json = true): Promise
       authFailureHandler();
       throw new ApiError(401, "Sessão expirada");
     }
-    response = await send(path, init, json);
+    response = await send(path, init, json, retry);
     if (response.status === 401) {
       authFailureHandler();
       throw new ApiError(401, "Sessão expirada");
@@ -106,12 +117,13 @@ export const apiClient = {
     return request<T>(path, { method: "GET" });
   },
 
-  post<T>(path: string, data?: unknown): Promise<T> {
-    return request<T>(path, { method: "POST", body: JSON.stringify(data) });
+  /** `idempotent`: repetir é seguro (ex.: série com clientId); liga o retry de cold start. */
+  post<T>(path: string, data?: unknown, opts: { idempotent?: boolean } = {}): Promise<T> {
+    return request<T>(path, { method: "POST", body: JSON.stringify(data) }, { retry: !!opts.idempotent });
   },
 
-  patch<T>(path: string, data?: unknown): Promise<T> {
-    return request<T>(path, { method: "PATCH", body: JSON.stringify(data) });
+  patch<T>(path: string, data?: unknown, opts: { idempotent?: boolean } = {}): Promise<T> {
+    return request<T>(path, { method: "PATCH", body: JSON.stringify(data) }, { retry: !!opts.idempotent });
   },
 
   delete<T>(path: string): Promise<T> {
@@ -120,6 +132,6 @@ export const apiClient = {
 
   // Sem Content-Type: o navegador define o multipart com o boundary.
   postFile<T>(path: string, formData: FormData): Promise<T> {
-    return request<T>(path, { method: "POST", body: formData }, false);
+    return request<T>(path, { method: "POST", body: formData }, { json: false, retry: false });
   },
 };

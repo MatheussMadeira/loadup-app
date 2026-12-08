@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { strings } from "@/constants/strings";
 import { useLogin } from "@/hooks/useAuth";
+import { API_BASE_URL } from "@/lib/authSession";
 
 import {
   StyledError,
@@ -41,6 +42,12 @@ export default function LoginForm() {
   // estática, sem precisar de Suspense.
   useEffect(() => {
     setExpired(new URLSearchParams(window.location.search).get("expired") === "1");
+  }, []);
+
+  // Acorda a API (Render free leva 30–50 s) enquanto a pessoa digita: o login
+  // é uma mutação e não tem nova tentativa automática.
+  useEffect(() => {
+    void fetch(`${API_BASE_URL}/health`, { cache: "no-store" }).catch(() => undefined);
   }, []);
 
   const handleSubmit = (e: React.FormEvent) => {

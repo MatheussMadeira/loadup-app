@@ -67,14 +67,29 @@ describe('C3 refresh token (e2e)', () => {
     await refresh(first.body.refreshToken).expect(401);
   });
 
-  it('dois refresh simultâneos com o mesmo token não derrubam a sessão', async () => {
+  it('o mesmo token reapresentado dentro da janela recebe um par novo (retry/outra aba)', async () => {
     const user = await registerUser(ctx);
     const winner = await refresh(user.refreshToken).expect(200);
-    // O segundo pedido (outra aba, retry de rede) chega logo depois.
-    const late = await refresh(user.refreshToken);
-    expect(late.status).toBe(409);
-    // O token novo do primeiro continua válido.
+    // O segundo pedido (outra aba, ou retry depois de a resposta se perder no
+    // cold start) chega logo depois: não pode ficar sem token.
+    const late = await refresh(user.refreshToken).expect(200);
+    expect(late.body.refreshToken).not.toBe(winner.body.refreshToken);
+    // Os dois pares novos funcionam.
     await refresh(winner.body.refreshToken).expect(200);
+    await refresh(late.body.refreshToken).expect(200);
+  });
+
+  it('pares emitidos na janela são da mesma família: reuso tardio revoga todos', async () => {
+    const user = await registerUser(ctx);
+    const a = await refresh(user.refreshToken).expect(200);
+    const b = await refresh(user.refreshToken).expect(200);
+    await ctx
+      .connection.collection('refreshtokens')
+      .updateMany({ rotatedAt: { $ne: null } }, { $set: { rotatedAt: new Date(Date.now() - 60_000) } });
+
+    await refresh(user.refreshToken).expect(401);
+    await refresh(a.body.refreshToken).expect(401);
+    await refresh(b.body.refreshToken).expect(401);
   });
 
   it('refresh vencido é recusado', async () => {

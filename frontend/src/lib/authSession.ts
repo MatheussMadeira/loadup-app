@@ -53,6 +53,52 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Segunda tentativa quando o servidor está acordando (Render free: 30–50 s).
+ * Mais longa que a primeira, para cobrir o resto do cold start.
+ */
+export const WAKE_RETRY_TIMEOUT_MS = 60_000;
+
+/** Respostas típicas do proxy do Render enquanto a instância sobe. */
+const WAKING_STATUSES = new Set([502, 503]);
+
+export interface WakeUpNotifier {
+  start(): void;
+  end(): void;
+}
+
+let wakeUpNotifier: WakeUpNotifier = { start() {}, end() {} };
+
+/** A UI registra aqui o aviso "acordando o servidor…". */
+export function setWakeUpNotifier(notifier: WakeUpNotifier | null): void {
+  wakeUpNotifier = notifier ?? { start() {}, end() {} };
+}
+
+/**
+ * fetchWithTimeout com uma nova tentativa automática se a primeira der
+ * timeout, 502 ou 503 e `retry` estiver ligado. Só para o que é seguro
+ * repetir: GET, refresh e os envios idempotentes da fila offline. Sem rede
+ * (erro que não é timeout) não repete: não adianta.
+ */
+export async function fetchWithWakeRetry(
+  url: string,
+  init: RequestInit,
+  retry: boolean,
+): Promise<Response> {
+  try {
+    const first = await fetchWithTimeout(url, init);
+    if (!retry || !WAKING_STATUSES.has(first.status)) return first;
+  } catch (error) {
+    if (!retry || !(error instanceof NetworkError && error.timedOut)) throw error;
+  }
+  wakeUpNotifier.start();
+  try {
+    return await fetchWithTimeout(url, init, WAKE_RETRY_TIMEOUT_MS);
+  } finally {
+    wakeUpNotifier.end();
+  }
+}
+
 /** Quanto antes do vencimento o access token é renovado preventivamente. */
 export const PROACTIVE_REFRESH_MS = 30_000;
 
@@ -86,11 +132,17 @@ async function doRefresh(): Promise<boolean> {
   const refreshToken = tokenStorage.getRefresh();
   if (!refreshToken) return false;
 
-  const response = await fetchWithTimeout(`${API_BASE_URL}/auth/refresh`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refreshToken }),
-  });
+  // Repetir é seguro: o servidor aceita o mesmo token por 30 s depois da troca
+  // e devolve um par novo da mesma família (caso da resposta perdida).
+  const response = await fetchWithWakeRetry(
+    `${API_BASE_URL}/auth/refresh`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+    },
+    true,
+  );
 
   if (response.ok) {
     const body = (await safeJson(response)) as {
@@ -108,8 +160,8 @@ async function doRefresh(): Promise<boolean> {
   }
 
   if (response.status === 409) {
-    // O token acabou de ser rotacionado por outra requisição: em geral outra
-    // aba do app, que já gravou o par novo no localStorage compartilhado.
+    // Servidores antigos respondiam 409 quando outra aba tinha acabado de
+    // trocar o token; o par novo dela já está no localStorage compartilhado.
     if (tokenStorage.getRefresh() !== refreshToken) return true;
     await new Promise((r) => setTimeout(r, CONCURRENT_TAB_WAIT_MS));
     return tokenStorage.getRefresh() !== refreshToken;
