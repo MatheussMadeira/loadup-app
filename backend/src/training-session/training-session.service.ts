@@ -261,7 +261,7 @@ export class TrainingSessionService {
   async updateSessionRecord(
     userId: string,
     sessionId: string,
-    recordId: string,
+    recordId: string | { clientId: string },
     payload: {
       weight?: number;
       repsCompleted?: number;
@@ -271,7 +271,11 @@ export class TrainingSessionService {
     },
   ) {
     const session = await this.getTrainingSession(userId, sessionId);
-    const record = (session.records as any[]).find((r: any) => r._id?.toString() === recordId);
+    // Pelo _id ou pelo clientId do aparelho: a edição feita offline, na fila,
+    // só conhece o clientId da série (o _id nasce no servidor).
+    const record = (session.records as any[]).find((r: any) =>
+      typeof recordId === 'string' ? r._id?.toString() === recordId : r.clientId === recordId.clientId,
+    );
     if (!record) {
       throw new NotFoundException('Record not found');
     }

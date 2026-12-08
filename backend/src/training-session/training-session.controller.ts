@@ -57,6 +57,27 @@ export class TrainingSessionController {
     return this.trainingSessionService.getTrainingSession(userId, sessionId);
   }
 
+  /**
+   * Edição pela fila offline: a série é achada pelo clientId do aparelho.
+   * Antes de ':sessionId/records/:recordId' para "by-client" não cair no
+   * ParseObjectIdPipe do recordId.
+   */
+  @Patch(':sessionId/records/by-client/:clientId')
+  async updateRecordByClientId(
+    @CurrentUser('id') userId: string,
+    @Param('sessionId', ParseObjectIdPipe) sessionId: string,
+    @Param('clientId') clientId: string,
+    @Body() recordDto: UpdateRecordDto,
+  ) {
+    const { weight, repsCompleted, restTime, durationSec, distanceM } = recordDto;
+    return this.trainingSessionService.updateSessionRecord(
+      userId,
+      sessionId,
+      { clientId },
+      { weight, repsCompleted, restTime, durationSec, distanceM },
+    );
+  }
+
   @Patch(':sessionId/records/:recordId')
   async updateRecord(
     @CurrentUser('id') userId: string,

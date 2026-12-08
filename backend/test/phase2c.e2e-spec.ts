@@ -217,4 +217,59 @@ describe('Fase 2c, API (e2e)', () => {
       expect((await patch('Prancha', { distanceM: 30 }).expect(400)).body.code).toBe('INVALID_RECORD_UPDATE');
     });
   });
+
+  describe('PATCH de série pelo clientId (edição na fila offline)', () => {
+    it('acha a série pelo clientId do aparelho; clientId desconhecido é 404', async () => {
+      const user = await registerUser(ctx);
+      const sessionId = await createTodaySession(ctx, user.token);
+      await ctx
+        .http()
+        .post(`/training-sessions/${sessionId}/records`)
+        .set(bearer(user.token))
+        .send({
+          exerciseName: 'Supino',
+          seriesType: 'working',
+          seriesOrder: 1,
+          restTime: 60,
+          weight: 60,
+          repsCompleted: 8,
+          clientId: 'rec-offline-0001',
+        })
+        .expect(201);
+
+      const res = await ctx
+        .http()
+        .patch(`/training-sessions/${sessionId}/records/by-client/rec-offline-0001`)
+        .set(bearer(user.token))
+        .send({ weight: 62.5, repsCompleted: 10 })
+        .expect(200);
+      expect(res.body.records[0]).toMatchObject({ clientId: 'rec-offline-0001', weight: 62.5, repsCompleted: 10 });
+
+      const missing = await ctx
+        .http()
+        .patch(`/training-sessions/${sessionId}/records/by-client/rec-nao-existe`)
+        .set(bearer(user.token))
+        .send({ weight: 70 })
+        .expect(404);
+      expect(missing.body.code).toBeDefined();
+    });
+
+    it('só na sessão do próprio usuário', async () => {
+      const owner = await registerUser(ctx);
+      const other = await registerUser(ctx);
+      const sessionId = await createTodaySession(ctx, owner.token);
+      await ctx
+        .http()
+        .post(`/training-sessions/${sessionId}/records`)
+        .set(bearer(owner.token))
+        .send({ exerciseName: 'Supino', seriesType: 'working', seriesOrder: 1, restTime: 60, weight: 60, repsCompleted: 8, clientId: 'rec-owner-0001' })
+        .expect(201);
+      const res = await ctx
+        .http()
+        .patch(`/training-sessions/${sessionId}/records/by-client/rec-owner-0001`)
+        .set(bearer(other.token))
+        .send({ weight: 1 });
+      expect([403, 404]).toContain(res.status);
+    });
+  });
 });
