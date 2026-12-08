@@ -7,6 +7,7 @@ import {
   executionOrder,
   expandCircuit,
   measureOf,
+  programPlanCards,
   recordParts,
   recordVolume,
   seriesGoalLabel,
@@ -180,5 +181,35 @@ describe("recordUpdatePayload", () => {
       restTime: 90,
     });
     expect(recordMeasure({ distanceM: 10 })).toBe("distance");
+  });
+});
+
+describe("aba Plano no modo programa", () => {
+  const option = (name: string, extra: Record<string, unknown> = {}) =>
+    ({
+      workoutId: `w-${name}`,
+      name,
+      optional: false,
+      isNext: false,
+      lastDoneAt: null,
+      warnings: [],
+      exercises: [ex("Supino", [reps(8, 10), reps(8, 10), reps(8, 10)])],
+      ...extra,
+    }) as never;
+
+  it("treinos na ordem da fila, opcional por último, com as séries da semana", () => {
+    const cards = programPlanCards({
+      options: [option("D", { optional: true }), option("A", { isNext: true }), option("B")],
+    });
+    expect(cards.map((c) => [c.title, c.tags])).toEqual([
+      ["Treino A", ["próximo"]],
+      ["Treino B", []],
+      ["Treino D", ["opcional"]],
+    ]);
+    expect(cards[0].exercises[0]).toMatchObject({ name: "Supino", series: "3 séries" });
+  });
+
+  it("sem treinos: lista vazia", () => {
+    expect(programPlanCards({ options: [] })).toEqual([]);
   });
 });

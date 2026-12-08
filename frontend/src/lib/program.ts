@@ -1,6 +1,7 @@
 import type {
   Exercise,
   LoggedSet,
+  ProgramNext,
   ProgramOption,
   ProgramWarning,
   Series,
@@ -290,4 +291,32 @@ export function recordUpdatePayload(
       : { distanceM: clamp(parseFloat(input.amount) || 1, 1, 50000) }),
     restTime,
   };
+}
+
+export interface ProgramPlanCard {
+  workoutId: string;
+  title: string;
+  tags: string[];
+  exercises: Array<{ id: string; name: string; series: string }>;
+}
+
+/**
+ * Aba "Plano" no modo programa (somente leitura, paliativo até a fase R): os
+ * treinos na ordem da fila, os opcionais por último, com as séries da semana.
+ */
+export function programPlanCards(next: Pick<ProgramNext, "options">): ProgramPlanCard[] {
+  const ordered = [
+    ...next.options.filter((o) => !o.optional),
+    ...next.options.filter((o) => o.optional),
+  ];
+  return ordered.map((o) => ({
+    workoutId: o.workoutId,
+    title: workoutTitle(o.name),
+    tags: [...(o.isNext ? ["próximo"] : []), ...(o.optional ? ["opcional"] : [])],
+    exercises: o.exercises.map((e, i) => ({
+      id: e._id ?? `${o.workoutId}-${i}`,
+      name: e.name,
+      series: plannedSeriesLabel(e),
+    })),
+  }));
 }
