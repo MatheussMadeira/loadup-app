@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import { toast } from "sonner";
+
+import { watchServiceWorkerUpdates } from "@/lib/serviceWorkerUpdates";
 
 /**
  * Registra o service worker do app.
@@ -19,22 +22,30 @@ import { useEffect } from "react";
  * Agora o registro depende so de o browser suportar service worker, e roda na
  * raiz da arvore (Providers), valendo pra todas as rotas. Push continua sendo
  * um consumidor opcional desse registro.
+ *
+ * I21: o worker guarda o app para abrir offline. A URL leva a versão do
+ * build, então cada deploy instala um worker novo, que espera o usuário
+ * tocar em "Atualizar" (ninguém fica preso numa versão antiga, e ninguém
+ * leva um reload no meio de uma série).
  */
 export function useServiceWorker() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!("serviceWorker" in navigator)) return;
 
-    void navigator.serviceWorker
-      .register("/sw.js", {
-        scope: "/",
-        // Sem isso o proprio sw.js pode ser servido do cache HTTP e o app
-        // ficar preso numa versao antiga do worker depois de um deploy.
-        updateViaCache: "none",
-      })
-      .catch((err) => {
-        console.warn("Service worker registration failed:", err);
-      });
+    const version = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";
+    return watchServiceWorkerUpdates({
+      container: navigator.serviceWorker,
+      scriptUrl: `/sw.js?v=${encodeURIComponent(version)}`,
+      onUpdateReady: (apply) => {
+        toast("Nova versão disponível", {
+          id: "sw-update",
+          duration: Infinity,
+          action: { label: "Atualizar", onClick: apply },
+        });
+      },
+      reload: () => window.location.reload(),
+    });
   }, []);
 }
 

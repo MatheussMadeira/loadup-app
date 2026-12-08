@@ -1,5 +1,26 @@
+const { execSync } = require("node:child_process");
+
+/**
+ * Hash git da pasta do front: só muda quando o front muda, então um push que
+ * mexe só no backend (a Vercel refaz o build mesmo assim) não oferece
+ * "Nova versão" à toa. Sem git no build, o commit; sem nada, o instante.
+ */
+function appVersion() {
+  try {
+    return execSync("git rev-parse HEAD:./", { cwd: __dirname, stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim()
+      .slice(0, 12);
+  } catch {
+    return (process.env.VERCEL_GIT_COMMIT_SHA || Date.now().toString(36)).slice(0, 12);
+  }
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Versão do front, usada na URL do service worker (I21): mudando a URL, o
+  // navegador instala o worker novo e oferece "Atualizar".
+  env: { NEXT_PUBLIC_APP_VERSION: appVersion() },
   compiler: {
     styledComponents: true,
   },
