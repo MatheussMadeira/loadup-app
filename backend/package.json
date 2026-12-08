@@ -16,6 +16,7 @@
     "migrate:2e": "nest build && node --env-file=.env dist/scripts/migrate-2e.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@nestjs/axios": "^4.0.1",
     "@nestjs/common": "^10.0.0",
     "@nestjs/config": "^4.0.4",
