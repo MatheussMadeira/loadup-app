@@ -1,5 +1,14 @@
 const { execSync } = require("node:child_process");
 
+const { resolveApiUrl } = require("./apiUrl.config");
+
+// Fora da Vercel, nunca a API de produção (ver apiUrl.config.js).
+const apiUrl = resolveApiUrl({ configured: process.env.NEXT_PUBLIC_API_URL, isVercel: process.env.VERCEL === "1" });
+if (apiUrl.overridden) {
+  console.warn(`[loadup] NEXT_PUBLIC_API_URL não é local e este build não é da Vercel: usando ${apiUrl.url}.`);
+}
+process.env.NEXT_PUBLIC_API_URL = apiUrl.url;
+
 /**
  * Hash git da pasta do front: só muda quando o front muda, então um push que
  * mexe só no backend (a Vercel refaz o build mesmo assim) não oferece
@@ -20,7 +29,7 @@ function appVersion() {
 const nextConfig = {
   // Versão do front, usada na URL do service worker (I21): mudando a URL, o
   // navegador instala o worker novo e oferece "Atualizar".
-  env: { NEXT_PUBLIC_APP_VERSION: appVersion() },
+  env: { NEXT_PUBLIC_APP_VERSION: appVersion(), NEXT_PUBLIC_API_URL: apiUrl.url },
   compiler: {
     styledComponents: true,
   },
