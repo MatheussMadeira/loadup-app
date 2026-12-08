@@ -116,9 +116,6 @@ export class FriendshipService {
   }
 
   async getFriends(userId: string) {
-    const all = await this.friendshipModel.find({}).exec();
-    console.log('ALL FRIENDSHIPS:', JSON.stringify(all, null, 2));
-    console.log('LOOKING FOR userId:', userId);
     const friendships = await this.friendshipModel
       .find({
         $or: [
@@ -167,13 +164,6 @@ export class FriendshipService {
   }
 
   async isFriend(userId: string, otherUserId: string): Promise<boolean> {
-    console.log('=== isFriend check ===');
-    console.log('userId:', userId);
-    console.log('otherUserId:', otherUserId);
-
-    const all = await this.friendshipModel.find({}).exec();
-    console.log('All friendships in DB:', JSON.stringify(all, null, 2));
-
     const f = await this.friendshipModel
       .findOne({
         $or: [
@@ -183,8 +173,6 @@ export class FriendshipService {
         status: 'accepted',
       })
       .exec();
-
-    console.log('Found friendship:', f);
     return !!f;
   }
 }
