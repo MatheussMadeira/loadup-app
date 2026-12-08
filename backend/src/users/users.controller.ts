@@ -1,8 +1,20 @@
-import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { JwtAuthGuard } from '../common/guards/jwt.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UsersService } from './users.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
+
+const MAX_SEARCH_LENGTH = 50;
 
 @Controller('users')
 export class UsersController {
@@ -10,9 +22,15 @@ export class UsersController {
 
   @UseGuards(JwtAuthGuard)
   @Get('search')
-  async search(@Query('name') name: string, @CurrentUser('id') userId: string) {
-    if (!name || name.trim().length < 2) return [];
-    return this.usersService.searchByName(name.trim(), userId);
+  async search(@Query('name') name: unknown, @CurrentUser('id') userId: string) {
+    // ?name=a&name=b chega como array: antes estourava em name.trim() (500).
+    if (typeof name !== 'string') return [];
+    const term = name.trim();
+    if (term.length < 2) return [];
+    if (term.length > MAX_SEARCH_LENGTH) {
+      throw new BadRequestException(`Busca com no máximo ${MAX_SEARCH_LENGTH} caracteres`);
+    }
+    return this.usersService.searchByName(term, userId);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -22,7 +40,7 @@ export class UsersController {
   }
 
   @Get(':id/profile')
-  async getProfile(@Param('id') userId: string) {
+  async getProfile(@Param('id', ParseObjectIdPipe) userId: string) {
     return this.usersService.getPublicProfile(userId);
   }
 }

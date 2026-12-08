@@ -7,6 +7,11 @@ import { User, UserDocument } from './schemas/user.schema';
 /** Campos de User que podem sair numa resposta da API. */
 export const PUBLIC_USER_FIELDS = '_id name isPublic createdAt';
 
+/** Escapa os metacaracteres de regex para a busca ser por texto literal. */
+export function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -36,7 +41,8 @@ export class UsersService {
   async searchByName(name: string, excludeUserId: string) {
     return this.userModel
       .find({
-        name: { $regex: name, $options: 'i' },
+        // Texto do usuário escapado: busca literal, sem injeção de regex/ReDoS.
+        name: { $regex: escapeRegex(name), $options: 'i' },
         _id: { $ne: excludeUserId },
       })
       .select('_id name isPublic')
