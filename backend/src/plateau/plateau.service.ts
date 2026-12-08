@@ -13,6 +13,12 @@ import { toObjectId } from '../common/utils/object-id.util';
 import { exerciseKey, exerciseRef, isSameExercise } from '../common/utils/exercise-match.util';
 import { Types } from 'mongoose';
 
+/** "c<ciclo>w<semana>" de uma sessão de deload do programa; senão undefined. */
+export function deloadWeekOf(session: { program?: { deload?: boolean; cycle?: number; week?: number } | null }) {
+  const p = session.program;
+  return p?.deload ? `c${p.cycle}w${p.week}` : undefined;
+}
+
 // Sugestões padrão para quando não houver sugestão gerada
 const DEFAULT_SUGGESTIONS = [
   'Tente aumentar 2.5kg no próximo treino',
@@ -103,6 +109,7 @@ export class PlateauService {
           date: session.date,
           weight: record.weight,
           reps: record.repsCompleted,
+          deloadWeek: deloadWeekOf(session),
         });
       }
     }
@@ -170,6 +177,7 @@ export class PlateauService {
           date: session.date,
           weight: record.weight,
           reps: record.repsCompleted,
+          deloadWeek: deloadWeekOf(session),
         });
       }
     }

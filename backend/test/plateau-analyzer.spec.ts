@@ -1,4 +1,5 @@
 import { PlateauAnalyzer, SessionSnapshot } from '../src/plateau/plateau.analyzer';
+import { deloadWeekOf } from '../src/plateau/plateau.service';
 
 /** I18: o platô conta sessões distintas, não séries. */
 describe('PlateauAnalyzer', () => {
@@ -60,5 +61,43 @@ describe('PlateauAnalyzer', () => {
     const [result] = analyzer.analyze(snaps);
     expect(result.consecutiveCount).toBe(4);
     expect(result.isInPlateau).toBe(true);
+  });
+
+  describe('semana de deload do programa', () => {
+    const deload = (dayN: number, weight: number, reps: number, week = 'c1w4') =>
+      session(dayN, weight, reps, 2).map((s) => ({ ...s, deloadWeek: week }));
+
+    it('sessão de deload não quebra a sequência nem conta como mais uma', () => {
+      // 3 iguais, deload com carga igual e menos reps, mais 1 igual: 4 sessões normais.
+      const snaps = [...session(0, 100, 5), ...session(2, 100, 5), ...session(4, 100, 5), ...deload(9, 100, 3), ...session(16, 100, 5)];
+      const [result] = analyzer.analyze(snaps);
+      expect(result.consecutiveCount).toBe(4);
+      expect(result.isInPlateau).toBe(true);
+    });
+
+    it('só deload igual não é platô', () => {
+      const snaps = [...session(0, 100, 5), ...deload(7, 100, 5), ...deload(9, 100, 5), ...deload(11, 100, 5)];
+      const [result] = analyzer.analyze(snaps);
+      expect(result.consecutiveCount).toBe(1);
+      expect(result.isInPlateau).toBe(false);
+    });
+
+    it('a semana de deload não conta nos 14 dias', () => {
+      // Antes e depois do deload, 15 dias corridos; sem a semana de deload, 8.
+      const snaps = [...session(0, 100, 5), ...deload(8, 100, 5), ...session(15, 100, 5)];
+      const [result] = analyzer.analyze(snaps);
+      expect(result.consecutiveCount).toBe(2);
+      expect(result.isInPlateau).toBe(false);
+    });
+
+    it('exercício só com sessões de deload não gera resultado', () => {
+      expect(analyzer.analyze(deload(0, 100, 5))).toEqual([]);
+    });
+  });
+
+  it('a semana de deload vem do contexto do programa gravado na sessão', () => {
+    expect(deloadWeekOf({ program: { deload: true, cycle: 2, week: 4 } })).toBe('c2w4');
+    expect(deloadWeekOf({ program: { deload: false, cycle: 2, week: 3 } })).toBeUndefined();
+    expect(deloadWeekOf({})).toBeUndefined();
   });
 });

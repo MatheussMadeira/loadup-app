@@ -12,6 +12,11 @@ export interface SessionSnapshot {
   date: Date;
   weight: number;
   reps: number;
+  /**
+   * Semana de deload do programa (ex.: "c1w4"); ausente fora dela. A carga é
+   * a mesma, mas com menos séries de propósito: não é platô nem progresso.
+   */
+  deloadWeek?: string;
 }
 
 export interface PlateauAnalysisResult {
@@ -23,6 +28,7 @@ export interface PlateauAnalysisResult {
 }
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
+const DELOAD_WEEK_DAYS = 7;
 
 /**
  * A melhor série de trabalho de cada sessão (identificada pela data, que é
@@ -59,7 +65,12 @@ export class PlateauAnalyzer {
 
     const results: PlateauAnalysisResult[] = [];
 
-    for (const sets of exerciseMap.values()) {
+    for (const allSets of exerciseMap.values()) {
+      // Deload fora da conta: não confirma nem quebra a sequência, e a semana
+      // dele não conta nos 14 dias (senão o descanso planejado virava platô).
+      const sets = allSets.filter((s) => !s.deloadWeek);
+      if (sets.length === 0) continue;
+      const deloads = allSets.filter((s) => s.deloadWeek);
       // I18: um ponto por sessão. Antes cada série contava como uma sessão, e
       // as 4 séries iguais de um mesmo treino (o 4x5 que o plano pede) já
       // davam "platô" no primeiro dia.
@@ -80,9 +91,16 @@ export class PlateauAnalyzer {
         consecutiveCount++;
       }
 
+      const newest = entries[0].date.getTime();
+      const oldest = entries[consecutiveCount - 1].date.getTime();
+      const deloadWeeksInside = new Set(
+        deloads
+          .filter((d) => d.date.getTime() > oldest && d.date.getTime() < newest)
+          .map((d) => d.deloadWeek),
+      ).size;
       const dateSpanDays =
         consecutiveCount >= 2
-          ? (entries[0].date.getTime() - entries[consecutiveCount - 1].date.getTime()) / MS_PER_DAY
+          ? Math.max(0, (newest - oldest) / MS_PER_DAY - deloadWeeksInside * DELOAD_WEEK_DAYS)
           : 0;
 
       const isInPlateau = consecutiveCount >= 4 || (consecutiveCount >= 2 && dateSpanDays >= 14);
