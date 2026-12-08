@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { addSaoPauloDays, getSaoPauloStartOfDayUtc, saoPauloDayKey } from '../src/common/utils/timezone.util';
+import { migratePhase2e, formatPhase2eReport } from '../src/program/migrations/phase2e.migration';
 import { bearer, closeTestApp, createTestApp, registerUser, TestContext, TestUser } from './utils/test-app';
 
 /** Fase 2e: medida, circuito, rótulo, programa genérico e as funções novas do domínio. */
@@ -245,6 +246,78 @@ describe('Fase 2e (e2e)', () => {
       });
       const other = api(await registerUser(ctx));
       expect((await other.get(`/suggestions/${squatId}`).expect(200)).body).toMatchObject({ action: 'no_history', text: null });
+    });
+  });
+
+  describe('migração da 2e', () => {
+    it('dry-run só conta; a real renomeia os tipos, preenche medida/lado e rótulos; rodar de novo não muda nada', async () => {
+      const user = await registerUser(ctx);
+      const userId = new Types.ObjectId(user.id);
+      const series = (type: string, extra: object = {}) => ({ type, order: 1, perSide: false, ...extra });
+      const legacyExercise = (id: string, s: object[]) => ({ _id: id, name: id, muscleGroup: 'Outro', order: 1, database: false, series: s });
+      const workoutId = new Types.ObjectId();
+      await ctx.connection.collection('workouts').insertOne({
+        _id: workoutId,
+        userId,
+        name: 'Treino X',
+        exercises: [
+          legacyExercise('e1', [series('warm-up', { repsMin: 8 }), series('working', { repsMin: 5 })]),
+          legacyExercise('e2', [series('working', { durationSec: 20, perSide: true })]),
+          legacyExercise('e3', [series('adjustment', { distanceM: 30 })]),
+        ],
+      });
+      await ctx.connection.collection('trainingsheets').insertOne({
+        userId,
+        version: 1,
+        days: [{ dayOfWeek: 'monday', status: 'training', order: 1, exercises: [legacyExercise('s1', [series('working', { repsMin: 10 })])] }],
+        snapshots: [{ label: 'v1', type: 'manual', days: [{ dayOfWeek: 'monday', status: 'training', order: 1, exercises: [legacyExercise('s1', [series('warm-up', { repsMin: 10 })])] }] }],
+      });
+      await ctx.connection.collection('trainingsessions').insertOne({
+        userId,
+        date: addSaoPauloDays(getSaoPauloStartOfDayUtc(new Date()), -40),
+        dayOfWeek: 'monday',
+        status: 'completed',
+        activeSeconds: 0,
+        records: [
+          { exerciseName: 'e1', seriesType: 'warm-up', seriesOrder: 1, restTime: 60 },
+          { exerciseName: 'e1', seriesType: 'working', seriesOrder: 2, restTime: 60 },
+          { exerciseName: 'e1', seriesType: 'work', seriesOrder: 3, restTime: 60 },
+        ],
+      });
+
+      const dry = await migratePhase2e(ctx.connection, { dryRun: true });
+      expect(dry.seriesTypes.records['warm-up → warmup']).toBeGreaterThanOrEqual(1);
+      expect(dry.seriesTypes.workoutSeries).toMatchObject({ 'warm-up → warmup': 1, 'working → work': 2, 'adjustment → adaptation': 1 });
+      expect(dry.seriesTypes.snapshotSeries['warm-up → warmup']).toBeGreaterThanOrEqual(1);
+      expect(dry.labels).toContainEqual({ workoutId: String(workoutId), name: 'Treino X', label: 'X' });
+      expect(formatPhase2eReport(dry)).toMatch(/^DRY-RUN/);
+      const untouched = await ctx.connection.collection('workouts').findOne({ _id: workoutId });
+      expect(untouched!.exercises[0].series[0].type).toBe('warm-up');
+      expect(untouched!.label).toBeUndefined();
+
+      await migratePhase2e(ctx.connection, { dryRun: false });
+      const w = await ctx.connection.collection('workouts').findOne({ _id: workoutId });
+      expect(w!.label).toBe('X');
+      expect(w!.exercises.map((e: { measureType: string; perSide: boolean }) => [e.measureType, e.perSide])).toEqual([
+        ['load_reps', false],
+        ['time', true],
+        ['distance', false],
+      ]);
+      expect(w!.exercises.flatMap((e: { series: Array<{ type: string }> }) => e.series.map((x) => x.type))).toEqual(['warmup', 'work', 'work', 'adaptation']);
+      const sheet = await ctx.connection.collection('trainingsheets').findOne({ userId });
+      expect(sheet!.days[0].exercises[0]).toMatchObject({ measureType: 'load_reps', perSide: false, series: [{ type: 'work' }] });
+      expect(sheet!.snapshots[0].days[0].exercises[0].series[0].type).toBe('warmup');
+      const session = await ctx.connection.collection('trainingsessions').findOne({ userId });
+      expect(session!.records.map((r: { seriesType: string }) => r.seriesType)).toEqual(['warmup', 'work', 'work']);
+
+      const again = await migratePhase2e(ctx.connection, { dryRun: false });
+      const legacyLeft = Object.values(again.seriesTypes).flatMap((r) => Object.values(r)).reduce((a, b) => a + b, 0);
+      expect(legacyLeft).toBe(0);
+      expect(again.measure).toMatchObject({ workoutExercises: 0, sheetExercises: 0 });
+      expect(again.labels).toEqual([]);
+
+      // A API continua lendo o treino migrado.
+      await api(user).get(`/workouts/${workoutId}`).expect(200);
     });
   });
 });
