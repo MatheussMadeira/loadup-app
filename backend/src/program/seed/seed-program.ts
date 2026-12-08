@@ -27,8 +27,9 @@ export interface SeedReport {
   userId: string;
   workouts: Array<{
     name: string;
+    label: string;
     action: 'criar' | 'substituir exercícios';
-    exercises: Array<{ name: string; match: ExerciseMatch; sets: number; circuit?: string }>;
+    exercises: Array<{ name: string; match: ExerciseMatch; sets: number; circuit?: string; measure?: string; perSide?: boolean }>;
   }>;
   program: {
     action: 'criar' | 'substituir';
@@ -79,28 +80,33 @@ export async function seedBriefProgram(deps: SeedDeps, options: SeedOptions): Pr
     },
   };
 
-  const idsByName = new Map<string, string>();
+  const idsByLabel = new Map<string, string>();
   for (const plan of BRIEF_WORKOUTS) {
-    const existing = await deps.workouts.findByName(userId, plan.name);
+    // Pelo nome novo ou pelo antigo ("A"): rodar de novo substitui, não duplica.
+    const existing =
+      (await deps.workouts.findByName(userId, plan.name)) ?? (await deps.workouts.findByName(userId, plan.legacyName));
     report.workouts.push({
       name: plan.name,
+      label: plan.label,
       action: existing ? 'substituir exercícios' : 'criar',
       exercises: await describeExercises(deps, userId, plan),
     });
     if (options.dryRun) continue;
     const saved = existing
       ? await deps.workouts.updateWorkout(userId, String(existing._id), {
+          name: plan.name,
+          label: plan.label,
           notes: plan.notes,
           exercises: plan.exercises,
         })
       : await deps.workouts.createWorkout(userId, plan);
-    idsByName.set(plan.name, String(saved._id));
+    idsByLabel.set(plan.label, String(saved._id));
   }
 
   if (!options.dryRun) {
-    const id = (name: string) => {
-      const found = idsByName.get(name);
-      if (!found) throw new SeedError(`Treino ${name} não foi criado`);
+    const id = (label: string) => {
+      const found = idsByLabel.get(label);
+      if (!found) throw new SeedError(`Treino ${label} não foi criado`);
       return found;
     };
     await deps.programs.upsertProgram(userId, {
@@ -109,6 +115,7 @@ export async function seedBriefProgram(deps: SeedDeps, options: SeedOptions): Pr
       rotation: BRIEF_PROGRAM.rotation.map(id),
       optional: BRIEF_PROGRAM.optional.map(id),
       restRules: BRIEF_PROGRAM.restRules.map((r) => ({ workoutIds: r.workouts.map(id), minHours: r.minHours })),
+      weeklySessionTarget: BRIEF_PROGRAM.weeklySessionTarget,
       active: true,
     });
   }
@@ -123,6 +130,8 @@ async function describeExercises(deps: SeedDeps, userId: string, plan: BriefWork
     const found = await deps.catalog.findByName(userId, name);
     out.push({
       name,
+      ...(exercise.measureType && { measure: exercise.measureType }),
+      ...(exercise.perSide && { perSide: true }),
       match: !found ? 'novo personalizado' : found.custom ? 'personalizado existente' : 'catálogo',
       sets: exercise.rounds ?? exercise.sets.length,
       ...(exercise.groupId && { circuit: exercise.groupId }),
@@ -138,10 +147,11 @@ export function formatSeedReport(report: SeedReport): string {
     '',
   ];
   for (const w of report.workouts) {
-    lines.push(`Treino ${w.name}: ${w.action}`);
+    lines.push(`Treino ${w.label} · ${w.name}: ${w.action}`);
     for (const e of w.exercises) {
       const unit = e.circuit ? `${e.sets} voltas, circuito ${e.circuit}` : `${e.sets} séries`;
-      lines.push(`  - ${e.name} (${unit}) → ${e.match}`);
+      const measure = [e.measure, e.perSide && 'por lado'].filter(Boolean).join(', ');
+      lines.push(`  - ${e.name} (${unit}${measure ? `; ${measure}` : ''}) → ${e.match}`);
     }
   }
   const p = report.program;
@@ -149,7 +159,7 @@ export function formatSeedReport(report: SeedReport): string {
     '',
     `Programa "${p.name}": ${p.action}`,
     `  início do ciclo: ${p.startDate} (4 semanas, a 4ª de deload)`,
-    `  fila: ${p.rotation.join(' → ')} · opcional: ${p.optional.join(', ')}`,
+    `  fila: ${p.rotation.join(' → ')} · opcional: ${p.optional.join(', ')} · meta: ${BRIEF_PROGRAM.weeklySessionTarget} treinos/semana`,
     `  regras: ${p.restRules.join('; ')}`,
     '  modo programa: ativo',
   );

@@ -22,11 +22,11 @@ describe('Seed do plano do brief (2d)', () => {
     const user = await registerUser(ctx);
     const report = await seedBriefProgram(deps(), { email: user.email.toUpperCase(), dryRun: true });
 
-    expect(report.workouts.map((w) => [w.name, w.action])).toEqual([
-      ['A', 'criar'],
-      ['B', 'criar'],
-      ['C', 'criar'],
-      ['D', 'criar'],
+    expect(report.workouts.map((w) => [w.label, w.name, w.action])).toEqual([
+      ['A', 'Força inferior + puxar', 'criar'],
+      ['B', 'Potência + empurrar', 'criar'],
+      ['C', 'Força-resistência + estética', 'criar'],
+      ['D', 'Ombros e braços', 'criar'],
     ]);
     const a = report.workouts[0].exercises;
     expect(a.find((e) => e.name === 'Agachamento Livre')?.match).toBe('catálogo');
@@ -48,14 +48,27 @@ describe('Seed do plano do brief (2d)', () => {
     await seedBriefProgram(deps(), { email: user.email, dryRun: false, startDate: '2026-12-07' });
 
     const workouts = (await ctx.http().get('/workouts').set(bearer(user.token)).expect(200)).body;
-    expect(workouts.map((w: { name: string }) => w.name).sort()).toEqual(['A', 'B', 'C', 'D']);
-    const c = workouts.find((w: { name: string }) => w.name === 'C');
+    expect(workouts.map((w: { label: string }) => w.label).sort()).toEqual(['A', 'B', 'C', 'D']);
+    const byLabel = (label: string) => workouts.find((w: { label: string }) => w.label === label);
+    const c = byLabel('C');
     const circuit = c.exercises.filter((e: { groupId?: string }) => e.groupId === 'C1');
     expect(circuit).toHaveLength(5);
-    expect(circuit.every((e: { rounds: number }) => e.rounds === 3)).toBe(true);
+    expect(circuit.every((e: { rounds: number; restBetweenRoundsSec: number }) => e.rounds === 3 && e.restBetweenRoundsSec === 60)).toBe(true);
     const farmer = c.exercises.find((e: { name: string }) => e.name === 'Farmer Walk');
     expect(farmer.series[0]).toMatchObject({ distanceM: 30 });
-    const a = workouts.find((w: { name: string }) => w.name === 'A');
+    expect(farmer.measureType).toBe('distance');
+    expect(c.exercises.find((e: { name: string }) => e.name === 'Ab Wheel').measureType).toBe('bodyweight_reps');
+    const a = byLabel('A');
+    const measure = (name: string) => a.exercises.find((e: { name: string }) => e.name === name);
+    expect(measure('Salto na Caixa').measureType).toBe('bodyweight_reps');
+    expect(measure('Agachamento Livre')).toMatchObject({ measureType: 'load_reps', isMain: true });
+    expect(measure('Barra Fixa PegPronada')).toMatchObject({ measureType: 'bodyweight_reps', isMain: true });
+    expect(measure('Agachamento Bulgaro Halteres')).toMatchObject({ measureType: 'load_reps', perSide: true });
+    expect(measure('Pescoço Isométrico').series).toHaveLength(4);
+    expect(measure('Pescoço Isométrico').measureType).toBe('time');
+    expect(byLabel('B').exercises.find((e: { name: string }) => e.name === 'Flexão Pliométrica').measureType).toBe('bodyweight_reps');
+    expect(byLabel('D').exercises.every((e: { measureType: string }) => e.measureType === 'load_reps')).toBe(true);
+    expect(workouts.flatMap((w: { exercises: Array<{ series: Array<{ type: string }> }> }) => w.exercises.flatMap((e) => e.series.map((x) => x.type)))).not.toContain('working');
     expect(a.exercises.find((e: { name: string }) => e.name === 'Pescoço Isométrico').series[0]).toMatchObject({
       durationSec: 20,
     });
@@ -65,14 +78,15 @@ describe('Seed do plano do brief (2d)', () => {
     });
 
     const program = (await ctx.http().get('/program').set(bearer(user.token)).expect(200)).body.program;
-    const id = (name: string) => workouts.find((w: { name: string }) => w.name === name)._id;
+    const id = (label: string) => byLabel(label)._id;
     expect(program.active).toBe(true);
     expect(program.rotation).toEqual([id('A'), id('B'), id('C')]);
     expect(program.optional).toEqual([id('D')]);
     expect(program.restRules).toMatchObject([{ workoutIds: [id('A'), id('C')], minHours: 48 }]);
+    expect(program.weeklySessionTarget).toBe(3);
 
     const next = await ctx.http().get('/program/next').set(bearer(user.token)).expect(200);
-    expect(next.body.next.name).toBe('A');
+    expect(next.body.next).toMatchObject({ name: 'Força inferior + puxar', label: 'A' });
 
     const again = await seedBriefProgram(deps(), { email: user.email, dryRun: false });
     expect(again.workouts.every((w) => w.action === 'substituir exercícios')).toBe(true);
@@ -82,6 +96,16 @@ describe('Seed do plano do brief (2d)', () => {
     );
     const after = (await ctx.http().get('/workouts').set(bearer(user.token)).expect(200)).body;
     expect(after.map((w: { _id: string }) => w._id).sort()).toEqual(workouts.map((w: { _id: string }) => w._id).sort());
+  });
+
+  it('treinos antigos chamados "A".."D" ganham o nome novo e o rótulo, sem duplicar', async () => {
+    const user = await registerUser(ctx);
+    const old = await ctx.http().post('/workouts').set(bearer(user.token)).send({ name: 'A', exercises: [] }).expect(201);
+    const report = await seedBriefProgram(deps(), { email: user.email, dryRun: false });
+    expect(report.workouts[0]).toMatchObject({ label: 'A', action: 'substituir exercícios' });
+    const workouts = (await ctx.http().get('/workouts').set(bearer(user.token)).expect(200)).body;
+    expect(workouts).toHaveLength(4);
+    expect(workouts.find((w: { _id: string }) => w._id === old.body._id)).toMatchObject({ name: 'Força inferior + puxar', label: 'A' });
   });
 
   it('email desconhecido ou data inválida: erro claro, nada gravado', async () => {
