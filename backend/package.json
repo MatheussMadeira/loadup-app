@@ -11,7 +11,8 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:types": "tsc -p tsconfig.spec.json --noEmit",
-    "migrate:exercise-ids": "nest build && node --env-file=.env dist/scripts/migrate-exercise-ids.js"
+    "migrate:exercise-ids": "nest build && node --env-file=.env dist/scripts/migrate-exercise-ids.js",
+    "seed:program": "nest build && node --env-file=.env dist/scripts/seed-program.js"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.1",
