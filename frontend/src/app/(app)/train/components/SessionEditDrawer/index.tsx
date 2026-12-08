@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { X, Pencil, Trash2, Check } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Check, Pencil, Trash2, X } from "lucide-react";
+
+import { GlassSheet } from "@/components/ui";
 import { toast } from "sonner";
 
 import { strings } from "@/constants/strings";
@@ -13,9 +14,6 @@ import { SERIES_ABBR, SERIES_COLOR } from "../../utils";
 import { useScrollLock } from "@/hooks/useScrollLock";
 
 import {
-  Backdrop,
-  CloseBtn,
-  DragArea,
   EditField,
   EditFieldLabel,
   EditFieldsRow,
@@ -24,7 +22,6 @@ import {
   ExerciseGroup,
   ExerciseGroupHeader,
   ExerciseGroupName,
-  Handle,
   IconBtn,
   RowActions,
   SeriesBadge,
@@ -33,10 +30,7 @@ import {
   SeriesRow,
   SeriesStatItem,
   SeriesStats,
-  Sheet,
   SheetBody,
-  SheetHeader,
-  SheetTitle,
 } from "./styles";
 
 interface SessionEditDrawerProps {
@@ -63,7 +57,6 @@ export default function SessionEditDrawer({
   const updateRecord = useUpdateRecord(session._id);
   const deleteRecord = useDeleteRecord(session._id);
 
-  const [mounted, setMounted] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<EditDraft>({
     weight: "0",
@@ -74,14 +67,7 @@ export default function SessionEditDrawer({
   // Modo programa: carga 0 = peso do corpo.
   const minWeight = session.workoutId ? 0 : 0.5;
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [startY, setStartY] = useState(0);
-  const [dragY, setDragY] = useState(0);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useScrollLock();
+  useScrollLock(open);
 
   const groups = useMemo(() => {
     const byName = new Map<string, LoggedSet[]>();
@@ -105,20 +91,6 @@ export default function SessionEditDrawer({
       records: byName.get(name)!,
     }));
   }, [session.records, exercises]);
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    setStartY(e.touches[0].clientY);
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    const delta = e.touches[0].clientY - startY;
-    if (delta > 0) setDragY(delta);
-  };
-
-  const handleTouchEnd = () => {
-    if (dragY > 80) onClose();
-    setDragY(0);
-  };
 
   const handleEditClick = (record: LoggedSet) => {
     setEditingId(record._id);
@@ -180,32 +152,8 @@ export default function SessionEditDrawer({
     });
   };
 
-  if (!open || !mounted) return null;
-
-  return createPortal(
-    <>
-      <Backdrop onClick={onClose} />
-      <Sheet
-        style={{
-          transform: `translateY(${dragY}px)`,
-          transition:
-            dragY > 0 ? "none" : "transform 300ms cubic-bezier(0.16, 1, 0.3, 1)",
-        }}
-      >
-        <DragArea
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-        >
-          <Handle />
-          <SheetHeader>
-            <SheetTitle>{strings.workout.loggedSetsTitle}</SheetTitle>
-            <CloseBtn onClick={onClose} aria-label={strings.common.close}>
-              <X size={16} />
-            </CloseBtn>
-          </SheetHeader>
-        </DragArea>
-
+  return (
+    <GlassSheet open={open} onClose={onClose} title={strings.workout.loggedSetsTitle} maxHeight="85dvh">
         <SheetBody>
           {groups.length === 0 ? (
             <EmptyText>{strings.workout.emptyLogTitle}</EmptyText>
@@ -362,8 +310,6 @@ export default function SessionEditDrawer({
             ))
           )}
         </SheetBody>
-      </Sheet>
-    </>,
-    document.body,
+    </GlassSheet>
   );
 }
