@@ -15,9 +15,10 @@ import type { Response } from 'express';
 import { JwtAuthGuard } from '../common/guards/jwt.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CreateTrainingSessionDto } from './dto/create-training-session.dto';
-import { RecordSetDto } from './dto/record-set.dto';
+import { RecordSetDto, UpdateRecordDto } from './dto/record-set.dto';
 import { UpdateTrainingSessionDto } from './dto/update-training-session.dto';
 import { TrainingSessionService } from './training-session.service';
+import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 
 @Controller('training-sessions')
 @UseGuards(JwtAuthGuard)
@@ -36,7 +37,7 @@ export class TrainingSessionController {
   @Post(':sessionId/records')
   async addRecord(
     @CurrentUser('id') userId: string,
-    @Param('sessionId') sessionId: string,
+    @Param('sessionId', ParseObjectIdPipe) sessionId: string,
     @Body() recordDto: RecordSetDto,
     @Res({ passthrough: true }) res: Response,
   ) {
@@ -52,25 +53,30 @@ export class TrainingSessionController {
   }
 
   @Get(':sessionId')
-  async getSession(@CurrentUser('id') userId: string, @Param('sessionId') sessionId: string) {
+  async getSession(@CurrentUser('id') userId: string, @Param('sessionId', ParseObjectIdPipe) sessionId: string) {
     return this.trainingSessionService.getTrainingSession(userId, sessionId);
   }
 
   @Patch(':sessionId/records/:recordId')
   async updateRecord(
     @CurrentUser('id') userId: string,
-    @Param('sessionId') sessionId: string,
-    @Param('recordId') recordId: string,
-    @Body() recordDto: Partial<RecordSetDto>,
+    @Param('sessionId', ParseObjectIdPipe) sessionId: string,
+    @Param('recordId', ParseObjectIdPipe) recordId: string,
+    @Body() recordDto: UpdateRecordDto,
   ) {
-    return this.trainingSessionService.updateSessionRecord(userId, sessionId, recordId, recordDto);
+    const { weight, repsCompleted, restTime } = recordDto;
+    return this.trainingSessionService.updateSessionRecord(userId, sessionId, recordId, {
+      weight,
+      repsCompleted,
+      restTime,
+    });
   }
 
   @Delete(':sessionId/records/:recordId')
   async deleteRecord(
     @CurrentUser('id') userId: string,
-    @Param('sessionId') sessionId: string,
-    @Param('recordId') recordId: string,
+    @Param('sessionId', ParseObjectIdPipe) sessionId: string,
+    @Param('recordId', ParseObjectIdPipe) recordId: string,
   ) {
     return this.trainingSessionService.deleteSessionRecord(userId, sessionId, recordId);
   }
@@ -78,7 +84,7 @@ export class TrainingSessionController {
   @Patch(':sessionId/start')
   async startSession(
     @CurrentUser('id') userId: string,
-    @Param('sessionId') sessionId: string,
+    @Param('sessionId', ParseObjectIdPipe) sessionId: string,
   ) {
     return this.trainingSessionService.startSession(userId, sessionId);
   }
@@ -86,7 +92,7 @@ export class TrainingSessionController {
   @Patch(':sessionId/pause')
   async pauseSession(
     @CurrentUser('id') userId: string,
-    @Param('sessionId') sessionId: string,
+    @Param('sessionId', ParseObjectIdPipe) sessionId: string,
   ) {
     return this.trainingSessionService.pauseSession(userId, sessionId);
   }
@@ -94,7 +100,7 @@ export class TrainingSessionController {
   @Patch(':sessionId/complete')
   async completeSession(
     @CurrentUser('id') userId: string,
-    @Param('sessionId') sessionId: string,
+    @Param('sessionId', ParseObjectIdPipe) sessionId: string,
     @Body() updateDto: UpdateTrainingSessionDto,
   ) {
     const { session, repRangeAlerts } = await this.trainingSessionService.completeSession(

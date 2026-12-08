@@ -1,5 +1,16 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export class RecordSetDto {
   /**
@@ -13,28 +24,78 @@ export class RecordSetDto {
   @Matches(/^[A-Za-z0-9_-]{8,64}$/, { message: 'clientId inválido' })
   clientId?: string;
 
+  // Lê o valor bruto: com enableImplicitConversion, 123 viraria "123" e passaria.
+  @Transform(({ obj, key }) => (typeof obj[key] === 'string' ? obj[key].trim() : obj[key]))
+  @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   exerciseName: string;
 
   @IsIn(['warm-up', 'adjustment', 'working'])
   seriesType: 'warm-up' | 'adjustment' | 'working';
 
-  @IsNumber()
+  @IsInt()
   @Min(1)
+  @Max(50)
   seriesOrder: number;
 
-  @IsNumber()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
   @Min(0.5)
   @Max(500)
   weight: number;
 
-  @IsNumber()
+  /** Mesmo teto do repsMax da ficha (200), para nenhuma série prevista ser recusada. */
+  @IsInt()
   @Min(0)
-  @Max(1000)
+  @Max(200)
   repsCompleted: number;
 
-  @IsNumber()
+  /** Segundos. Mesmo teto da ficha: descanso longo não pode fazer a série ser recusada. */
+  @IsInt()
   @Min(0)
-  @Max(600)
+  @Max(3600)
   restTime: number;
+}
+
+/**
+ * PATCH de série: só peso, reps e descanso mudam (I5). Os demais campos são
+ * aceitos e ignorados porque versões do app ainda abertas mandam o payload
+ * inteiro; o front atual já manda só os três.
+ */
+export class UpdateRecordDto {
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(0.5)
+  @Max(500)
+  weight?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(200)
+  repsCompleted?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(3600)
+  restTime?: number;
+
+  /** Legado, ignorado. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  exerciseName?: string;
+
+  /** Legado, ignorado. */
+  @IsOptional()
+  @IsIn(['warm-up', 'adjustment', 'working'])
+  seriesType?: string;
+
+  /** Legado, ignorado. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  seriesOrder?: number;
 }

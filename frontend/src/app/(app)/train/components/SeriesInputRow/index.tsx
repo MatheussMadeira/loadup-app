@@ -209,9 +209,10 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(
       if (loggedSet && !isEditing) return Promise.resolve(true);
 
       const parsedWeight = parseFloat(weight);
-      const safeWeight = parsedWeight >= 0.5 ? parsedWeight : 0.5;
-      const safeReps = Math.max(0, parseInt(reps, 10) || 0);
-      const safeRest = Math.max(0, parseInt(rest, 10) || 0);
+      const safeWeight = Math.min(500, parsedWeight >= 0.5 ? parsedWeight : 0.5);
+      // Mesmos limites do backend (I6): fora deles a série seria recusada.
+      const safeReps = Math.min(200, Math.max(0, parseInt(reps, 10) || 0));
+      const safeRest = Math.min(3600, Math.max(0, parseInt(rest, 10) || 0));
 
       const payload = {
         exerciseName: exercise.name,
@@ -231,7 +232,12 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(
           updateRecord.mutate(
             {
               recordId: loggedSet._id,
-              payload,
+              // Só o que pode mudar numa série já registrada (I5).
+              payload: {
+                weight: safeWeight,
+                repsCompleted: safeReps,
+                restTime: safeRest,
+              },
             },
             {
               onSuccess: () => {

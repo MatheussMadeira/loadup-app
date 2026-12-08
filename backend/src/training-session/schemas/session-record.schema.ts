@@ -24,7 +24,8 @@ export class SessionRecord {
   @Prop({ required: true, min: 0, max: 1000 })
   repsCompleted: number;
 
-  @Prop({ required: true, min: 0, max: 600 })
+  // Só afrouxado (600 → 3600): apertar quebraria o save de sessões antigas.
+  @Prop({ required: true, min: 0, max: 3600 })
   restTime: number;
 }
 

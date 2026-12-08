@@ -30,7 +30,7 @@ class ExerciseSeriesDto {
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(5999)
+  @Max(3600)
   restTime?: number;
 }
 

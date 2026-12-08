@@ -127,10 +127,19 @@ export default function SessionEditDrawer({
     setEditingId(null);
   };
 
+  // Série ainda na fila offline: o servidor não conhece esse id.
+  const notSyncedYet = (recordId: string) => {
+    if (!recordId.startsWith("optimistic-")) return false;
+    toast.info("Essa série ainda está sendo enviada. Tente de novo quando ela sincronizar.");
+    return true;
+  };
+
   const handleConfirmEdit = (recordId: string) => {
-    const weight = Math.max(0.5, parseFloat(draft.weight) || 0.5);
-    const repsCompleted = Math.max(0, parseInt(draft.repsCompleted, 10) || 0);
-    const restTime = Math.max(0, parseInt(draft.restTime, 10) || 0);
+    if (notSyncedYet(recordId)) return;
+    // Mesmos limites do backend (I6).
+    const weight = Math.min(500, Math.max(0.5, parseFloat(draft.weight) || 0.5));
+    const repsCompleted = Math.min(200, Math.max(0, parseInt(draft.repsCompleted, 10) || 0));
+    const restTime = Math.min(3600, Math.max(0, parseInt(draft.restTime, 10) || 0));
 
     setBusyId(recordId);
     updateRecord.mutate(
@@ -144,6 +153,7 @@ export default function SessionEditDrawer({
   };
 
   const handleDelete = (recordId: string) => {
+    if (notSyncedYet(recordId)) return;
     setBusyId(recordId);
     deleteRecord.mutate(recordId, {
       onError: () => toast.error("Erro ao excluir. Tente novamente."),
