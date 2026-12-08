@@ -13,6 +13,12 @@ import {
 import { getSaoPauloStartOfDayUtc, parseSaoPauloDay } from '../common/utils/timezone.util';
 import { toObjectId } from '../common/utils/object-id.util';
 
+type SetLike = { weight: number; repsCompleted: number };
+
+/** Mais carga ganha; no empate, mais repetições. */
+const heavier = (a: SetLike, b: SetLike) =>
+  a.weight > b.weight || (a.weight === b.weight && a.repsCompleted > b.repsCompleted);
+
 @Injectable()
 export class ProgressionService {
   constructor(
@@ -107,12 +113,27 @@ export class ProgressionService {
       }
       return best;
     }, matched[0]);
-    const records = matched
-      .sort((a, b) => compareAsc(new Date(a.sessionDate), new Date(b.sessionDate)))
-      .map((record, index, array) => ({
-        ...record,
-        trend: this.mapTrend(record, index > 0 ? array[index - 1] : undefined),
-      }))
+    // M4: a tendência compara cada série com a melhor série do MESMO tipo na
+    // sessão anterior em que esse tipo apareceu. Antes comparava com a série
+    // vizinha na lista, misturando aquecimento com trabalho e séries do mesmo
+    // treino, e gerava "decline" falso.
+    const ascending = matched.sort((a, b) => compareAsc(new Date(a.sessionDate), new Date(b.sessionDate)));
+    const bestByType = new Map<string, { sessionDate: string; best: SetLike }>();
+    const previousBestByType = new Map<string, SetLike | undefined>();
+    const records = ascending
+      .map((record) => {
+        const last = bestByType.get(record.seriesType);
+        if (last && last.sessionDate !== record.sessionDate) {
+          previousBestByType.set(record.seriesType, last.best);
+        }
+        const previous = previousBestByType.get(record.seriesType);
+        if (!last || last.sessionDate !== record.sessionDate) {
+          bestByType.set(record.seriesType, { sessionDate: record.sessionDate, best: record });
+        } else if (heavier(record, last.best)) {
+          last.best = record;
+        }
+        return { ...record, trend: this.mapTrend(record, previous) };
+      })
       .reverse();
     const muscleGroupMap = await this.getExerciseMetadata(userId);
     return {
