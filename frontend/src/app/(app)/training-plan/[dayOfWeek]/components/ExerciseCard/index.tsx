@@ -2,6 +2,7 @@
 
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { strings } from "@/constants/strings";
+import { seriesGoalLabel } from "@/lib/program";
 import { Exercise } from "@/types";
 
 import { VideoTipsSection } from "./VideoTipsSection";
@@ -33,6 +34,10 @@ interface ExerciseCardProps {
   onMoveDown?: () => void;
   isFirst?: boolean;
   isLast?: boolean;
+  /** Linha extra ao lado do grupo muscular (programa: circuito, principal). */
+  badge?: string;
+  /** Texto de cada série; padrão: a meta ("8–12 reps", "30 s", "200 m"). */
+  seriesText?: (index: number) => string;
 }
 
 export default function ExerciseCard({
@@ -45,6 +50,8 @@ export default function ExerciseCard({
   onMoveDown,
   isFirst,
   isLast,
+  badge,
+  seriesText,
 }: ExerciseCardProps) {
   const total = exercise.series.length;
   const uniqueMuscles = exercise.muscleGroup;
@@ -82,17 +89,13 @@ export default function ExerciseCard({
         )}
       </StyledExHeader>
 
-      <StyledExMuscle>{uniqueMuscles}</StyledExMuscle>
+      <StyledExMuscle>{badge ? `${uniqueMuscles} · ${badge}` : uniqueMuscles}</StyledExMuscle>
 
       <StyledSeriesList>
         {exercise.series.map((s, i) => (
           <StyledSeriesRow key={i}>
             <StyledSeriesCircle>{i + 1}</StyledSeriesCircle>
-            <StyledSeriesReps>
-              {s.repsMin === s.repsMax
-                ? `${s.repsMin} reps`
-                : `${s.repsMin}–${s.repsMax} reps`}
-            </StyledSeriesReps>
+            <StyledSeriesReps>{seriesText ? seriesText(i) : seriesGoalLabel(s)}</StyledSeriesReps>
           </StyledSeriesRow>
         ))}
       </StyledSeriesList>

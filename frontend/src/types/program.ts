@@ -19,6 +19,7 @@ export interface Program {
   rotation: string[];
   optional: string[];
   restRules: Array<{ workoutIds: string[]; minHours: number }>;
+  weeklySessionTarget?: number;
 }
 
 export type WorkoutExercise = Exercise & {
@@ -32,6 +33,7 @@ export type WorkoutExercise = Exercise & {
 export interface Workout {
   _id: string;
   name: string;
+  label?: string;
   notes?: string;
   exercises: WorkoutExercise[];
 }
@@ -88,6 +90,9 @@ export interface UpsertProgramPayload {
   optional?: string[];
   restRules?: Array<{ workoutIds: string[]; minHours: number }>;
   active?: boolean;
+  cycleWeeks?: number;
+  weeks?: ProgramWeek[];
+  weeklySessionTarget?: number;
 }
 
 export interface StartProgramSessionResponse extends SessionProgramContext {

@@ -22,9 +22,9 @@ import { StyledBody, StyledPage, StyledSkeletonCard } from "../../styles";
 import { StyledHeader, StyledHeaderSub, StyledTitle } from "../PlanHeader/styles";
 
 /**
- * Aba "Plano" no modo programa: os treinos do programa, só para ver (com as
- * séries da semana, inclusive o deload). Editar fica em /program. Paliativo
- * até a fase R; a ficha semanal continua guardada e volta ao desligar o modo.
+ * Aba "Plano" no modo programa: os treinos do programa com as séries da
+ * semana (inclusive o deload). "Editar" abre o editor do treino; a fila, o
+ * ciclo e as regras ficam em /program. A ficha semanal continua guardada.
  */
 export default function ProgramPlan() {
   const router = useRouter();
@@ -64,7 +64,7 @@ export default function ProgramPlan() {
               <StyledPlanLink onClick={() => router.push("/program")}>Configurar</StyledPlanLink>
             </StyledLabelRow>
             <StyledMuted>
-              Somente leitura. Para mudar a fila, o ciclo ou desligar o modo programa, abra as configurações.
+              Toque em Editar para mudar um treino. A fila, o ciclo e as regras ficam nas configurações.
             </StyledMuted>
           </StyledCard>
 
@@ -83,12 +83,15 @@ export default function ProgramPlan() {
           ) : (
             cards.map((card) => (
               <StyledCard key={card.workoutId}>
-                <StyledWorkoutName>
-                  {card.title}
-                  {card.tags.map((tag) => (
-                    <StyledChipNote key={tag}> {tag}</StyledChipNote>
-                  ))}
-                </StyledWorkoutName>
+                <StyledLabelRow>
+                  <StyledWorkoutName>
+                    {card.title}
+                    {card.tags.map((tag) => (
+                      <StyledChipNote key={tag}> {tag}</StyledChipNote>
+                    ))}
+                  </StyledWorkoutName>
+                  <StyledPlanLink onClick={() => router.push(`/program/workouts/${card.workoutId}`)}>Editar</StyledPlanLink>
+                </StyledLabelRow>
                 <StyledList>
                   {card.exercises.map((exercise) => (
                     <StyledItem key={exercise.id}>

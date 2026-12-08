@@ -212,3 +212,78 @@ export const StyledError = styled.p`
   font-size: ${({ theme }) => theme.typography.bodyMedium.fontSize};
   color: ${({ theme }) => theme.colors.error};
 `;
+
+/** Nome do treino na fila: toque abre o editor. */
+export const StyledQueueNameBtn = styled.button`
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.onSurface};
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+export const StyledSmallInput = styled.input`
+  width: 64px;
+  padding: 8px;
+  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+  border-radius: ${({ theme }) => theme.borderRadius.inner};
+  background: ${({ theme }) => theme.colors.surface};
+  color: ${({ theme }) => theme.colors.onSurface};
+  font: inherit;
+  text-align: center;
+`;
+
+export const StyledSelect = styled.select`
+  flex: 1;
+  min-width: 0;
+  padding: 10px 8px;
+  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+  border-radius: ${({ theme }) => theme.borderRadius.inner};
+  background: ${({ theme }) => theme.colors.surface};
+  color: ${({ theme }) => theme.colors.onSurface};
+  font: inherit;
+`;
+
+export const StyledWrapRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+`;
+
+export const StyledWeekRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  padding: 8px 0;
+  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+`;
+
+export const StyledWeekName = styled.span`
+  width: 72px;
+  flex-shrink: 0;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.onSurface};
+`;
+
+export const StyledMuted = styled.span`
+  font-size: ${({ theme }) => theme.typography.bodyMedium.fontSize};
+  color: ${({ theme }) => theme.colors.onSurfaceMuted};
+`;
+
+/** Barra de salvar que fica no rodapé enquanto há mudanças. */
+export const StyledSaveBar = styled.div`
+  position: sticky;
+  bottom: calc(env(safe-area-inset-bottom) + 84px);
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.xs};
+`;

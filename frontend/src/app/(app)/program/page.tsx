@@ -2,26 +2,34 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowLeft, ArrowUp, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ListPlus, Minus, Plus, Star, X } from "lucide-react";
 import { toast } from "sonner";
 
 import PageTransition from "@/components/PageTransition";
-import {
-  useProgram,
-  useSetProgramActive,
-  useUpsertProgram,
-  useWorkouts,
-} from "@/hooks/useProgram";
+import { useProgram, useSetProgramActive, useUpsertProgram, useWorkouts } from "@/hooks/useProgram";
+import { useCreateWorkout, useWorkoutsFromSheet } from "@/hooks/useWorkoutEditor";
 import { todayIso } from "@/lib/formatDate";
 import { workoutTitle } from "@/lib/program";
 import {
+  addRestRule,
+  addToRotation,
+  cycleSummary,
+  DEFAULT_RULE_HOURS,
   formFromProgram,
-  MIN_GAP_HOURS,
+  isDeloadWeek,
+  makeOptional,
+  MAX_CYCLE_WEEKS,
   ProgramForm,
-  queueLetter,
+  removeFromProgram,
+  resizeWeeks,
+  sameForm,
+  setDeload,
+  setWeekRir,
   toUpsertPayload,
   validateForm,
 } from "@/lib/programSettings";
+import { moved } from "@/lib/workoutForm";
+import type { Workout } from "@/types";
 
 import {
   StyledBackBtn,
@@ -35,22 +43,44 @@ import {
   StyledHint,
   StyledIconBtn,
   StyledLabel,
+  StyledMuted,
   StyledPage,
   StyledPrimaryBtn,
   StyledQueue,
   StyledQueueItem,
-  StyledQueueName,
+  StyledQueueNameBtn,
   StyledQueuePos,
   StyledRow,
+  StyledSaveBar,
   StyledSectionTitle,
+  StyledSelect,
+  StyledSmallInput,
   StyledSwitch,
   StyledTitle,
+  StyledWeekName,
+  StyledWeekRow,
+  StyledWrapRow,
 } from "./styles";
 
+/** Rótulo do treino como a API deduz: o salvo, a última palavra curta do nome ou a inicial. */
+function labelOf(w: Pick<Workout, "name" | "label"> | undefined): string {
+  if (!w) return "?";
+  if (w.label?.trim()) return w.label.trim();
+  const words = w.name.trim().split(/\s+/);
+  const last = words[words.length - 1] ?? "";
+  return last.length <= 3 ? last.toUpperCase() : w.name.trim().charAt(0).toUpperCase();
+}
+
+const toInt = (value: string): number | null => {
+  if (value.trim() === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n) : null;
+};
+
 /**
- * Configurações do modo programa: ligar/desligar, início do ciclo e a fila
- * de treinos (A, B, C e o D opcional). A ficha semanal não é tocada aqui:
- * desligar o modo programa volta o app para ela como estava.
+ * Modo programa: ligar/desligar, a fila (criar, abrir para editar, reordenar,
+ * opcionais), o ciclo (semanas, RIR alvo, deload, meta semanal) e as regras
+ * de descanso entre treinos. A ficha semanal não é tocada aqui.
  */
 export default function ProgramSettingsPage() {
   const router = useRouter();
@@ -58,29 +88,30 @@ export default function ProgramSettingsPage() {
   const workouts = useWorkouts();
   const upsert = useUpsertProgram();
   const setActive = useSetProgramActive();
+  const createWorkout = useCreateWorkout();
+  const fromSheet = useWorkoutsFromSheet();
 
   const [form, setForm] = useState<ProgramForm | null>(null);
   // Sem programa salvo: ligar a chave só abre o formulário; ativa ao salvar.
   const [draftOn, setDraftOn] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newLabel, setNewLabel] = useState("");
+  const [rule, setRule] = useState({ a: "", b: "", hours: String(DEFAULT_RULE_HOURS) });
 
   useEffect(() => {
     if (program.isSuccess && form === null) setForm(formFromProgram(program.data, todayIso()));
   }, [program.isSuccess, program.data, form]);
 
-  const names = useMemo(
-    () => new Map((workouts.data ?? []).map((w) => [w._id, w.name])),
-    [workouts.data],
-  );
+  const byId = useMemo(() => new Map((workouts.data ?? []).map((w) => [w._id, w])), [workouts.data]);
 
   const existing = program.data ?? null;
-  // Sem treinos e sem programa: explica o modo em vez de mostrar listas vazias.
-  const noWorkouts = workouts.isSuccess && workouts.data.length === 0 && !existing;
   const isOn = existing ? existing.active : draftOn;
   const error = form ? validateForm(form) : null;
+  const dirty = !!form && (!existing || !sameForm(form, formFromProgram(existing, todayIso())));
   const busy = upsert.isPending || setActive.isPending;
-  const deloadWeeks = existing
-    ? existing.weeks.filter((w) => w.volumeMultiplier < 1).map((w) => w.week)
-    : [4];
+
+  const update = (patch: Partial<ProgramForm> | ((f: ProgramForm) => ProgramForm)) =>
+    setForm((f) => (f ? (typeof patch === "function" ? patch(f) : { ...f, ...patch }) : f));
 
   const handleToggle = () => {
     if (!existing) {
@@ -95,32 +126,65 @@ export default function ProgramSettingsPage() {
     });
   };
 
-  const handleSave = () => {
+  const save = (then?: () => void) => {
     if (!form || error) return;
     upsert.mutate(toUpsertPayload(form, existing, existing ? existing.active : true), {
-      onSuccess: () => {
+      onSuccess: (saved) => {
         toast.success("Programa salvo.");
         setDraftOn(false);
+        setForm(formFromProgram(saved, todayIso()));
+        then?.();
       },
       onError: (e) => toast.error(e.message || "Não foi possível salvar o programa."),
     });
   };
 
-  const update = (patch: Partial<ProgramForm>) => setForm((f) => (f ? { ...f, ...patch } : f));
-
-  const move = (index: number, delta: number) => {
-    if (!form) return;
-    const rotation = [...form.rotation];
-    const target = index + delta;
-    if (target < 0 || target >= rotation.length) return;
-    [rotation[index], rotation[target]] = [rotation[target], rotation[index]];
-    update({ rotation });
+  /** Abre o editor do treino. Com o programa já salvo, salva antes as mudanças pendentes. */
+  const openWorkout = (id: string) => {
+    const go = () => router.push(`/program/workouts/${id}`);
+    if (existing && dirty && !error) save(go);
+    else go();
   };
 
-  const available = (workouts.data ?? []).filter(
-    (w) => !form?.rotation.includes(w._id) && form?.optional !== w._id,
-  );
-  const nameOf = (id: string) => workoutTitle(names.get(id) ?? "?");
+  const handleCreate = () => {
+    const name = newName.trim();
+    if (!name) return;
+    createWorkout.mutate(
+      { name, ...(newLabel.trim() && { label: newLabel.trim() }) },
+      {
+        onSuccess: (w) => {
+          update((f) => addToRotation(f, w._id));
+          setNewName("");
+          setNewLabel("");
+          toast.success(`${workoutTitle(w.name)} criado e posto na fila. Salve o programa e toque nele para montar.`);
+        },
+        onError: (e) => toast.error(e.message || "Não foi possível criar o treino."),
+      },
+    );
+  };
+
+  const handleFromSheet = () => {
+    fromSheet.mutate(undefined, {
+      onSuccess: (created) => {
+        update((f) => created.reduce((acc, w) => addToRotation(acc, w._id), f));
+        toast.success(`${created.length} ${created.length === 1 ? "treino criado" : "treinos criados"} a partir da ficha, na fila. Salve o programa.`);
+      },
+      onError: (e) => toast.error(e.message || "Não foi possível criar a partir da ficha."),
+    });
+  };
+
+  const handleAddRule = () => {
+    const hours = toInt(rule.hours);
+    if (!rule.a || !rule.b || rule.a === rule.b || hours === null) return;
+    update((f) => addRestRule(f, rule.a, rule.b, hours));
+    setRule({ a: "", b: "", hours: rule.hours });
+  };
+
+  const nameOf = (id: string) => workoutTitle(byId.get(id)?.name ?? "Treino apagado");
+  const inProgram = new Set([...(form?.rotation ?? []), ...(form?.optional ?? [])]);
+  const others = (workouts.data ?? []).filter((w) => !inProgram.has(w._id));
+  const programIds = form ? [...form.rotation, ...form.optional].filter((id) => byId.has(id)) : [];
+  const ruleHours = toInt(rule.hours);
 
   return (
     <PageTransition>
@@ -133,16 +197,6 @@ export default function ProgramSettingsPage() {
         </StyledHeader>
 
         <StyledBody>
-          {noWorkouts ? (
-            <StyledCard>
-              <StyledSectionTitle>O que é o modo programa</StyledSectionTitle>
-              <StyledHint>
-                O modo programa organiza seus treinos numa fila (A → B → C), sem dia fixo. A
-                criação de treinos pelo app chega em breve. Até lá, continue usando sua ficha
-                semanal.
-              </StyledHint>
-            </StyledCard>
-          ) : (
           <StyledCard>
             <StyledRow>
               <StyledLabel>Usar o modo programa</StyledLabel>
@@ -157,63 +211,233 @@ export default function ProgramSettingsPage() {
               />
             </StyledRow>
             <StyledHint>
-              Em vez do dia da semana, o app sugere o próximo treino da fila (A → B → C), com a
-              semana do ciclo e o RIR alvo. Sua ficha semanal continua salva e volta a valer ao
-              desativar.
+              Em vez do dia da semana, o app sugere o próximo treino da sua fila, com a semana do
+              ciclo e o RIR alvo. Você monta os treinos como quiser. Sua ficha semanal continua
+              salva e volta a valer ao desativar.
             </StyledHint>
           </StyledCard>
-          )}
 
-          {program.isError && (
-            <StyledError>Não foi possível carregar o programa. Verifique a conexão.</StyledError>
-          )}
+          {program.isError && <StyledError>Não foi possível carregar o programa. Verifique a conexão.</StyledError>}
 
-          {form && !noWorkouts && (existing || draftOn) && (
+          {form && (existing || draftOn) && (
             <>
-              <StyledCard>
-                <StyledSectionTitle>Início do ciclo</StyledSectionTitle>
-                <StyledDateInput
-                  type="date"
-                  value={form.startDate}
-                  onChange={(e) => update({ startDate: e.target.value })}
-                  aria-label="Data de início do ciclo"
-                />
-                <StyledHint>
-                  A semana 1 começa nesta data. O ciclo tem {existing?.cycleWeeks ?? 4} semanas
-                  {deloadWeeks.length > 0 && `, com deload na semana ${deloadWeeks.join(" e ")}`}.
-                </StyledHint>
-              </StyledCard>
-
               <StyledCard>
                 <StyledSectionTitle>Fila de treinos</StyledSectionTitle>
                 {form.rotation.length === 0 ? (
-                  <StyledHint>Toque nos treinos abaixo, na ordem em que quer fazê-los.</StyledHint>
+                  <StyledHint>Crie um treino ou ponha na fila um dos seus treinos abaixo.</StyledHint>
                 ) : (
                   <StyledQueue>
                     {form.rotation.map((id, index) => (
                       <StyledQueueItem key={id}>
-                        <StyledQueuePos>{queueLetter(index)}</StyledQueuePos>
-                        <StyledQueueName>{nameOf(id)}</StyledQueueName>
-                        <StyledIconBtn
-                          type="button"
-                          aria-label="Subir"
-                          disabled={index === 0}
-                          onClick={() => move(index, -1)}
-                        >
+                        <StyledQueuePos>{labelOf(byId.get(id))}</StyledQueuePos>
+                        <StyledQueueNameBtn type="button" onClick={() => openWorkout(id)}>
+                          {nameOf(id)}
+                        </StyledQueueNameBtn>
+                        <StyledIconBtn type="button" aria-label="Subir" disabled={index === 0} onClick={() => update({ rotation: moved(form.rotation, index, -1) })}>
                           <ArrowUp size={16} />
                         </StyledIconBtn>
                         <StyledIconBtn
                           type="button"
                           aria-label="Descer"
                           disabled={index === form.rotation.length - 1}
-                          onClick={() => move(index, 1)}
+                          onClick={() => update({ rotation: moved(form.rotation, index, 1) })}
                         >
                           <ArrowDown size={16} />
                         </StyledIconBtn>
+                        <StyledIconBtn type="button" aria-label="Marcar como opcional" onClick={() => update((f) => makeOptional(f, id))}>
+                          <Star size={16} />
+                        </StyledIconBtn>
+                        <StyledIconBtn type="button" aria-label="Tirar do programa" onClick={() => update((f) => removeFromProgram(f, id))}>
+                          <X size={16} />
+                        </StyledIconBtn>
+                      </StyledQueueItem>
+                    ))}
+                  </StyledQueue>
+                )}
+                <StyledHint>
+                  Toque no nome para editar o treino. ★ marca como opcional (fora da fila).
+                </StyledHint>
+              </StyledCard>
+
+              <StyledCard>
+                <StyledSectionTitle>Opcionais</StyledSectionTitle>
+                {form.optional.length === 0 ? (
+                  <StyledHint>Nenhum. Opcionais aparecem como opção no dia, sem mudar a ordem da fila.</StyledHint>
+                ) : (
+                  <StyledQueue>
+                    {form.optional.map((id) => (
+                      <StyledQueueItem key={id}>
+                        <StyledQueuePos>{labelOf(byId.get(id))}</StyledQueuePos>
+                        <StyledQueueNameBtn type="button" onClick={() => openWorkout(id)}>
+                          {nameOf(id)}
+                        </StyledQueueNameBtn>
+                        <StyledIconBtn type="button" aria-label="Pôr na fila" onClick={() => update((f) => addToRotation(f, id))}>
+                          <ListPlus size={16} />
+                        </StyledIconBtn>
+                        <StyledIconBtn type="button" aria-label="Tirar do programa" onClick={() => update((f) => removeFromProgram(f, id))}>
+                          <X size={16} />
+                        </StyledIconBtn>
+                      </StyledQueueItem>
+                    ))}
+                  </StyledQueue>
+                )}
+              </StyledCard>
+
+              {others.length > 0 && (
+                <StyledCard>
+                  <StyledSectionTitle>Outros treinos</StyledSectionTitle>
+                  <StyledQueue>
+                    {others.map((w) => (
+                      <StyledQueueItem key={w._id}>
+                        <StyledQueuePos>{labelOf(w)}</StyledQueuePos>
+                        <StyledQueueNameBtn type="button" onClick={() => openWorkout(w._id)}>
+                          {workoutTitle(w.name)}
+                        </StyledQueueNameBtn>
+                        <StyledIconBtn type="button" aria-label="Pôr na fila" onClick={() => update((f) => addToRotation(f, w._id))}>
+                          <ListPlus size={16} />
+                        </StyledIconBtn>
+                        <StyledIconBtn type="button" aria-label="Marcar como opcional" onClick={() => update((f) => makeOptional(f, w._id))}>
+                          <Star size={16} />
+                        </StyledIconBtn>
+                      </StyledQueueItem>
+                    ))}
+                  </StyledQueue>
+                </StyledCard>
+              )}
+
+              <StyledCard>
+                <StyledSectionTitle>Novo treino</StyledSectionTitle>
+                <StyledDateInput
+                  type="text"
+                  value={newName}
+                  maxLength={60}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Nome (ex.: Força inferior + puxar)"
+                  aria-label="Nome do novo treino"
+                />
+                <StyledWrapRow>
+                  <StyledSmallInput
+                    type="text"
+                    value={newLabel}
+                    maxLength={4}
+                    onChange={(e) => setNewLabel(e.target.value)}
+                    placeholder="A"
+                    aria-label="Rótulo do novo treino"
+                  />
+                  <StyledMuted>Rótulo curto (até 4). Sem rótulo, sai do nome.</StyledMuted>
+                </StyledWrapRow>
+                <StyledChips>
+                  <StyledChip type="button" disabled={!newName.trim() || createWorkout.isPending} onClick={handleCreate}>
+                    {createWorkout.isPending ? "Criando..." : "+ Criar e pôr na fila"}
+                  </StyledChip>
+                  <StyledChip type="button" disabled={fromSheet.isPending} onClick={handleFromSheet}>
+                    {fromSheet.isPending ? "Criando..." : "Criar a partir da ficha semanal"}
+                  </StyledChip>
+                </StyledChips>
+                <StyledHint>
+                  A partir da ficha: cada dia de treino vira um treino (Segunda, Terça...), na mesma
+                  ordem, e entra na fila. A ficha continua como está.
+                </StyledHint>
+              </StyledCard>
+
+              <StyledCard>
+                <StyledSectionTitle>Ciclo</StyledSectionTitle>
+                <StyledLabel>Início da semana 1</StyledLabel>
+                <StyledDateInput
+                  type="date"
+                  value={form.startDate}
+                  onChange={(e) => update({ startDate: e.target.value })}
+                  aria-label="Data de início do ciclo"
+                />
+                <StyledRow>
+                  <StyledLabel>Semanas por ciclo</StyledLabel>
+                  <StyledWrapRow>
+                    <StyledIconBtn
+                      type="button"
+                      aria-label="Menos uma semana"
+                      disabled={form.cycleWeeks <= 1}
+                      onClick={() => update((f) => ({ ...f, cycleWeeks: f.cycleWeeks - 1, weeks: resizeWeeks(f.weeks, f.cycleWeeks - 1) }))}
+                    >
+                      <Minus size={16} />
+                    </StyledIconBtn>
+                    <StyledLabel>{form.cycleWeeks}</StyledLabel>
+                    <StyledIconBtn
+                      type="button"
+                      aria-label="Mais uma semana"
+                      disabled={form.cycleWeeks >= MAX_CYCLE_WEEKS}
+                      onClick={() => update((f) => ({ ...f, cycleWeeks: f.cycleWeeks + 1, weeks: resizeWeeks(f.weeks, f.cycleWeeks + 1) }))}
+                    >
+                      <Plus size={16} />
+                    </StyledIconBtn>
+                  </StyledWrapRow>
+                </StyledRow>
+                <StyledHint>{cycleSummary(form)}. RIR alvo vazio = sem alvo na semana.</StyledHint>
+                {form.weeks.map((w) => (
+                  <StyledWeekRow key={w.week}>
+                    <StyledWeekName>Semana {w.week}</StyledWeekName>
+                    <StyledMuted>RIR</StyledMuted>
+                    <StyledSmallInput
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={10}
+                      placeholder="—"
+                      value={w.rirMin ?? ""}
+                      onChange={(e) => update((f) => ({ ...f, weeks: setWeekRir(f.weeks, w.week, toInt(e.target.value), w.rirMax) }))}
+                      aria-label={`Semana ${w.week}: RIR mínimo`}
+                    />
+                    <StyledMuted>a</StyledMuted>
+                    <StyledSmallInput
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={10}
+                      placeholder="—"
+                      value={w.rirMax ?? ""}
+                      onChange={(e) => update((f) => ({ ...f, weeks: setWeekRir(f.weeks, w.week, w.rirMin, toInt(e.target.value)) }))}
+                      aria-label={`Semana ${w.week}: RIR máximo`}
+                    />
+                    <StyledMuted style={{ marginLeft: "auto" }}>Deload</StyledMuted>
+                    <StyledSwitch
+                      type="button"
+                      role="switch"
+                      aria-checked={isDeloadWeek(w)}
+                      aria-label={`Semana ${w.week}: deload`}
+                      $on={isDeloadWeek(w)}
+                      onClick={() => update((f) => ({ ...f, weeks: setDeload(f.weeks, w.week, !isDeloadWeek(w)) }))}
+                    />
+                  </StyledWeekRow>
+                ))}
+                <StyledHint>No deload, as séries de trabalho caem para 60% e a carga se mantém.</StyledHint>
+                <StyledRow>
+                  <StyledLabel>Meta de treinos por semana</StyledLabel>
+                  <StyledSmallInput
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={14}
+                    value={form.weeklySessionTarget}
+                    onChange={(e) => update({ weeklySessionTarget: toInt(e.target.value) ?? 0 })}
+                    aria-label="Meta de treinos por semana"
+                  />
+                </StyledRow>
+              </StyledCard>
+
+              <StyledCard>
+                <StyledSectionTitle>Descanso entre treinos</StyledSectionTitle>
+                {form.restRules.length === 0 ? (
+                  <StyledHint>Nenhuma regra: qualquer treino pode vir depois de qualquer outro.</StyledHint>
+                ) : (
+                  <StyledQueue>
+                    {form.restRules.map((r, i) => (
+                      <StyledQueueItem key={`${r.workoutIds.join("-")}-${i}`}>
+                        <StyledQueueNameBtn as="span">
+                          {r.workoutIds.map((id) => labelOf(byId.get(id))).join(" ↔ ")} · {r.minHours} h
+                        </StyledQueueNameBtn>
                         <StyledIconBtn
                           type="button"
-                          aria-label="Tirar da fila"
-                          onClick={() => update({ rotation: form.rotation.filter((r) => r !== id) })}
+                          aria-label="Apagar regra"
+                          onClick={() => update((f) => ({ ...f, restRules: f.restRules.filter((_, j) => j !== i) }))}
                         >
                           <X size={16} />
                         </StyledIconBtn>
@@ -221,70 +445,64 @@ export default function ProgramSettingsPage() {
                     ))}
                   </StyledQueue>
                 )}
-                {available.length > 0 && (
-                  <StyledChips>
-                    {available.map((w) => (
+                {programIds.length >= 2 && (
+                  <>
+                    <StyledWrapRow>
+                      <StyledSelect value={rule.a} onChange={(e) => setRule({ ...rule, a: e.target.value })} aria-label="Primeiro treino">
+                        <option value="">Treino</option>
+                        {programIds.map((id) => (
+                          <option key={id} value={id}>
+                            {labelOf(byId.get(id))} · {nameOf(id)}
+                          </option>
+                        ))}
+                      </StyledSelect>
+                      <StyledSelect value={rule.b} onChange={(e) => setRule({ ...rule, b: e.target.value })} aria-label="Segundo treino">
+                        <option value="">Treino</option>
+                        {programIds
+                          .filter((id) => id !== rule.a)
+                          .map((id) => (
+                            <option key={id} value={id}>
+                              {labelOf(byId.get(id))} · {nameOf(id)}
+                            </option>
+                          ))}
+                      </StyledSelect>
+                    </StyledWrapRow>
+                    <StyledWrapRow>
+                      <StyledSmallInput
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={168}
+                        value={rule.hours}
+                        onChange={(e) => setRule({ ...rule, hours: e.target.value })}
+                        aria-label="Horas mínimas entre os dois"
+                      />
+                      <StyledMuted>horas no mínimo</StyledMuted>
                       <StyledChip
-                        key={w._id}
                         type="button"
-                        onClick={() => update({ rotation: [...form.rotation, w._id] })}
+                        disabled={!rule.a || !rule.b || ruleHours === null || ruleHours < 1 || ruleHours > 168}
+                        onClick={handleAddRule}
                       >
-                        + {workoutTitle(w.name)}
+                        + Adicionar regra
                       </StyledChip>
-                    ))}
-                  </StyledChips>
+                    </StyledWrapRow>
+                  </>
                 )}
+                <StyledHint>É um aviso forte na tela inicial, não uma trava.</StyledHint>
               </StyledCard>
 
-              <StyledCard>
-                <StyledSectionTitle>Treino opcional (D)</StyledSectionTitle>
-                <StyledHint>Fica fora da fila: aparece como opção, sem mudar a ordem A → B → C.</StyledHint>
-                <StyledChips>
-                  <StyledChip
-                    type="button"
-                    $selected={form.optional === null}
-                    onClick={() => update({ optional: null })}
-                  >
-                    Nenhum
-                  </StyledChip>
-                  {(workouts.data ?? [])
-                    .filter((w) => !form.rotation.includes(w._id))
-                    .map((w) => (
-                      <StyledChip
-                        key={w._id}
-                        type="button"
-                        $selected={form.optional === w._id}
-                        onClick={() => update({ optional: w._id })}
-                      >
-                        {workoutTitle(w.name)}
-                      </StyledChip>
-                    ))}
-                </StyledChips>
-              </StyledCard>
-
-              {form.rotation.length >= 3 && (
-                <StyledCard>
-                  <StyledRow>
-                    <StyledLabel>
-                      {MIN_GAP_HOURS} h entre {nameOf(form.rotation[0])} e {nameOf(form.rotation[2])}
-                    </StyledLabel>
-                    <StyledSwitch
-                      type="button"
-                      role="switch"
-                      aria-checked={form.minGapFirstThird}
-                      aria-label={`Intervalo mínimo de ${MIN_GAP_HOURS} horas`}
-                      $on={form.minGapFirstThird}
-                      onClick={() => update({ minGapFirstThird: !form.minGapFirstThird })}
-                    />
-                  </StyledRow>
-                  <StyledHint>Avisa na tela inicial quando o intervalo for menor.</StyledHint>
-                </StyledCard>
-              )}
-
-              {error && form.rotation.length > 0 && <StyledError>{error}</StyledError>}
-              <StyledPrimaryBtn type="button" disabled={!!error || busy} onClick={handleSave}>
-                {upsert.isPending ? "Salvando..." : existing ? "Salvar programa" : "Ativar modo programa"}
-              </StyledPrimaryBtn>
+              <StyledSaveBar>
+                {error && form.rotation.length > 0 && <StyledError>{error}</StyledError>}
+                <StyledPrimaryBtn type="button" disabled={!!error || busy || !dirty} onClick={() => save()}>
+                  {upsert.isPending
+                    ? "Salvando..."
+                    : !existing
+                      ? "Ativar modo programa"
+                      : dirty
+                        ? "Salvar programa"
+                        : "Programa salvo"}
+                </StyledPrimaryBtn>
+              </StyledSaveBar>
             </>
           )}
         </StyledBody>
