@@ -1,5 +1,6 @@
 "use client";
 
+import { SERIES_SHORT, SERIES_TYPES as ALL_SERIES_TYPES } from "@/lib/seriesTypes";
 import { useState } from "react";
 import { Timer } from "lucide-react";
 
@@ -60,7 +61,7 @@ const MUSCLE_GROUPS: MuscleGroup[] = [
   "Perna",
   "Glúteo",
 ];
-const SERIES_TYPES: SeriesType[] = ["warm-up", "adjustment", "working"];
+const SERIES_TYPES: readonly SeriesType[] = ALL_SERIES_TYPES;
 
 interface AddExerciseModalProps {
   isOpen: boolean;
@@ -82,7 +83,7 @@ export default function AddExerciseModal({
   const [videoUrl, setVideoUrl] = useState<string | undefined>();
   const [tip, setTip] = useState<string | undefined>();
   const [seriesList, setSeriesList] = useState<Series[]>([
-    { type: "working", repsMin: 8, repsMax: 12 },
+    { type: "work", repsMin: 8, repsMax: 12 },
   ]);
 
   const handleExerciseSelect = (result: SearchResult) => {
@@ -98,7 +99,7 @@ export default function AddExerciseModal({
     setMuscleGroup("");
     setVideoUrl(undefined);
     setTip(undefined);
-    setSeriesList([{ type: "working", repsMin: 8, repsMax: 12 }]);
+    setSeriesList([{ type: "work", repsMin: 8, repsMax: 12 }]);
     setActiveTab("search");
   };
   const handleClose = () => {
@@ -106,7 +107,7 @@ export default function AddExerciseModal({
     onClose();
   };
   const handleAddSeries = () =>
-    setSeriesList((prev) => [...prev, { type: "working", repsMin: 8, repsMax: 12 }]);
+    setSeriesList((prev) => [...prev, { type: "work", repsMin: 8, repsMax: 12 }]);
   const handleRemoveSeries = (i: number) => {
     if (seriesList.length === 1) return;
     setSeriesList((prev) => prev.filter((_, idx) => idx !== i));
@@ -228,7 +229,7 @@ export default function AddExerciseModal({
                           $active={series.type === t}
                           onClick={() => handleSeriesChange(i, "type", t)}
                         >
-                          {strings.exercises.seriesType[t]}
+                          {SERIES_SHORT[t]}
                         </StyledSegmentBtn>
                       ))}
                     </StyledSegmented>

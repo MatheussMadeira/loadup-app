@@ -1,5 +1,6 @@
 "use client";
 
+import { isWorkSet } from "@/lib/seriesTypes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -99,9 +100,11 @@ interface SessionViewProps {
 }
 
 const SERIES_TYPE_LABEL: Record<SeriesType, string> = {
-  working: "TRABALHO",
-  "warm-up": "AQUECIMENTO",
-  adjustment: "ADAPTAÇÃO",
+  warmup: "AQUECIMENTO",
+  adaptation: "ADAPTAÇÃO",
+  work: "TRABALHO",
+  drop: "DROP SET",
+  failure: "ATÉ A FALHA",
 };
 
 // Teto de espera pelo resultado do registro de série antes de desistir de
@@ -406,7 +409,7 @@ export default function SessionView({
         new Set(
           exercise.series
             .map((s, idx) => ({ type: s.type, order: program ? (s.order ?? idx + 1) : idx + 1 }))
-            .filter((s) => s.type === "working")
+            .filter((s) => isWorkSet(s.type))
             .map((s) => s.order),
         ),
       );

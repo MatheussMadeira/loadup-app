@@ -11,17 +11,8 @@ export const DAY_LABEL: Record<DayOfWeek, string> = {
   sunday: strings.trainingPlan.sunday,
 };
 
-export const SERIES_LABEL: Record<SeriesType, string> = {
-  "warm-up": strings.exercises.seriesType["warm-up"],
-  adjustment: strings.exercises.seriesType.adjustment,
-  working: strings.exercises.seriesType.working,
-};
-
-export const SERIES_COLOR: Record<SeriesType, { bg: string; text: string }> = {
-  "warm-up": { bg: "#E3F2FD", text: "#0D47A1" },
-  adjustment: { bg: "#FFF3E0", text: "#E65100" },
-  working: { bg: "#EDE7F6", text: "#4A148C" },
-};
+export { SERIES_LABEL } from "@/lib/seriesTypes";
+export { SERIES_COLOR } from "../../train/utils";
 
 export const VALID_DAYS: DayOfWeek[] = [
   "monday",

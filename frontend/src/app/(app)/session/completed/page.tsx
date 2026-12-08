@@ -1,5 +1,6 @@
 "use client";
 
+import { isWorkSet } from "@/lib/seriesTypes";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -111,7 +112,7 @@ export default function CompletedWorkoutPage() {
         // Série de tempo/distância não tem carga para o ranking do card.
         const loaded = ex.records.filter((r) => r.weight !== undefined && r.repsCompleted !== undefined);
         if (loaded.length === 0) return null;
-        const working = loaded.filter((r) => r.seriesType === "working");
+        const working = loaded.filter((r) => isWorkSet(r.seriesType));
         const pool = working.length > 0 ? working : loaded;
         const best = pool.reduce(
           (b, r) => ((r.weight ?? 0) > (b.weight ?? 0) ? r : b),
@@ -143,9 +144,11 @@ export default function CompletedWorkoutPage() {
   const isLoading = session.isLoading || sheet.isLoading;
 
   const SERIES_TYPE_LABEL: Record<string, string> = {
-    working: "TRABALHO",
-    "warm-up": "AQUECIMENTO",
-    adjustment: "ADAPTAÇÃO",
+    warmup: "AQUECIMENTO",
+    adaptation: "ADAPTAÇÃO",
+    work: "TRABALHO",
+    drop: "DROP SET",
+    failure: "ATÉ A FALHA",
   };
 
   if (isLoading) {

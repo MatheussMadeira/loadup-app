@@ -1,5 +1,6 @@
 "use client";
 
+import { SERIES_SHORT, SERIES_TYPES as ALL_SERIES_TYPES } from "@/lib/seriesTypes";
 import { useEffect, useState } from "react";
 import { Timer } from "lucide-react";
 import styled from "styled-components";
@@ -27,7 +28,7 @@ const MUSCLE_GROUPS: MuscleGroup[] = [
   "Glúteo",
 ];
 
-const SERIES_TYPES: SeriesType[] = ["warm-up", "adjustment", "working"];
+const SERIES_TYPES: readonly SeriesType[] = ALL_SERIES_TYPES;
 
 interface EditExerciseModalProps {
   isOpen: boolean;
@@ -66,7 +67,7 @@ export default function EditExerciseModal({
   };
 
   const handleAddSeries = () => {
-    setSeriesList((prev) => [...prev, { type: "working", repsMin: 8, repsMax: 12 }]);
+    setSeriesList((prev) => [...prev, { type: "work", repsMin: 8, repsMax: 12 }]);
   };
 
   const handleRemoveSeries = (index: number) => {
@@ -194,7 +195,7 @@ export default function EditExerciseModal({
                         $active={series.type === t}
                         onClick={() => handleSeriesChange(index, "type", t)}
                       >
-                        {strings.exercises.seriesType[t]}
+                        {SERIES_SHORT[t]}
                       </StyledSegmentBtn>
                     ))}
                   </StyledSegmented>

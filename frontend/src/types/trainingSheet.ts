@@ -9,7 +9,8 @@ export type DayOfWeek =
 
 export type DayType = "training" | "rest";
 
-export type SeriesType = "warm-up" | "adjustment" | "working";
+/** Tipos de série da API (fase 2e). */
+export type SeriesType = "warmup" | "adaptation" | "work" | "drop" | "failure";
 
 export type MuscleGroup =
   | "Peito"

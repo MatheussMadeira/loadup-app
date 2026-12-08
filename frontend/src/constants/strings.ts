@@ -145,9 +145,11 @@ export const strings = {
     deleteConfirmBody: (name: string) =>
       `"${name}" será removido permanentemente do dia de treino.`,
     seriesType: {
-      "warm-up": "Aquecimento",
-      adjustment: "Adaptação",
-      working: "Trabalho",
+      warmup: "Aquecimento",
+      adaptation: "Adaptação",
+      work: "Trabalho",
+      drop: "Drop set",
+      failure: "Até a falha",
     },
     muscleGroups: {
       Peito: "Peito",

@@ -61,9 +61,11 @@ import {
 } from "./styles";
 
 const SERIES_TYPE_LABEL: Record<SeriesType, string> = {
-  working: "TRABALHO",
-  "warm-up": "AQUECIMENTO",
-  adjustment: "ADAPTAÇÃO",
+  warmup: "AQUECIMENTO",
+  adaptation: "ADAPTAÇÃO",
+  work: "TRABALHO",
+  drop: "DROP SET",
+  failure: "ATÉ A FALHA",
 };
 
 const EDIT_QUEUED =
