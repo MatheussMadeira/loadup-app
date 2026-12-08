@@ -10,6 +10,8 @@ import { isLoadSet } from '../training-session/schemas/session-record.schema';
 import { PlateauAnalyzer, PlateauAnalysisResult, SessionSnapshot } from './plateau.analyzer';
 import { PlateauAlertItemDto, ExercisePlateauStatusDto } from './dto/plateau-alert.dto';
 import { toObjectId } from '../common/utils/object-id.util';
+import { exerciseKey, exerciseRef, isSameExercise } from '../common/utils/exercise-match.util';
+import { Types } from 'mongoose';
 
 // Sugestões padrão para quando não houver sugestão gerada
 const DEFAULT_SUGGESTIONS = [
@@ -70,11 +72,17 @@ export class PlateauService {
   async checkExerciseOnRecord(
     userId: string,
     exerciseName: string,
+    exerciseId: Types.ObjectId | null = null,
   ): Promise<PlateauAlertItemDto | null> {
+    // Fase 2: a série é do exercício pelo id ou, sem id, pelo nome.
+    const ref = exerciseRef(exerciseId, exerciseName);
     const sessions = await this.sessionModel
       .find({
         userId: toObjectId(userId),
-        'records.exerciseName': exerciseName,
+        $or: [
+          ...(exerciseId ? [{ 'records.exerciseId': exerciseId }] : []),
+          { 'records.exerciseName': exerciseName },
+        ],
         'records.seriesType': 'working',
       })
       .sort({ date: -1 })
@@ -85,9 +93,11 @@ export class PlateauService {
     const snapshots: SessionSnapshot[] = [];
     for (const session of sessions) {
       for (const record of session.records ?? []) {
-        if (record.seriesType !== 'working' || record.exerciseName !== exerciseName) continue;
+        if (record.seriesType !== 'working' || !isSameExercise(record, ref)) continue;
         if (!isLoadSet(record)) continue;
         snapshots.push({
+          // Um ponto por sessão do mesmo exercício, com o nome desta vez.
+          key: 'this',
           exerciseName: record.exerciseName,
           dayOfWeek: session.dayOfWeek,
           date: session.date,
@@ -154,6 +164,7 @@ export class PlateauService {
       for (const record of session.records ?? []) {
         if (record.seriesType !== 'working' || !isLoadSet(record)) continue;
         snapshots.push({
+          key: exerciseKey(record),
           exerciseName: record.exerciseName,
           dayOfWeek: session.dayOfWeek,
           date: session.date,

@@ -18,6 +18,8 @@ import {
 } from '../common/utils/timezone.util';
 import { toObjectId } from '../common/utils/object-id.util';
 import { escapeRegex } from '../common/utils/regex.util';
+import { exerciseRef, ExerciseRef, isSameExercise } from '../common/utils/exercise-match.util';
+import { ExerciseCatalogService } from '../exercise-catalog/exercise-catalog.service';
 
 type SetLike = { weight: number; repsCompleted: number };
 
@@ -35,7 +37,19 @@ export class ProgressionService {
     private readonly trainingSessionModel: Model<TrainingSessionDocument>,
     @InjectModel(TrainingSheet.name)
     private readonly trainingSheetModel: Model<TrainingSheetDocument>,
+    private readonly exerciseCatalog: ExerciseCatalogService,
   ) {}
+
+  /** Fase 2: o exercício pelo id resolvido do nome, com o nome como reserva. */
+  private async refFor(userId: string, exerciseName: string): Promise<ExerciseRef> {
+    return exerciseRef(await this.exerciseCatalog.resolveId(userId, exerciseName), exerciseName);
+  }
+
+  /** Filtro Mongo: séries com este exerciseId ou, sem id, com este nome. */
+  private recordMatch(ref: ExerciseRef, exerciseName: string) {
+    const byName = { exerciseName: exerciseNameRegex(exerciseName) };
+    return ref.id ? { $or: [{ exerciseId: ref.id }, byName] } : byName;
+  }
 
   private normalizeLabel(label: string) {
     return label.trim().toLowerCase();
@@ -81,6 +95,7 @@ export class ProgressionService {
     dateTo?: string,
   ) {
     const normalizedName = this.normalizeLabel(exerciseName);
+    const ref = await this.refFor(userId, exerciseName);
     const query: any = { userId: toObjectId(userId), status: { $ne: 'skipped' } };
     if (dateFrom) {
       query.date = { ...query.date, $gte: parseSaoPauloDay(dateFrom, 'dateFrom') };
@@ -98,7 +113,7 @@ export class ProgressionService {
     sessions.forEach((session) => {
       session.records
         .filter(isLoadSet)
-        .filter((record) => this.normalizeLabel(record.exerciseName) === normalizedName)
+        .filter((record) => isSameExercise(record, ref))
         .forEach((record) => {
           matched.push({
             sessionDate: formatISO(session.date),
@@ -239,7 +254,7 @@ export class ProgressionService {
     if (!Number.isInteger(limit) || limit < 1 || limit > 365) {
       throw new BadRequestException('limit deve ser um inteiro entre 1 e 365');
     }
-    const normalizedName = this.normalizeLabel(exerciseName);
+    const ref = await this.refFor(userId, exerciseName);
     // M6: o limit vale para as sessões em que ESTE exercício aparece (e do
     // tipo pedido). Antes cortava as últimas N sessões de qualquer treino, e
     // um exercício feito uma vez por semana sumia do gráfico.
@@ -249,7 +264,7 @@ export class ProgressionService {
         status: 'completed',
         records: {
           $elemMatch: {
-            exerciseName: exerciseNameRegex(exerciseName),
+            ...this.recordMatch(ref, exerciseName),
             ...(seriesType ? { seriesType } : {}),
           },
         },
@@ -261,7 +276,7 @@ export class ProgressionService {
       .flatMap((session) =>
         session.records
           .filter((record) => {
-            const matchesName = this.normalizeLabel(record.exerciseName) === normalizedName;
+            const matchesName = isSameExercise(record, ref);
             const matchesType = seriesType ? record.seriesType === seriesType : true;
             return matchesName && matchesType;
           })

@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ProgressionController } from './progression.controller';
 import { ProgressionService } from './progression.service';
+import { HistoryService } from './history.service';
+import { ExerciseCatalogModule } from '../exercise-catalog/exercise-catalog.module';
+import { Activity, ActivitySchema } from '../program/activity.schema';
 import {
   TrainingSession,
   TrainingSessionSchema,
@@ -13,12 +16,15 @@ import {
 
 @Module({
   imports: [
+    ExerciseCatalogModule,
     MongooseModule.forFeature([
       { name: TrainingSession.name, schema: TrainingSessionSchema },
       { name: TrainingSheet.name, schema: TrainingSheetSchema },
+      { name: Activity.name, schema: ActivitySchema },
     ]),
   ],
   controllers: [ProgressionController],
-  providers: [ProgressionService],
+  providers: [ProgressionService, HistoryService],
+  exports: [ProgressionService, HistoryService],
 })
 export class ProgressionModule {}

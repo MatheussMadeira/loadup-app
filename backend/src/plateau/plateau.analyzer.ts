@@ -3,6 +3,11 @@ import { pickSuggestion } from './constants/suggestions';
 
 export interface SessionSnapshot {
   exerciseName: string;
+  /**
+   * Agrupamento por exercício (fase 2): o exerciseId quando existe, senão o
+   * nome normalizado. Sem key, agrupa pelo nome exato, como antes.
+   */
+  key?: string;
   dayOfWeek: string;
   date: Date;
   weight: number;
@@ -46,14 +51,15 @@ export class PlateauAnalyzer {
 
     for (const snap of snapshots) {
       if (snap.weight == null || snap.reps == null) continue;
-      const existing = exerciseMap.get(snap.exerciseName) ?? [];
+      const key = snap.key ?? snap.exerciseName;
+      const existing = exerciseMap.get(key) ?? [];
       existing.push(snap);
-      exerciseMap.set(snap.exerciseName, existing);
+      exerciseMap.set(key, existing);
     }
 
     const results: PlateauAnalysisResult[] = [];
 
-    for (const [exerciseName, sets] of exerciseMap) {
+    for (const sets of exerciseMap.values()) {
       // I18: um ponto por sessão. Antes cada série contava como uma sessão, e
       // as 4 séries iguais de um mesmo treino (o 4x5 que o plano pede) já
       // davam "platô" no primeiro dia.
@@ -62,6 +68,8 @@ export class PlateauAnalyzer {
 
       const tuples = entries.map((e) => ({ weight: e.weight, reps: e.reps }));
       const dayOfWeek = entries[0].dayOfWeek;
+      // O nome mais recente identifica o alerta (é o que o usuário vê hoje).
+      const exerciseName = entries[0].exerciseName;
 
       let consecutiveCount = 1;
       while (
