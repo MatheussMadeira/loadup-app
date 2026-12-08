@@ -58,9 +58,9 @@ export class HistoryService {
   private range(from?: string, to?: string) {
     const end = to ? parseSaoPauloDay(to, 'to') : getSaoPauloStartOfDayUtc(new Date());
     const start = from ? parseSaoPauloDay(from, 'from') : addSaoPauloDays(end, -(DEFAULT_RANGE_DAYS - 1));
-    if (start > end) throw new BadRequestException('from deve ser antes de to');
+    if (start > end) throw new BadRequestException({ message: 'from deve ser antes de to', code: 'INVALID_RANGE' });
     if ((end.getTime() - start.getTime()) / 86_400_000 > MAX_RANGE_DAYS) {
-      throw new BadRequestException(`Intervalo máximo de ${MAX_RANGE_DAYS} dias`);
+      throw new BadRequestException({ message: `Intervalo máximo de ${MAX_RANGE_DAYS} dias`, code: 'INVALID_RANGE' });
     }
     return { start, end };
   }
