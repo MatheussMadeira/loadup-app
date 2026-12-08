@@ -1,12 +1,10 @@
-import { INestApplication, Logger, ValidationPipe } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 
-const DEFAULT_CORS_ORIGINS = ['http://localhost:3001'];
-
 /**
- * CORS_ORIGINS: lista separada por vírgula. Aceita origem exata
- * (https://loadup.vercel.app) ou com `*` para previews da Vercel
+ * CORS_ORIGINS: lista separada por vírgula, obrigatória (validateEnv). Aceita
+ * origem exata (https://loadup.vercel.app) ou com `*` para previews da Vercel
  * (https://loadup-*.vercel.app). Barra final é ignorada.
  */
 export function parseCorsOrigins(raw: string | undefined): (string | RegExp)[] {
@@ -15,14 +13,7 @@ export function parseCorsOrigins(raw: string | undefined): (string | RegExp)[] {
     .map((entry) => entry.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
-  const list = entries.length ? entries : DEFAULT_CORS_ORIGINS;
-  if (!entries.length) {
-    new Logger('CORS').warn(
-      `CORS_ORIGINS não definida; liberando só ${DEFAULT_CORS_ORIGINS.join(', ')}`,
-    );
-  }
-
-  return list.map((entry) => {
+  return entries.map((entry) => {
     if (!entry.includes('*')) return entry;
     const escaped = entry.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^.]*');
     return new RegExp(`^${escaped}$`);

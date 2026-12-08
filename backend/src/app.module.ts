@@ -12,6 +12,7 @@ import { ExercisesModule } from './exercises/exercises.module';
 import { ExercisesApiModule } from './exercises-api/exercises-api.module';
 import { PlateauModule } from './plateau/plateau.module';
 import { databaseConfig } from './config/database.config';
+import { validateEnv } from './config/env.validation';
 import { FriendshipModule } from './friendship/friendship.module';
 import { NotificationModule } from './notification/notification.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -25,6 +26,8 @@ import { HealthController } from './health/health.controller';
       // Nos testes o ambiente vem só de test/setup-env.ts: o .env local aponta
       // para o Atlas de produção e nunca pode ser carregado pelo Jest.
       ignoreEnvFile: process.env.NODE_ENV === 'test',
+      // Sem JWT_SECRET, MONGODB_URI e CORS_ORIGINS válidos a API não sobe.
+      validate: validateEnv,
     }),
     EventEmitterModule.forRoot(),
     MongooseModule.forRootAsync({
