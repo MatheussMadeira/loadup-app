@@ -2,45 +2,67 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, ClipboardList, Dumbbell, User } from "lucide-react";
 import styled from "styled-components";
-import { useUnreadCount } from "@/hooks/useNotification";
-import { useRouter } from "next/navigation";
-import { strings } from "@/constants/strings";
 
-const tabs = [
-  { href: "/home", label: strings.nav.home, Icon: Home },
-  {
-    href: "/training-plan",
-    label: strings.nav.trainingPlan,
-    Icon: ClipboardList,
-  },
-  { href: "/train", label: strings.nav.workout, Icon: Dumbbell },
-  { href: "/progress", label: strings.nav.progression, Icon: User },
-] as const;
+import { activeTab, isWorkoutMode, NAV_TABS } from "@/lib/navigation";
 
+function TabIcon({ href }: { href: string }) {
+  const common = {
+    width: 22,
+    height: 22,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  switch (href) {
+    case "/home":
+      return (
+        <svg {...common}>
+          <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
+        </svg>
+      );
+    case "/queue":
+      return (
+        <svg {...common}>
+          <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
+        </svg>
+      );
+    case "/progress":
+      return (
+        <svg {...common}>
+          <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21a8 8 0 0 1 16 0" />
+        </svg>
+      );
+  }
+}
+
+/**
+ * Barra de vidro flutuante (SPEC): 24 px do fundo, 16 px das laterais,
+ * 68 px de altura. Some no modo treino.
+ */
 export default function BottomNavBar() {
   const pathname = usePathname();
-  const { data: unreadData } = useUnreadCount();
-  const unreadCount = unreadData?.count ?? 0;
+  if (isWorkoutMode(pathname)) return null;
+  const current = activeTab(pathname);
   return (
-    <StyledNav>
-      {tabs.map((tab) => {
-        const isActive =
-          pathname === tab.href || pathname.startsWith(tab.href + "/");
+    <StyledNav aria-label="Navegação principal" className="lu-glass">
+      {NAV_TABS.map((tab) => {
+        const active = current === tab.href;
         return (
-          <StyledTab key={tab.href} href={tab.href} $active={isActive}>
-            <IconWrapper $active={isActive}>
-              <tab.Icon
-                size={22}
-                color="currentColor"
-                strokeWidth={isActive ? 2.5 : 1.8}
-              />
-              {tab.href === "/home" && unreadCount > 0 && (
-                <NotifBadge>{unreadCount > 9 ? "9+" : unreadCount}</NotifBadge>
-              )}
-            </IconWrapper>
-            <StyledLabel $active={isActive}>{tab.label}</StyledLabel>
+          <StyledTab key={tab.href} href={tab.href} aria-current={active ? "page" : undefined} $active={active}>
+            <TabIcon href={tab.href} />
+            <span>{tab.label}</span>
           </StyledTab>
         );
       })}
@@ -48,97 +70,45 @@ export default function BottomNavBar() {
   );
 }
 
-// A altura vem de --bottom-nav-height (globalStyles) e e a mesma medida que
-// todo elemento flutuante usa como piso, entao nao existe mais chute de
-// "quantos px a nav ocupa" espalhado pelas telas.
 const StyledNav = styled.nav`
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: var(--bottom-nav-height);
-  display: flex;
-  justify-content: space-around;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--safe-bottom) + 24px);
+  height: 68px;
+  max-width: 528px;
+  margin: 0 auto;
+  border-radius: var(--lu-radius-pill);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
-  padding: 0 ${({ theme }) => theme.spacing.sm};
-  padding-bottom: ${({ theme }) => theme.spacing.xs};
-  background-color: ${({ theme }) => theme.colors.glassOverlay};
-  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  /* Mantem a barra na propria camada composta: no WebKit isso evita o
-     repaint atrasado que fazia a barra "grudar" no meio da tela. */
-  transform: translateZ(0);
-  -webkit-transform: translateZ(0);
-  will-change: transform;
+  padding: 0 6px;
   z-index: 100;
+  transform: translateZ(0);
 `;
 
 const StyledTab = styled(Link)<{ $active: boolean }>`
+  height: 56px;
+  margin: 0 2px;
+  border-radius: var(--lu-radius-pill);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  flex: 1;
-  height: 100%;
-  min-width: 64px;
-  max-width: 96px;
-  padding: 0;
-  border-radius: ${({ theme }) => theme.borderRadius.pill};
-  background-color: ${({ theme, $active }) =>
-    $active ? "transparent" : "transparent"};
-  color: ${({ theme, $active }) =>
-    $active ? theme.colors.primary : theme.colors.onSurfaceMuted};
+  gap: 3px;
   text-decoration: none;
+  color: ${({ $active }) => ($active ? "var(--lu-on-brand)" : "var(--lu-text-2)")};
+  background: ${({ $active }) => ($active ? "var(--lu-brand)" : "transparent")};
+  font-family: var(--lu-font-body);
+  font-size: var(--lu-text-nav, 11px);
+  font-weight: 600;
   transition:
-    background-color 0.25s ease,
-    color 0.25s ease,
-    transform 0.2s ease;
+    background var(--lu-dur-tap) var(--lu-ease),
+    color var(--lu-dur-tap) var(--lu-ease);
+  -webkit-tap-highlight-color: transparent;
 
-  &:hover {
-    transform: translateY(-1px);
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand-text);
+    outline-offset: 2px;
   }
-`;
-
-const IconWrapper = styled.div<{ $active: boolean }>`
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background-color: ${({ theme, $active }) =>
-    $active ? theme.colors.primaryContainer : theme.colors.surface};
-  color: ${({ theme, $active }) =>
-    $active ? theme.colors.primary : theme.colors.onSurfaceMuted};
-  transition:
-    background-color 0.25s ease,
-    color 0.25s ease;
-`;
-
-const StyledLabel = styled.span<{ $active: boolean }>`
-  font-size: ${({ theme }) => theme.typography.labelSmall.fontSize};
-  font-weight: ${({ theme }) => theme.typography.labelSmall.fontWeight};
-  line-height: 1.2;
-  color: inherit;
-`;
-const NotifBadge = styled.span`
-  position: absolute;
-  top: 0px;
-  right: 0px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #ef4444;
-  color: #ffffff;
-  font-family: var(--font-inter), sans-serif;
-  font-size: 9px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
 `;

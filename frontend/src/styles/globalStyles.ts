@@ -55,7 +55,8 @@ export const GlobalStyles = createGlobalStyle`
        parcialmente cobertos pela navegacao. */
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
-    --bottom-nav-content-height: 62px;
+    /* Fase R: barra flutuante de 68 px a 24 px do fundo. */
+    --bottom-nav-content-height: 92px;
     --bottom-nav-height: calc(
       var(--bottom-nav-content-height) + var(--safe-bottom)
     );

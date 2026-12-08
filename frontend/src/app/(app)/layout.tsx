@@ -17,6 +17,7 @@ import { toast, Toaster } from "sonner";
 
 import { setWakeUpNotifier } from "@/lib/apiClient";
 import { useTheme } from "@/styles/ThemeProvider";
+import { isWorkoutMode } from "@/lib/navigation";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -75,7 +76,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <RestAlertsProvider>
       <RestTimerProvider>
         <StyledWrapper>
-          <StyledContent id="app-scroll" ref={scrollRef}>
+          <StyledContent id="app-scroll" ref={scrollRef} $workout={isWorkoutMode(pathname)}>
             {children}
           </StyledContent>
           <OfflineSyncBadge hidden={pathname.startsWith("/train")} />
@@ -86,10 +87,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             position="top-center"
             toastOptions={{
               style: {
-                background: "#1E293B",
-                color: "#F8FAFC",
-                border: "1px solid rgba(255,255,255,0.08)",
-                fontFamily: "var(--font-inter)",
+                background: "var(--lu-surface-2)",
+                color: "var(--lu-text)",
+                border: "1px solid var(--lu-line)",
+                borderRadius: "14px",
+                fontFamily: "var(--lu-font-body)",
                 fontSize: "14px",
               },
             }}
@@ -134,7 +136,7 @@ const StyledWrapper = styled.div`
   overflow: hidden;
 `;
 
-const StyledContent = styled.div`
+const StyledContent = styled.div<{ $workout: boolean }>`
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -143,6 +145,7 @@ const StyledContent = styled.div`
   overscroll-behavior-y: contain;
   scroll-behavior: smooth;
   padding-top: calc(var(--safe-top) + 10px);
-  /* Espaco pro conteudo rolar por baixo da barra inferior sem ficar coberto. */
-  padding-bottom: var(--bottom-nav-height);
+  /* O conteúdo rola por baixo da barra flutuante (SPEC: ≥ 110 px); no modo
+     treino a barra some e cada tela cuida do próprio rodapé. */
+  padding-bottom: ${({ $workout }) => ($workout ? "0px" : "calc(var(--bottom-nav-height) + 20px)")};
 `;

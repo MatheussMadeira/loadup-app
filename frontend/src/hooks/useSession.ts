@@ -330,6 +330,10 @@ export function useCompleteSession(sessionId: string) {
     onSuccess: (outcome, variables) => {
       if (outcome.kind === "done") {
         qc.setQueryData(TODAY_KEY, outcome.data.session);
+        // Fila, semana, ciclo, histórico e progresso mudam com o treino feito.
+        void qc.invalidateQueries({ queryKey: ["program"], refetchType: "inactive" });
+        void qc.invalidateQueries({ queryKey: ["history"], refetchType: "inactive" });
+        void qc.invalidateQueries({ queryKey: ["progress"], refetchType: "inactive" });
         return;
       }
       qc.setQueryData<TrainingSession>(TODAY_KEY, (current) =>
