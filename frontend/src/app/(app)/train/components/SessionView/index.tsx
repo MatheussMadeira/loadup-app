@@ -13,6 +13,7 @@ import { chartLastWeight } from "@/lib/chartLastWeight";
 import { isLocalSessionId } from "@/lib/localSession";
 import { executionOrder } from "@/lib/program";
 import { SessionHasRejectedRecordsError } from "@/lib/recordQueue";
+import { notificationService } from "@/services/notificationService";
 import { programService } from "@/services/programService";
 
 import { strings } from "@/constants/strings";
@@ -431,10 +432,24 @@ export default function SessionView({
     });
   }, [router]);
 
+  // O alerta também foi para o sino (para quando a conclusão sai da fila sem
+  // ninguém na tela). Visto aqui, a notificação já está lida.
+  const markAlertSeen = useCallback(
+    (alert: RepRangeAlert | undefined) => {
+      if (!alert?.notificationId) return;
+      notificationService
+        .markAsRead(alert.notificationId)
+        .then(() => queryClient.invalidateQueries({ queryKey: ["notifications"] }))
+        .catch(() => {});
+    },
+    [queryClient],
+  );
+
   const handleAlertConfirm = useCallback(
     async (newWeight: number) => {
       const alert = endOfSessionAlerts[0];
       if (!alert) return;
+      markAlertSeen(alert);
 
       const exercise = exercises.find((ex) => ex.name === alert.exerciseName);
       if (exercise) {
@@ -445,12 +460,13 @@ export default function SessionView({
 
       advanceEndOfSessionQueue();
     },
-    [endOfSessionAlerts, exercises, saveSuggestedWeight, advanceEndOfSessionQueue],
+    [endOfSessionAlerts, exercises, saveSuggestedWeight, advanceEndOfSessionQueue, markAlertSeen],
   );
 
   const handleAlertDismiss = useCallback(() => {
+    markAlertSeen(endOfSessionAlerts[0]);
     advanceEndOfSessionQueue();
-  }, [advanceEndOfSessionQueue]);
+  }, [advanceEndOfSessionQueue, endOfSessionAlerts, markAlertSeen]);
 
   const resolveLastWeight = useCallback(
     async (

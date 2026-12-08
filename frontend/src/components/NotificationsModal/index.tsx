@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { TrendingUp } from "lucide-react";
 import { toast } from "sonner";
+
+import { notificationText } from "@/lib/notificationText";
 
 import {
   useNotifications,
@@ -41,7 +44,7 @@ interface NotificationsModalProps {
   onClose: () => void;
 }
 
-function getInitials(name: string) {
+function getInitials(name = "") {
   return name
     .split(" ")
     .map((s) => s[0])
@@ -150,13 +153,21 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
                   $unread={!notif.read}
                   onClick={() => !notif.read && markAsRead.mutate(notif._id)}
                 >
-                  <NotifAvatar>{getInitials(notif.fromUserName)}</NotifAvatar>
+                  <NotifAvatar>
+                    {notif.type === "rep_range" ? (
+                      <TrendingUp size={18} aria-hidden />
+                    ) : (
+                      getInitials(notif.fromUserName)
+                    )}
+                  </NotifAvatar>
                   <NotifContent>
                     <NotifText>
-                      <NotifName>{notif.fromUserName}</NotifName>{" "}
-                      {notif.type === "friend_request"
-                        ? "enviou um pedido de amizade"
-                        : "aceitou seu pedido de amizade"}
+                      {notif.fromUserName && (
+                        <>
+                          <NotifName>{notif.fromUserName}</NotifName>{" "}
+                        </>
+                      )}
+                      {notificationText(notif)}
                     </NotifText>
                     <NotifTime>{timeAgo(notif.createdAt)}</NotifTime>
                     <NotifActions>

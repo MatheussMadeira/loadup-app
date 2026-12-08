@@ -45,6 +45,7 @@ export const strings = {
     statWeekUnit: "concluídos",
     statTotal: "Total",
     statDays: "dias",
+    statWeeks: "sem.",
     statSessions: "sessões",
     todayIsRest: "Hoje é dia de descanso",
     completedBadge: "Concluído",

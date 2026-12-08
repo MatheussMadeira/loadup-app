@@ -34,6 +34,9 @@ export interface ProgressionSummary {
   workoutStreak: {
     currentDays: number;
     longestStreak: number;
+    /** M5: semanas seguidas com treino (segunda a domingo). */
+    currentWeeks?: number;
+    longestWeeks?: number;
   };
   topExercises: {
     name: string;
