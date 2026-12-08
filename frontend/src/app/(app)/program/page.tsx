@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, ListPlus, Minus, Plus, Star, X } from "lucide-react";
 import { toast } from "sonner";
 
+import Modal from "@/components/Modal";
 import PageTransition from "@/components/PageTransition";
+import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { useProgram, useSetProgramActive, useUpsertProgram, useWorkouts } from "@/hooks/useProgram";
 import { useCreateWorkout, useWorkoutsFromSheet } from "@/hooks/useWorkoutEditor";
 import { todayIso } from "@/lib/formatDate";
@@ -92,6 +94,8 @@ export default function ProgramSettingsPage() {
   const fromSheet = useWorkoutsFromSheet();
 
   const [form, setForm] = useState<ProgramForm | null>(null);
+  // O que está salvo (ou o formulário vazio, sem programa): base para saber se há mudanças.
+  const [baseline, setBaseline] = useState<ProgramForm | null>(null);
   // Sem programa salvo: ligar a chave só abre o formulário; ativa ao salvar.
   const [draftOn, setDraftOn] = useState(false);
   const [newName, setNewName] = useState("");
@@ -99,7 +103,11 @@ export default function ProgramSettingsPage() {
   const [rule, setRule] = useState({ a: "", b: "", hours: String(DEFAULT_RULE_HOURS) });
 
   useEffect(() => {
-    if (program.isSuccess && form === null) setForm(formFromProgram(program.data, todayIso()));
+    if (program.isSuccess && form === null) {
+      const initial = formFromProgram(program.data, todayIso());
+      setForm(initial);
+      setBaseline(initial);
+    }
   }, [program.isSuccess, program.data, form]);
 
   const byId = useMemo(() => new Map((workouts.data ?? []).map((w) => [w._id, w])), [workouts.data]);
@@ -107,7 +115,8 @@ export default function ProgramSettingsPage() {
   const existing = program.data ?? null;
   const isOn = existing ? existing.active : draftOn;
   const error = form ? validateForm(form) : null;
-  const dirty = !!form && (!existing || !sameForm(form, formFromProgram(existing, todayIso())));
+  const dirty = !!form && !!baseline && !sameForm(form, baseline);
+  const guard = useLeaveGuard(dirty);
   const busy = upsert.isPending || setActive.isPending;
 
   const update = (patch: Partial<ProgramForm> | ((f: ProgramForm) => ProgramForm)) =>
@@ -132,18 +141,30 @@ export default function ProgramSettingsPage() {
       onSuccess: (saved) => {
         toast.success("Programa salvo.");
         setDraftOn(false);
-        setForm(formFromProgram(saved, todayIso()));
+        const fresh = formFromProgram(saved, todayIso());
+        setForm(fresh);
+        setBaseline(fresh);
         then?.();
       },
       onError: (e) => toast.error(e.message || "Não foi possível salvar o programa."),
     });
   };
 
-  /** Abre o editor do treino. Com o programa já salvo, salva antes as mudanças pendentes. */
-  const openWorkout = (id: string) => {
-    const go = () => router.push(`/program/workouts/${id}`);
-    if (existing && dirty && !error) save(go);
-    else go();
+  /** Abre o editor do treino; com alterações pendentes, pergunta antes (Salvar / Descartar). */
+  const openWorkout = (id: string) => guard.requestLeave(() => router.push(`/program/workouts/${id}`));
+
+  const saveAndLeave = () => {
+    if (error) {
+      toast.error(error);
+      guard.stay();
+      return;
+    }
+    save(guard.leave);
+  };
+
+  const discardAndLeave = () => {
+    guard.leave();
+    if (baseline) setForm(baseline);
   };
 
   const handleCreate = () => {
@@ -190,7 +211,7 @@ export default function ProgramSettingsPage() {
     <PageTransition>
       <StyledPage>
         <StyledHeader>
-          <StyledBackBtn onClick={() => router.back()} aria-label="Voltar">
+          <StyledBackBtn onClick={() => guard.requestLeave(() => router.back())} aria-label="Voltar">
             <ArrowLeft size={20} />
           </StyledBackBtn>
           <StyledTitle>Modo programa</StyledTitle>
@@ -493,7 +514,7 @@ export default function ProgramSettingsPage() {
 
               <StyledSaveBar>
                 {error && form.rotation.length > 0 && <StyledError>{error}</StyledError>}
-                <StyledPrimaryBtn type="button" disabled={!!error || busy || !dirty} onClick={() => save()}>
+                <StyledPrimaryBtn type="button" disabled={!!error || busy || (!!existing && !dirty)} onClick={() => save()}>
                   {upsert.isPending
                     ? "Salvando..."
                     : !existing
@@ -507,6 +528,22 @@ export default function ProgramSettingsPage() {
           )}
         </StyledBody>
       </StyledPage>
+
+      <Modal isOpen={guard.pending} onClose={guard.stay} title="Alterações não salvas">
+        <StyledHint>Você tem alterações não salvas.</StyledHint>
+        {error && <StyledError>{error}</StyledError>}
+        <StyledPrimaryBtn type="button" disabled={busy || !!error} onClick={saveAndLeave}>
+          {upsert.isPending ? "Salvando..." : existing ? "Salvar" : "Salvar e ativar"}
+        </StyledPrimaryBtn>
+        <StyledChips>
+          <StyledChip type="button" disabled={busy} onClick={discardAndLeave}>
+            Descartar
+          </StyledChip>
+          <StyledChip type="button" onClick={guard.stay}>
+            Continuar editando
+          </StyledChip>
+        </StyledChips>
+      </Modal>
     </PageTransition>
   );
 }
