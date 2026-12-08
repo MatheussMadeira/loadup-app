@@ -181,7 +181,7 @@ describe('Validação e segurança (e2e)', () => {
     const patch = (body: Record<string, unknown>) =>
       http().patch(`/training-sessions/${sessionId}/records/${recordId}`).set(auth()).send(body);
 
-    it.each([[{ weight: -5 }], [{ weight: 0 }], [{ weight: 501 }], [{ repsCompleted: -1 }], [{ restTime: 3601 }], [{ weight: 'pesado' }]])(
+    it.each([[{ weight: -5 }], [{ weight: 501 }], [{ repsCompleted: -1 }], [{ restTime: 3601 }], [{ weight: 'pesado' }]])(
       'recusa %p',
       async (body) => {
         await patch(body).expect(400);

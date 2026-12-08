@@ -10,6 +10,7 @@ import {
   TrainingSession,
   TrainingSessionDocument,
 } from '../training-session/schemas/training-session.schema';
+import { isLoadSet } from '../training-session/schemas/session-record.schema';
 import {
   convertToSaoPauloISOString,
   getSaoPauloStartOfDayUtc,
@@ -96,6 +97,7 @@ export class ProgressionService {
     }> = [];
     sessions.forEach((session) => {
       session.records
+        .filter(isLoadSet)
         .filter((record) => this.normalizeLabel(record.exerciseName) === normalizedName)
         .forEach((record) => {
           matched.push({
@@ -182,6 +184,7 @@ export class ProgressionService {
       { totalRecords: number; latestWeight: number; maxWeight: number }
     >();
     records.forEach(({ record }) => {
+      if (!isLoadSet(record)) return;
       const key = record.exerciseName;
       const existing = topExercisesMap.get(key) || {
         totalRecords: 0,
@@ -262,6 +265,7 @@ export class ProgressionService {
             const matchesType = seriesType ? record.seriesType === seriesType : true;
             return matchesName && matchesType;
           })
+          .filter(isLoadSet)
           .map((record) => ({
             date: formatISO(session.date),
             weight: record.weight,
@@ -322,7 +326,7 @@ export class ProgressionService {
     sessions.forEach((session) => {
       session.records.forEach((record) => {
         const key = record.exerciseName.toLowerCase();
-        if (!exerciseMap.has(key) || record.seriesType !== 'working') return;
+        if (!exerciseMap.has(key) || record.seriesType !== 'working' || !isLoadSet(record)) return;
         const name = exerciseMap.get(key) ?? record.exerciseName;
         const entry = byExercise.get(name) ?? {
           name,

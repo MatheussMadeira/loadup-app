@@ -36,6 +36,20 @@ export class Series {
   /** Peso sugerido acabou de ser ajustado por um alerta de platô, ainda não usado num registro real. */
   @Prop({ required: false, default: false })
   suggestedWeightIsNew?: boolean;
+
+  // Fase 2: alvo de RIR e séries por tempo, distância ou por lado.
+  @Prop({ required: false, min: 0, max: 10 })
+  rirTarget?: number;
+
+  @Prop({ required: false, min: 1, max: 3600 })
+  durationSec?: number;
+
+  @Prop({ required: false, min: 1, max: 50000 })
+  distanceM?: number;
+
+  /** Unilateral: cada série é feita dos dois lados. */
+  @Prop({ required: false, default: false })
+  perSide?: boolean;
 }
 
 export const SeriesSchema = SchemaFactory.createForClass(Series);

@@ -6,6 +6,7 @@ import {
   TrainingSession,
   TrainingSessionDocument,
 } from '../training-session/schemas/training-session.schema';
+import { isLoadSet } from '../training-session/schemas/session-record.schema';
 import { PlateauAnalyzer, PlateauAnalysisResult, SessionSnapshot } from './plateau.analyzer';
 import { PlateauAlertItemDto, ExercisePlateauStatusDto } from './dto/plateau-alert.dto';
 import { toObjectId } from '../common/utils/object-id.util';
@@ -85,6 +86,7 @@ export class PlateauService {
     for (const session of sessions) {
       for (const record of session.records ?? []) {
         if (record.seriesType !== 'working' || record.exerciseName !== exerciseName) continue;
+        if (!isLoadSet(record)) continue;
         snapshots.push({
           exerciseName: record.exerciseName,
           dayOfWeek: session.dayOfWeek,
@@ -150,7 +152,7 @@ export class PlateauService {
     const snapshots: SessionSnapshot[] = [];
     for (const session of sessions) {
       for (const record of session.records ?? []) {
-        if (record.seriesType !== 'working') continue;
+        if (record.seriesType !== 'working' || !isLoadSet(record)) continue;
         snapshots.push({
           exerciseName: record.exerciseName,
           dayOfWeek: session.dayOfWeek,

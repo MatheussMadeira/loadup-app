@@ -10,6 +10,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
 export class RecordSetDto {
@@ -39,16 +40,49 @@ export class RecordSetDto {
   @Max(50)
   seriesOrder: number;
 
+  /**
+   * Carga em kg (0 = peso do corpo). Obrigatória numa série por repetições;
+   * ausente numa série só de tempo ou distância (fase 2).
+   */
+  @ValidateIf((o: RecordSetDto) => o.weight !== undefined || o.repsCompleted !== undefined)
   @IsNumber({ allowNaN: false, allowInfinity: false })
-  @Min(0.5)
+  @Min(0)
   @Max(500)
-  weight: number;
+  weight?: number;
 
-  /** Mesmo teto do repsMax da ficha (200), para nenhuma série prevista ser recusada. */
+  /**
+   * Mesmo teto do repsMax da ficha (200). Obrigatório quando a série não é
+   * de tempo nem de distância.
+   */
+  @ValidateIf(
+    (o: RecordSetDto) =>
+      o.repsCompleted !== undefined || (o.durationSec === undefined && o.distanceM === undefined),
+  )
   @IsInt()
   @Min(0)
   @Max(200)
-  repsCompleted: number;
+  repsCompleted?: number;
+
+  /** Série por tempo, em segundos (fase 2). */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(3600)
+  durationSec?: number;
+
+  /** Série por distância, em metros (fase 2). */
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(1)
+  @Max(50000)
+  distanceM?: number;
+
+  /** Repetições na reserva informadas pelo usuário (fase 2). */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  rirActual?: number;
 
   /** Segundos. Mesmo teto da ficha: descanso longo não pode fazer a série ser recusada. */
   @IsInt()
@@ -63,9 +97,10 @@ export class RecordSetDto {
  * inteiro; o front atual já manda só os três.
  */
 export class UpdateRecordDto {
+  /** 0 = peso do corpo (fase 2), como no POST. */
   @IsOptional()
   @IsNumber({ allowNaN: false, allowInfinity: false })
-  @Min(0.5)
+  @Min(0)
   @Max(500)
   weight?: number;
 

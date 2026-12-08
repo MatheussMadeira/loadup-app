@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { ExercisesService } from '../exercises.service';
 import { SessionCompletedEvent } from '../../training-session/training-session.service';
+import { isLoadSet } from '../../training-session/schemas/session-record.schema';
 
 @Injectable()
 export class ExerciseSuggestionsSyncListener {
@@ -15,7 +16,8 @@ export class ExerciseSuggestionsSyncListener {
       await this.exercisesService.syncSuggestionsFromSession(
         payload.userId,
         payload.dayOfWeek,
-        payload.records,
+        // Sugestões de carga/reps só vêm de séries por carga e repetições.
+        payload.records.filter(isLoadSet),
       );
     } catch (err) {
       this.logger.error(
