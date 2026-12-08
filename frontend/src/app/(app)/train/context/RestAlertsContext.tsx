@@ -11,6 +11,8 @@ import {
   useState,
 } from "react";
 
+import { ensurePushSubscription } from "@/lib/pushSubscription";
+
 const REST_ALERT_SOUND =
   "data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAEAAQARAAIAIgAAABZAAAIAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2" +
   "YyFxaM0O3jlVIlDA+Z7vXupF4fEBCt8v79s20tEhK29v//tHEvFxfG/f///8SAAB";
@@ -82,6 +84,9 @@ export function RestAlertsProvider({ children }: { children: ReactNode }) {
         permission = Notification.permission;
       }
       setNotificationPermission(permission);
+      // I11: assina o push aqui, logo depois da permissão e ainda dentro do
+      // gesto, em vez de esperar o próximo carregamento do app.
+      if (permission === "granted") void ensurePushSubscription();
     }
 
     setAlertsReady(true);
