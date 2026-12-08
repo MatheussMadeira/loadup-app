@@ -16,14 +16,14 @@ export class NotificationsController {
   }
 
   @Post('schedule')
-  schedule(@CurrentUser('id') userId: string, @Body() dto: SchedulePushDto) {
-    this.svc.schedulePush(userId, dto.subscription, dto.delaySeconds);
+  async schedule(@CurrentUser('id') userId: string, @Body() dto: SchedulePushDto) {
+    await this.svc.schedulePush(userId, dto.subscription, dto.delaySeconds);
     return { scheduled: true };
   }
 
   @Post('cancel')
-  cancel(@CurrentUser('id') userId: string, @Body() dto: CancelPushDto) {
-    this.svc.cancelPush(userId, dto.endpoint);
+  async cancel(@CurrentUser('id') userId: string, @Body() dto: CancelPushDto) {
+    await this.svc.cancelPush(userId, dto.endpoint);
     return { cancelled: true };
   }
 }

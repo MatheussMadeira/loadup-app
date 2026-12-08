@@ -133,10 +133,10 @@ describe('Validação e segurança (e2e)', () => {
       await schedule({ subscription: subscription(FCM), delaySeconds: 3600 }).expect(201);
 
       await http().post('/notifications/cancel').set(auth(other.token)).send({ endpoint: FCM }).expect(201);
-      expect(svc.hasPending(FCM)).toBe(true);
+      expect(await svc.hasPending(FCM)).toBe(true);
 
       await http().post('/notifications/cancel').set(auth()).send({ endpoint: FCM }).expect(201);
-      expect(svc.hasPending(FCM)).toBe(false);
+      expect(await svc.hasPending(FCM)).toBe(false);
     });
   });
 
