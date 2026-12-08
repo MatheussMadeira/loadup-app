@@ -1,38 +1,14 @@
 import {
   IsArray,
-  IsIn,
-  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
-  Max,
-  Min,
   ValidateNested,
   ArrayMinSize,
   ArrayMaxSize,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-
-class ExerciseSeriesDto {
-  @IsIn(['warm-up', 'adjustment', 'working'])
-  type: 'warm-up' | 'adjustment' | 'working';
-
-  @IsInt()
-  @Min(1)
-  @Max(200)
-  repsMin: number;
-
-  @IsInt()
-  @Min(1)
-  @Max(200)
-  repsMax: number;
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(3600)
-  restTime?: number;
-}
+import { ExerciseSeriesDto } from './exercise-series.dto';
 
 export class CreateExerciseDto {
   @IsString()
