@@ -36,7 +36,7 @@ export const StyledAvatar = styled.div`
   justify-content: center;
   font-size: 18px;
   font-weight: 700;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   flex-shrink: 0;
   border: 1.5px solid ${({ theme }) => theme.colors.outlineVariant};
 `;
@@ -54,7 +54,7 @@ export const StyledGreetingSmall = styled.span`
 `;
 
 export const StyledGreetingName = styled.span`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: 24px;
   font-weight: 700;
   color: ${({ theme }) => theme.colors.onSurface};

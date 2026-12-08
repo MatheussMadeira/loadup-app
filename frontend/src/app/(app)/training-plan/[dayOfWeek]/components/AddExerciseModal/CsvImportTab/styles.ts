@@ -58,8 +58,8 @@ export const FileInput = styled.input`
 
 export const UploadButton = styled.button`
   padding: 12px ${({ theme }) => theme.spacing.md};
-  background: ${({ theme }) => theme.colors.success};
-  color: #ffffff;
+  background: var(--lu-brand);
+  color: var(--lu-on-brand);
   border: none;
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   font-family: var(--font-barlow), sans-serif;

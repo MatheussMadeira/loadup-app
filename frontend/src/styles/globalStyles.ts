@@ -55,7 +55,8 @@ export const GlobalStyles = createGlobalStyle`
        parcialmente cobertos pela navegacao. */
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
-    --bottom-nav-content-height: 62px;
+    /* Fase R: barra flutuante de 68 px a 24 px do fundo. */
+    --bottom-nav-content-height: 92px;
     --bottom-nav-height: calc(
       var(--bottom-nav-content-height) + var(--safe-bottom)
     );
@@ -89,7 +90,7 @@ export const GlobalStyles = createGlobalStyle`
   }
 
   body {
-    font-family: var(--font-barlow-regular), sans-serif;
+    font-family: var(--lu-font-body);
     font-weight: 400;
     color: ${({ theme }) => theme.colors.onBackground};
     background-color: ${({ theme }) => theme.colors.background};
@@ -104,8 +105,8 @@ export const GlobalStyles = createGlobalStyle`
     touch-action: none;
   }
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
 }
   a {
     color: inherit;
@@ -193,7 +194,7 @@ h1, h2, h3, h4, h5, h6 {
   }
 
   .text-primary {
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
   }
 
   .text-ink {

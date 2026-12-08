@@ -1,5 +1,6 @@
 "use client";
 
+import { SERIES_SHORT, SERIES_TYPES as ALL_SERIES_TYPES } from "@/lib/seriesTypes";
 import { useEffect, useState } from "react";
 import { Timer } from "lucide-react";
 import styled from "styled-components";
@@ -27,7 +28,7 @@ const MUSCLE_GROUPS: MuscleGroup[] = [
   "Glúteo",
 ];
 
-const SERIES_TYPES: SeriesType[] = ["warm-up", "adjustment", "working"];
+const SERIES_TYPES: readonly SeriesType[] = ALL_SERIES_TYPES;
 
 interface EditExerciseModalProps {
   isOpen: boolean;
@@ -66,7 +67,7 @@ export default function EditExerciseModal({
   };
 
   const handleAddSeries = () => {
-    setSeriesList((prev) => [...prev, { type: "working", repsMin: 8, repsMax: 12 }]);
+    setSeriesList((prev) => [...prev, { type: "work", repsMin: 8, repsMax: 12 }]);
   };
 
   const handleRemoveSeries = (index: number) => {
@@ -194,7 +195,7 @@ export default function EditExerciseModal({
                         $active={series.type === t}
                         onClick={() => handleSeriesChange(index, "type", t)}
                       >
-                        {strings.exercises.seriesType[t]}
+                        {SERIES_SHORT[t]}
                       </StyledSegmentBtn>
                     ))}
                   </StyledSegmented>
@@ -439,7 +440,7 @@ const StyledSeriesRestInput = styled.input`
   border-radius: ${({ theme }) => theme.borderRadius.chip};
   font-size: 14px;
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   background: ${({ theme }) => theme.colors.primaryContainer};
   font-family: inherit;
   flex-shrink: 0;
@@ -450,7 +451,7 @@ const StyledSeriesRestInput = styled.input`
   &::placeholder {
     font-size: 12px;
     font-weight: 400;
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
     opacity: 0.5;
   }
   &::-webkit-inner-spin-button,
@@ -483,7 +484,7 @@ const StyledAddSeriesBtn = styled.button`
   background: none;
   border: 1.5px dashed ${({ theme }) => theme.colors.outlineVariant};
   border-radius: ${({ theme }) => theme.borderRadius.chip};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-size: 13px;
   font-weight: 600;
   padding: 8px;

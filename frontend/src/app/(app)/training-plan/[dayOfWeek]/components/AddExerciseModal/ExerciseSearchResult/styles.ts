@@ -43,7 +43,7 @@ export const ExerciseTitle = styled.p`
 export const VideoLink = styled.a`
   margin: 0;
   font-size: 12px;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   text-decoration: underline;
   cursor: pointer;
   overflow: hidden;

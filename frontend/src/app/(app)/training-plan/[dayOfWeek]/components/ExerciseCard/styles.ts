@@ -1,180 +1,161 @@
 import styled from "styled-components";
 
+/* Exercício do dia da ficha (fase R): card sólido, número display,
+   séries em linhas com o número mono. */
+
 export const StyledExCard = styled.div`
-  background: ${({ theme }) => theme.colors.surfaceElevated};
-  border-radius: ${({ theme }) => theme.borderRadius.inner};
-  padding: ${({ theme }) => theme.spacing.lg};
-  box-shadow: ${({ theme }) => theme.shadows.card};
+  background: var(--lu-surface);
+  border: 1px solid var(--lu-line);
+  border-radius: var(--lu-radius-lg);
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.sm};
+  gap: 10px;
 `;
 
 export const StyledExHeader = styled.div`
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
+  gap: 10px;
 `;
+
 export const StyledExNumCircle = styled.div`
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1.5px solid var(--lu-brand);
+  color: var(--lu-brand-text);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-bebas), sans-serif;
-  font-size: 16px;
+  font-family: var(--lu-font-display);
+  font-size: 18px;
+  font-weight: 800;
+  font-style: italic;
   flex-shrink: 0;
 `;
 
 export const StyledExName = styled.h3`
-  font-family: var(--font-barlow), sans-serif;
-  font-size: 18px;
-  font-weight: 900;
+  margin: 0;
+  font-family: var(--lu-font-display);
+  font-size: 22px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
   text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.onSurface};
+  color: var(--lu-text);
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 `;
 
 export const StyledExMuscle = styled.div`
-  font-family: var(--font-barlow), sans-serif;
+  font-family: var(--lu-font-mono);
   font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: ${({ theme }) => theme.colors.primary};
+  text-transform: uppercase;
+  color: var(--lu-text-2);
 `;
 
-export const StyledEditBtn = styled.button`
-  width: 36px;
-  height: 36px;
+const iconBtn = `
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+  border: 1px solid var(--lu-line);
   background: transparent;
   cursor: pointer;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
+  color: var(--lu-text-2);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: all 180ms ease;
-
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.primary};
-    color: ${({ theme }) => theme.colors.primary};
-    background: ${({ theme }) => theme.colors.primaryContainer};
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 2px;
   }
 `;
 
-export const StyledTrashBtn = styled.button`
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  background: transparent;
-  cursor: pointer;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: all 180ms ease;
+export const StyledEditBtn = styled.button`
+  ${iconBtn}
+`;
 
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.error};
-    color: ${({ theme }) => theme.colors.error};
-    background: ${({ theme }) => theme.colors.errorContainer};
+export const StyledTrashBtn = styled.button`
+  ${iconBtn}
+  &:active {
+    color: var(--lu-danger);
+    border-color: var(--lu-danger);
   }
 `;
 
 export const StyledSeriesRow = styled.div`
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
-  background: ${({ theme }) => theme.colors.surface};
-  border-radius: ${({ theme }) => theme.borderRadius.chip};
-  padding: 10px 14px;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--lu-radius-sm);
+  background: var(--lu-surface-2);
 `;
 
 export const StyledSeriesCircle = styled.div`
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-bebas), sans-serif;
-  font-size: 13px;
+  width: 24px;
   flex-shrink: 0;
+  font-family: var(--lu-font-mono);
+  font-size: 13px;
+  color: var(--lu-text-3);
+  font-variant-numeric: tabular-nums;
 `;
 
 export const StyledSeriesReps = styled.span`
-  font-family: var(--font-inter), sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.onSurface};
+  font-family: var(--lu-font-mono);
+  font-size: 14px;
+  color: var(--lu-text);
+  font-variant-numeric: tabular-nums;
 `;
 
 export const StyledExFooter = styled.div`
-  font-family: var(--font-barlow), sans-serif;
-  font-size: 11px;
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  padding-top: ${({ theme }) => theme.spacing.xs};
+  padding-top: 8px;
+  border-top: 1px solid var(--lu-line);
+  font-family: var(--lu-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  color: var(--lu-text-2);
 `;
 
 export const StyledSeriesList = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 `;
 
 export const StyledArrowCol = styled.div`
   display: flex;
   flex-direction: column;
+  gap: 4px;
   flex-shrink: 0;
 `;
 
 export const StyledArrowBtn = styled.button`
-  width: 36px;
-  height: 28px;
+  width: 44px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: ${({ theme }) => theme.colors.surface};
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  color: ${({ theme }) => theme.colors.primary};
+  border-radius: var(--lu-radius-sm);
+  background: var(--lu-surface-2);
+  border: 1px solid var(--lu-line);
+  color: var(--lu-text);
   cursor: pointer;
-  transition: background 150ms ease;
-
-  &:first-child {
-    border-radius: 8px 8px 0 0;
-    border-bottom: none;
-  }
-
-  &:last-child {
-    border-radius: 0 0 8px 8px;
-  }
 
   &:disabled {
-    color: ${({ theme }) => theme.colors.onSurfaceMuted};
     opacity: 0.3;
     cursor: not-allowed;
   }
-
   &:not(:disabled):active {
-    background: ${({ theme }) => theme.colors.primaryContainer};
+    background: var(--lu-line);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
   }
 `;
-
-
-
-

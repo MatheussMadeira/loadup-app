@@ -1,38 +1,35 @@
 import styled from "styled-components";
 
+/* Card do dia da ficha (fase R): sólido, hoje com borda Faísca, descanso
+   tracejado e apagado. */
+
 export const StyledDayCard = styled.div<{
   $isToday: boolean;
   $isRest: boolean;
   $isDragging?: boolean;
 }>`
-  background: ${({ theme, $isToday }) =>
-    $isToday ? theme.colors.primaryContainer : theme.colors.surfaceElevated};
-  border-radius: ${({ theme }) => theme.borderRadius.inner};
-  padding: ${({ theme }) => theme.spacing.md};
-  box-shadow: ${({ theme, $isDragging }) =>
-    $isDragging
-      ? (theme.shadows.primary ?? "0 8px 32px rgba(0,0,0,0.5)")
-      : theme.shadows.card};
-  border: 2px solid
-    ${({ theme, $isToday, $isDragging }) =>
-      $isDragging
-        ? theme.colors.primary
-        : $isToday
-          ? theme.colors.primary
-          : "transparent"};
-  opacity: ${({ $isRest, $isDragging }) =>
-    $isDragging ? 0.8 : $isRest ? 0.62 : 1};
+  background: var(--lu-surface);
+  border-radius: var(--lu-radius-lg);
+  padding: 14px;
+  border: ${({ $isToday, $isDragging, $isRest }) =>
+    $isDragging || $isToday
+      ? "1.5px solid var(--lu-brand)"
+      : `1px ${$isRest ? "dashed" : "solid"} var(--lu-line)`};
+  opacity: ${({ $isRest, $isDragging }) => ($isDragging ? 0.85 : $isRest ? 0.7 : 1)};
   transform: ${({ $isDragging }) => ($isDragging ? "scale(1.02)" : "scale(1)")};
   transition:
-    transform 150ms ease,
-    box-shadow 150ms ease,
-    opacity 150ms ease;
+    transform var(--lu-dur-tap) var(--lu-ease),
+    opacity var(--lu-dur-tap) var(--lu-ease);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 `;
 
 export const StyledCardRow = styled.div`
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
+  gap: 12px;
 `;
 
 export const StyledAbbrCol = styled.div`
@@ -42,73 +39,67 @@ export const StyledAbbrCol = styled.div`
   gap: 2px;
   flex-shrink: 0;
 `;
+
 export const StyledArrowCol = styled.div`
   display: flex;
   flex-direction: column;
+  gap: 4px;
   flex-shrink: 0;
 `;
 
 export const StyledArrowBtn = styled.button`
-  width: 36px;
-  height: 28px;
+  width: 44px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: ${({ theme }) => theme.colors.surface};
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  color: ${({ theme }) => theme.colors.primary};
+  border-radius: var(--lu-radius-sm);
+  background: var(--lu-surface-2);
+  border: 1px solid var(--lu-line);
+  color: var(--lu-text);
   cursor: pointer;
-  transition: background 150ms ease;
-
-  &:first-child {
-    border-radius: 8px 8px 0 0;
-    border-bottom: none;
-  }
-
-  &:last-child {
-    border-radius: 0 0 8px 8px;
-  }
 
   &:disabled {
-    color: ${({ theme }) => theme.colors.onSurfaceMuted};
     opacity: 0.3;
     cursor: not-allowed;
   }
-
   &:not(:disabled):active {
-    background: ${({ theme }) => theme.colors.primaryContainer};
+    background: var(--lu-line);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
   }
 `;
+
 export const StyledAbbrPill = styled.div<{ $isToday: boolean }>`
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  background: ${({ theme, $isToday }) =>
-    $isToday ? theme.colors.primaryContainer : theme.colors.primary};
-  color: ${({ theme, $isToday }) =>
-    $isToday ? theme.colors.primary : theme.colors.background};
-  border: ${({ theme, $isToday }) =>
-    $isToday ? `2px solid ${theme.colors.primary}` : "none"};
+  font-family: var(--lu-font-display);
+  font-size: 18px;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  background: ${({ $isToday }) => ($isToday ? "var(--lu-brand)" : "var(--lu-surface-2)")};
+  color: ${({ $isToday }) => ($isToday ? "var(--lu-on-brand)" : "var(--lu-text)")};
+  border: 1px solid ${({ $isToday }) => ($isToday ? "var(--lu-brand)" : "var(--lu-line)")};
 `;
 
 export const StyledTodayLabel = styled.span`
-  font-size: 8px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: ${({ theme }) => theme.colors.primary};
+  font-family: var(--lu-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  color: var(--lu-brand-text);
 `;
 
 export const StyledContent = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   flex: 1;
   min-width: 0;
 `;
@@ -116,100 +107,115 @@ export const StyledContent = styled.div`
 export const StyledNameRow = styled.div`
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing.xs};
+  gap: 6px;
   flex-wrap: wrap;
 `;
 
 export const StyledDayName = styled.span`
-  font-family: "Barlow Condensed", Inter, sans-serif;
-  font-size: 16px;
-  font-weight: 700;
-  color: ${({ theme }) => theme.colors.onSurface};
+  white-space: nowrap;
+  font-family: var(--lu-font-display);
+  font-size: 22px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--lu-text);
 `;
 
 export const StyledTodayBadge = styled.span`
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: ${({ theme }) => theme.borderRadius.pill};
-  background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  font-family: var(--lu-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lu-brand-text);
 `;
 
 export const StyledChipsRow = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
+  gap: 4px;
 `;
 
 export const StyledMeta = styled.span`
-  font-size: 11px;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
+  font-family: var(--lu-font-mono);
+  font-size: 12px;
+  color: var(--lu-text-2);
 `;
 
 export const StyledControls = styled.div`
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-shrink: 0;
 `;
 
 export const StyledTypeBadge = styled.span<{ $training: boolean }>`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-mono);
   font-size: 11px;
-  font-weight: 700;
-  padding: 6px 12px;
-  border-radius: ${({ theme }) => theme.borderRadius.pill};
-  background: ${({ theme, $training }) =>
-    $training ? theme.colors.primaryContainer : theme.colors.surface};
-  color: ${({ theme, $training }) =>
-    $training ? theme.colors.primary : theme.colors.onSurfaceMuted};
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 6px 10px;
+  border-radius: var(--lu-radius-pill);
+  border: 1px solid ${({ $training }) => ($training ? "var(--lu-brand)" : "var(--lu-line)")};
+  color: ${({ $training }) => ($training ? "var(--lu-brand-text)" : "var(--lu-text-2)")};
   white-space: nowrap;
 `;
 
 export const StyledToggle = styled.button<{ disabled?: boolean }>`
-  width: 44px;
-  height: 24px;
-  border-radius: 12px;
-  background: ${({ theme, "aria-checked": c }) =>
-    c === true ? theme.colors.primaryStrong : theme.colors.outline};
+  position: relative;
+  width: 52px;
+  height: 32px;
+  border-radius: var(--lu-radius-pill);
+  background: ${({ "aria-checked": c }) => (c === true ? "var(--lu-brand)" : "var(--lu-line-strong)")};
   border: none;
   cursor: ${({ disabled }) => (disabled ? "not-allowed" : "pointer")};
-  padding: 2px;
+  padding: 4px;
   display: flex;
   align-items: center;
-  transition: background 200ms ease;
+  transition: background var(--lu-dur-tap) var(--lu-ease);
   flex-shrink: 0;
   opacity: ${({ disabled }) => (disabled ? 0.6 : 1)};
+
+  /* Alvo de 44 px. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 3px;
+  }
 `;
 
 export const StyledToggleThumb = styled.div<{ $on: boolean }>`
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: ${({ theme }) => theme.colors.onPrimary};
+  background: ${({ $on }) => ($on ? "var(--lu-on-brand)" : "var(--lu-text)")};
   transform: translateX(${({ $on }) => ($on ? "20px" : "0")});
-  transition: transform 200ms ease;
+  transition: transform var(--lu-dur-tap) var(--lu-ease);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 `;
 
 export const StyledChevronBtn = styled.button`
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  background: ${({ theme }) => theme.colors.background};
-  color: ${({ theme }) => theme.colors.primary};
+  border: 1px solid var(--lu-line);
+  background: var(--lu-surface-2);
+  color: var(--lu-text);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition:
-    transform 0.2s ease,
-    background 0.2s ease;
 
-  &:hover {
-    transform: translateY(-1px);
-    background: ${({ theme }) => theme.colors.surfaceElevated};
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 2px;
   }
 `;

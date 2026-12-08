@@ -20,7 +20,7 @@ export const StyledHeader = styled.button`
   transition: color 0.2s ease;
 
   &:hover {
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
   }
 
   &:focus-visible {
@@ -63,7 +63,7 @@ export const StyledTabButton = styled.button<{ $isActive: boolean }>`
   transition: all 0.2s ease;
 
   &:hover {
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
   }
 
   &:focus-visible {
@@ -146,7 +146,7 @@ export const StyledWatchLink = styled.a`
   gap: 4px;
   margin-top: ${({ theme }) => theme.spacing.sm};
   font-size: 12px;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   text-decoration: underline;
   cursor: pointer;
   transition: opacity 0.2s ease;
@@ -196,7 +196,7 @@ export const StyledTipItem = styled.li`
   svg {
     flex-shrink: 0;
     margin-top: 1px;
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
   }
 `;
 

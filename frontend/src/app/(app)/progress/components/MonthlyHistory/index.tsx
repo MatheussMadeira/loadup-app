@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays } from "lucide-react";
 
 import CalendarGrid from "@/components/CalendarGrid";
 import DayDetailContent from "@/components/DayDetailContent";
@@ -11,19 +10,13 @@ import { strings } from "@/constants/strings";
 import { useDayDetails, useMonthlyCalendar } from "@/hooks/useCalendar";
 import { formatFullDate } from "@/lib/formatDate";
 
-import {
-  StyledCard,
-  StyledSectionHeader,
-  StyledSectionIcon,
-  StyledSectionTitle,
-  StyledSkeletonCard,
-} from "../../styles";
+import { Card, Eyebrow, Skeleton } from "@/components/ui";
 
 function DayModalBody({ date }: { date: string }) {
   const dayDetails = useDayDetails(date);
 
   if (dayDetails.isLoading) {
-    return <StyledSkeletonCard style={{ height: 160, margin: 0 }} />;
+    return <Skeleton $h={160} $radius={14} />;
   }
 
   if (dayDetails.error || !dayDetails.data) {
@@ -60,18 +53,13 @@ export default function MonthlyHistory() {
   const monthly = useMonthlyCalendar(cursor.year, cursor.month);
 
   return (
-    <StyledCard>
-      <StyledSectionHeader>
-        <StyledSectionIcon>
-          <CalendarDays size={16} />
-        </StyledSectionIcon>
-        <StyledSectionTitle>
-          {strings.progression.monthlyHistoryTitle}
-        </StyledSectionTitle>
-      </StyledSectionHeader>
+    <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <Eyebrow as="h2" style={{ margin: 0 }}>
+        {strings.progression.monthlyHistoryTitle}
+      </Eyebrow>
 
       {monthly.isLoading || !monthly.data ? (
-        <StyledSkeletonCard style={{ height: 320, margin: 0 }} />
+        <Skeleton $h={320} $radius={14} />
       ) : (
         <CalendarGrid
           calendar={monthly.data}
@@ -87,6 +75,6 @@ export default function MonthlyHistory() {
       >
         {selectedDate && <DayModalBody date={selectedDate} />}
       </Modal>
-    </StyledCard>
+    </Card>
   );
 }

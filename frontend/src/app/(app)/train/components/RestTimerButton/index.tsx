@@ -1,54 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import styled from "styled-components";
 
-import { formatMMSS } from "@/lib/formatMMSS";
-import { useAppTheme } from "@/styles/ThemeProvider";
+import { Button, Eyebrow, GlassSheet, IconButton, Skeleton } from "@/components/ui";
 import { NextExercisePreview, useRestTimer } from "@/context/RestTimerContext";
+import { formatNumberBR } from "@/lib/execution";
+import { endsAtLabel, formatClock, restAriaLabel } from "@/lib/restClock";
 
 import { useRestAlerts } from "../../context/RestAlertsContext";
-import { useScrollLock } from "@/hooks/useScrollLock";
-import {
-  StyledClockSvg,
-  StyledClockWrapper,
-  StyledDigitalTime,
-  StyledHandleBar,
-  StyledHandleButton,
-  StyledNextCard,
-  StyledNextCardAccentBar,
-  StyledNextCardChips,
-  StyledNextCardContent,
-  StyledNextCardCta,
-  StyledNextCardHeader,
-  StyledNextCardLabel,
-  StyledNextCardMuscleChip,
-  StyledNextCardName,
-  StyledNextCardStat,
-  StyledNextCardStatLabel,
-  StyledNextCardStats,
-  StyledNextCardStatUnit,
-  StyledNextCardStatValue,
-  StyledNextCardSkeletonLine,
-  StyledNextCardSkeletonStack,
-  StyledNextCardTypeChip,
-  StyledOverlayBody,
-  StyledRestLabel,
-  StyledRestOverlay,
-  StyledSkipRestBtn,
-} from "./styles";
-
-const DRAG_DISMISS_THRESHOLD = 120;
 
 interface RestTimerOverlayProps {
   visible: boolean;
   restDuration: number;
   onDismiss: () => void;
+  /** Arrastar para baixo / minimizar: o descanso segue no widget. */
   onMinimize?: () => void;
   nextExercise?: NextExercisePreview | null;
-  /** Preview da proxima serie ainda sendo resolvido (peso vem da rede). */
+  /** Preview da próxima série ainda sendo resolvido (peso vem da rede). */
   isNextLoading?: boolean;
 }
 
+const RADIUS = 104;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+/**
+ * Timer de descanso (fase R, Timer.dc.html): sheet de vidro sobre a
+ * Execução. O tempo vem sempre do timestamp de fim (contexto), nunca de
+ * contagem; −15 s / +15 s mudam o fim e o push agendado.
+ */
 export default function RestTimerOverlay({
   visible,
   restDuration,
@@ -57,55 +37,20 @@ export default function RestTimerOverlay({
   nextExercise,
   isNextLoading = false,
 }: RestTimerOverlayProps) {
-  const { theme } = useAppTheme();
   const { playRestEndAlert } = useRestAlerts();
-  const {
-    isActive,
-    timeLeft,
-    restDuration: ctxDuration,
-    startRestTimer,
-  } = useRestTimer();
+  const { isActive, timeLeft, restDuration: ctxDuration, targetTime, startRestTimer, adjustRestTimer } = useRestTimer();
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
-  const dragStartYRef = useRef<number | null>(null);
-  const [dragY, setDragY] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-
-  const handleDragStart = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!onMinimize) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragStartYRef.current = e.clientY;
-    setIsDragging(true);
-  };
-
-  const handleDragMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (dragStartYRef.current === null) return;
-    setDragY(Math.max(0, e.clientY - dragStartYRef.current));
-  };
-
-  const handleDragEnd = () => {
-    if (dragStartYRef.current === null) return;
-    dragStartYRef.current = null;
-    setIsDragging(false);
-    if (dragY > DRAG_DISMISS_THRESHOLD) {
-      onMinimize?.();
-    }
-    setDragY(0);
-  };
-
-  useScrollLock(visible);
 
   useEffect(() => {
     if (!visible) return;
-
-    const acquireWakeLock = async () => {
+    const acquire = async () => {
       if ("wakeLock" in navigator) {
         try {
           wakeLockRef.current = await navigator.wakeLock.request("screen");
         } catch {}
       }
     };
-    acquireWakeLock();
-
+    void acquire();
     return () => {
       wakeLockRef.current?.release().then(() => {
         wakeLockRef.current = null;
@@ -113,19 +58,18 @@ export default function RestTimerOverlay({
     };
   }, [visible]);
 
-  // Effect 1: inicia o timer no contexto — apenas se ainda não estiver ativo
-  // (caso de restauração: usuário voltou à rota /train com timer em andamento)
+  // Inicia no contexto só se ainda não estiver ativo (restauração: o
+  // usuário voltou para /train com o descanso em andamento).
   useEffect(() => {
     if (!visible || restDuration <= 0) return;
-    if (isActive) return; // contexto já tem o timer rodando, não reiniciar
+    if (isActive) return;
     startRestTimer(restDuration, nextExercise ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, restDuration]); // deps intencionalmente limitadas
+  }, [visible, restDuration]);
 
-  // Effect 2: escuta o evento global e dispensa o overlay
   useEffect(() => {
     const handleEnd = () => {
-      if (!visible) return; // widget cuida se overlay não está visível
+      if (!visible) return; // o widget cuida quando o overlay não está aberto
       playRestEndAlert();
       onDismiss();
     };
@@ -135,158 +79,210 @@ export default function RestTimerOverlay({
 
   if (!visible) return null;
 
-  const radius = 110;
-  const circumference = 2 * Math.PI * radius;
-  const progress = ctxDuration > 0 ? Math.max(0, timeLeft / ctxDuration) : 0;
-  const dashOffset = circumference * (1 - progress);
-  const handAngle = 360 * progress;
+  const total = Math.max(1, ctxDuration || restDuration);
+  const left = Math.max(0, timeLeft);
+  const progress = Math.min(1, left / total);
+  const notifyOn = typeof Notification !== "undefined" && Notification.permission === "granted";
 
   return (
-    <StyledRestOverlay
-      role="dialog"
-      aria-label="Tempo de descanso"
-      style={{
-        transform: dragY ? `translateY(${dragY}px)` : undefined,
-        transition: isDragging
-          ? "none"
-          : "transform 250ms cubic-bezier(0.16, 1, 0.3, 1)",
-      }}
+    <GlassSheet
+      open
+      onClose={onMinimize ?? onDismiss}
+      title="Descanso"
+      dimmed={false}
+      dismissible={false}
+      maxHeight="calc(100dvh - 96px)"
+      header={
+        <StyledHeader>
+          <Eyebrow style={{ color: "var(--lu-text)" }}>DESCANSO · {formatClock(total)}</Eyebrow>
+          {onMinimize && (
+            <IconButton aria-label="Minimizar descanso" onClick={onMinimize}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </IconButton>
+          )}
+        </StyledHeader>
+      }
     >
-      {onMinimize && (
-        <StyledHandleButton
-          type="button"
-          onPointerDown={handleDragStart}
-          onPointerMove={handleDragMove}
-          onPointerUp={handleDragEnd}
-          onPointerCancel={handleDragEnd}
-          aria-label="Arraste para minimizar"
-        >
-          <StyledHandleBar />
-        </StyledHandleButton>
-      )}
-
-      <StyledOverlayBody>
-        <StyledClockWrapper>
-          <StyledClockSvg viewBox="0 0 240 240" aria-hidden="true">
+      <StyledBody>
+        <StyledRing>
+          <svg width="232" height="232" viewBox="0 0 232 232" role="img" aria-label={restAriaLabel(left, total)}>
+            <circle cx="116" cy="116" r={RADIUS} fill="none" stroke="var(--lu-line)" strokeWidth="12" />
             <circle
-              cx="120"
-              cy="120"
-              r={radius}
+              cx="116"
+              cy="116"
+              r={RADIUS}
               fill="none"
-              stroke={theme.colors.surface}
-              strokeWidth="3"
-            />
-            <circle
-              cx="120"
-              cy="120"
-              r={radius}
-              fill="none"
-              stroke={theme.colors.primary}
-              strokeWidth="3"
+              stroke="var(--lu-brand)"
+              strokeWidth="12"
               strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={dashOffset}
-              transform="rotate(-90 120 120)"
-              style={{
-                transition: "stroke-dashoffset 1s linear",
-              }}
+              strokeDasharray={CIRCUMFERENCE}
+              strokeDashoffset={CIRCUMFERENCE * (1 - progress)}
+              transform="rotate(-90 116 116)"
+              style={{ transition: "stroke-dashoffset 0.5s linear" }}
             />
-            <line
-              x1="120"
-              y1="120"
-              x2="120"
-              y2="18"
-              stroke={theme.colors.primary}
-              strokeWidth="2"
-              strokeLinecap="round"
-              transform={`rotate(${handAngle} 120 120)`}
-              style={{
-                transition: "transform 1s linear",
-              }}
-            />
-            <circle cx="120" cy="120" r="4" fill={theme.colors.primary} />
-          </StyledClockSvg>
-        </StyledClockWrapper>
+          </svg>
+          <StyledRingText>
+            <StyledClock>{formatClock(left)}</StyledClock>
+            {targetTime && <StyledEnds>{endsAtLabel(targetTime)}</StyledEnds>}
+          </StyledRingText>
+        </StyledRing>
 
-        <StyledDigitalTime aria-live="polite">
-          {formatMMSS(Math.max(0, timeLeft))}
-        </StyledDigitalTime>
+        <StyledAdjust>
+          <StyledPillBtn type="button" onClick={() => adjustRestTimer(-15)} disabled={left <= 1}>
+            −15 s
+          </StyledPillBtn>
+          <StyledPillBtn type="button" onClick={() => adjustRestTimer(15)}>
+            +15 s
+          </StyledPillBtn>
+        </StyledAdjust>
 
-        {!nextExercise && isNextLoading && (
-          <StyledNextCard aria-busy="true" aria-label="Carregando proxima serie">
-            <StyledNextCardAccentBar />
-            <StyledNextCardContent>
-              <StyledNextCardSkeletonStack>
-                <StyledNextCardSkeletonLine $w="45%" $h="10px" />
-                <StyledNextCardSkeletonLine $w="85%" $h="20px" />
-                <StyledNextCardSkeletonLine $w="60%" $h="14px" />
-                <StyledNextCardSkeletonLine $w="70%" $h="28px" />
-              </StyledNextCardSkeletonStack>
-            </StyledNextCardContent>
-          </StyledNextCard>
-        )}
+        {nextExercise ? (
+          <StyledNext>
+            <Eyebrow $tone="brand">
+              {nextExercise.isNewExercise ? "PRÓXIMO EXERCÍCIO" : "PRÓXIMA"}
+              {nextExercise.positionLabel ? ` · ${nextExercise.positionLabel}` : ` · ${nextExercise.seriesTypeLabel}`}
+            </Eyebrow>
+            <StyledNextName>{nextExercise.name}</StyledNextName>
+            <StyledNextLoad>
+              {nextExercise.lastWeight != null && `${formatNumberBR(nextExercise.lastWeight)} kg`}
+              {nextExercise.lastWeight != null && nextExercise.repsMin != null && " × "}
+              {nextExercise.repsMin != null &&
+                (nextExercise.repsMin === nextExercise.repsMax
+                  ? nextExercise.repsMin
+                  : `${nextExercise.repsMin}–${nextExercise.repsMax}`)}
+              {nextExercise.rirTarget != null && <StyledNextRir> RIR {nextExercise.rirTarget}</StyledNextRir>}
+            </StyledNextLoad>
+          </StyledNext>
+        ) : isNextLoading ? (
+          <Skeleton $h={96} aria-busy="true" aria-label="Carregando a próxima série" />
+        ) : null}
 
-        {/* Continua disponivel enquanto o preview carrega: se a rede travar,
-            o usuario nao pode ficar preso no esqueleto sem saida. */}
-        {!nextExercise && (
-          <StyledSkipRestBtn type="button" onClick={onDismiss}>
-            Pular descanso
-          </StyledSkipRestBtn>
-        )}
+        {/* Disponível mesmo com o card carregando: rede travada não prende ninguém. */}
+        <Button onClick={onDismiss}>Começar agora</Button>
 
-        {nextExercise && (
-          <StyledNextCard>
-            <StyledNextCardAccentBar />
-            <StyledNextCardContent>
-              <StyledNextCardHeader>
-                <StyledNextCardLabel>
-                  {nextExercise.isNewExercise
-                    ? "Próximo exercício"
-                    : "Próxima série"}
-                </StyledNextCardLabel>
-              </StyledNextCardHeader>
-
-              <StyledNextCardName>{nextExercise.name}</StyledNextCardName>
-
-              <StyledNextCardChips>
-                <StyledNextCardMuscleChip>
-                  {nextExercise.muscleGroup}
-                </StyledNextCardMuscleChip>
-                <StyledNextCardTypeChip>
-                  {nextExercise.seriesTypeLabel}
-                </StyledNextCardTypeChip>
-              </StyledNextCardChips>
-
-              <StyledNextCardStats>
-                {nextExercise.lastWeight != null && (
-                  <StyledNextCardStat>
-                    <StyledNextCardStatLabel>Peso</StyledNextCardStatLabel>
-                    <StyledNextCardStatValue>
-                      {nextExercise.lastWeight}
-                      <StyledNextCardStatUnit>KG</StyledNextCardStatUnit>
-                    </StyledNextCardStatValue>
-                  </StyledNextCardStat>
-                )}
-                {nextExercise.repsMin != null && (
-                  <StyledNextCardStat>
-                    <StyledNextCardStatLabel>Reps</StyledNextCardStatLabel>
-                    <StyledNextCardStatValue>
-                      {nextExercise.repsMin === nextExercise.repsMax
-                        ? nextExercise.repsMin
-                        : `${nextExercise.repsMin} - ${nextExercise.repsMax}`}
-                      <StyledNextCardStatUnit></StyledNextCardStatUnit>
-                    </StyledNextCardStatValue>
-                  </StyledNextCardStat>
-                )}
-              </StyledNextCardStats>
-
-              <StyledNextCardCta type="button" onClick={onDismiss}>
-                Começar agora
-              </StyledNextCardCta>
-            </StyledNextCardContent>
-          </StyledNextCard>
-        )}
-      </StyledOverlayBody>
-    </StyledRestOverlay>
+        <StyledHint>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0" />
+          </svg>
+          {notifyOn ? "Aviso no fim, mesmo com a tela bloqueada" : "Aviso sonoro no fim. Ative as notificações para avisar com a tela bloqueada"}
+        </StyledHint>
+      </StyledBody>
+    </GlassSheet>
   );
 }
+
+const StyledHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+`;
+
+const StyledBody = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 8px;
+  > button,
+  > div:not(:first-child) {
+    align-self: stretch;
+  }
+`;
+
+const StyledRing = styled.div`
+  position: relative;
+  width: 232px;
+  height: 232px;
+  align-self: center !important;
+  svg {
+    position: absolute;
+    inset: 0;
+  }
+`;
+
+const StyledRingText = styled.div`
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+`;
+
+const StyledClock = styled.div`
+  font-family: var(--lu-font-display);
+  font-weight: 700;
+  font-size: 80px;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+`;
+
+const StyledEnds = styled.div`
+  font-family: var(--lu-font-mono);
+  font-size: 12px;
+  color: var(--lu-text-2);
+`;
+
+const StyledAdjust = styled.div`
+  display: flex !important;
+  justify-content: center;
+  gap: 12px;
+`;
+
+const StyledPillBtn = styled.button`
+  width: 96px;
+  height: 48px;
+  border-radius: 999px;
+  border: 1px solid var(--lu-line-strong);
+  background: var(--lu-surface);
+  color: var(--lu-text);
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+  &:disabled {
+    opacity: 0.4;
+  }
+`;
+
+const StyledNext = styled.div`
+  background: var(--lu-surface);
+  border: 1px solid var(--lu-line);
+  border-radius: var(--lu-radius-lg);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+`;
+
+const StyledNextName = styled.div`
+  font-size: 16px;
+  font-weight: 600;
+`;
+
+const StyledNextLoad = styled.div`
+  font-family: var(--lu-font-display);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1;
+`;
+
+const StyledNextRir = styled.span`
+  font-family: var(--lu-font-mono);
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--lu-text-2);
+`;
+
+const StyledHint = styled.div`
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--lu-text-2);
+  text-align: center;
+`;

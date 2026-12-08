@@ -1,87 +1,67 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { BellRing, X } from "lucide-react";
+import { useState } from "react";
+import styled from "styled-components";
 import { toast } from "sonner";
 
+import { Button, GlassSheet } from "@/components/ui";
+
 import { useRestAlerts } from "../../context/RestAlertsContext";
-import {
-  StyledActionsRow,
-  StyledBackdrop,
-  StyledCloseBtn,
-  StyledConfirmBtn,
-  StyledDismissBtn,
-  StyledHandle,
-  StyledIconWrapper,
-  StyledMessage,
-  StyledSheet,
-  StyledTitle,
-} from "./styles";
 
+/** Pedido de alertas do descanso (som + notificação), uma vez por aparelho. */
 export default function RestAlertsModal() {
-  const { shouldPromptForAlerts, unlockAlerts, dismissAlertsPrompt } =
-    useRestAlerts();
-  const [mounted, setMounted] = useState(false);
+  const { shouldPromptForAlerts, unlockAlerts, dismissAlertsPrompt } = useRestAlerts();
   const [isActivating, setIsActivating] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted || !shouldPromptForAlerts) return null;
 
   const handleActivate = async () => {
     setIsActivating(true);
     try {
       const permission = await unlockAlerts();
       if (permission === "denied") {
-        toast.warning(
-          "Som ativado, mas as notificações estão bloqueadas nas configurações do dispositivo.",
-        );
+        toast.warning("Som ativado, mas as notificações estão bloqueadas nas configurações do aparelho.");
       } else {
-        toast.success("Alertas de treino ativados!");
+        toast.success("Alertas de treino ativados.");
       }
     } finally {
       setIsActivating(false);
     }
   };
 
-  return createPortal(
-    <>
-      <StyledBackdrop onClick={dismissAlertsPrompt} />
-      <StyledSheet role="dialog" aria-label="Ativar alertas de treino">
-        <StyledHandle />
-        <StyledCloseBtn onClick={dismissAlertsPrompt} aria-label="Fechar">
-          <X size={16} />
-        </StyledCloseBtn>
-        <StyledIconWrapper>
-          <BellRing size={24} />
-        </StyledIconWrapper>
-        <StyledTitle>Ativar notificações?</StyledTitle>
+  return (
+    <GlassSheet open={shouldPromptForAlerts} onClose={dismissAlertsPrompt} title="Avisar o fim do descanso?">
+      <StyledBody>
         <StyledMessage>
-          Elas vão te lembrar quando seu descanso já tiver finalizado.
+          Com a tela bloqueada, o app manda uma notificação quando o descanso acabar. Sem isso, só a tela aberta avisa.
         </StyledMessage>
-        <StyledActionsRow>
-          <StyledDismissBtn
-            type="button"
-            onClick={dismissAlertsPrompt}
-            disabled={isActivating}
-          >
+        <StyledActions>
+          <Button variant="secondary" onClick={dismissAlertsPrompt} disabled={isActivating}>
             Agora não
-          </StyledDismissBtn>
-          <StyledConfirmBtn
-            type="button"
-            disabled={isActivating}
-            onClick={() => {
-              void handleActivate();
-            }}
-          >
+          </Button>
+          <Button busy={isActivating} onClick={() => void handleActivate()}>
             Ativar
-          </StyledConfirmBtn>
-        </StyledActionsRow>
-      </StyledSheet>
-    </>,
-    document.body,
+          </Button>
+        </StyledActions>
+      </StyledBody>
+    </GlassSheet>
   );
 }
+
+const StyledBody = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 8px;
+`;
+
+const StyledMessage = styled.p`
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--lu-text-2);
+`;
+
+const StyledActions = styled.div`
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+`;

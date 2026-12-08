@@ -1,210 +1,184 @@
-import styled, { keyframes } from "styled-components";
+import styled from "styled-components";
 
-const shimmer = keyframes`
-  0% { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
-`;
+import { Skeleton } from "@/components/ui";
+
+/* Dia da ficha semanal no sistema da fase R. */
 
 export const StyledPage = styled.div`
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  background: ${({ theme }) => theme.colors.background};
-  /* Espaco para a StyledEditBar / StyledStartBtn fixas desta tela. */
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+  color: var(--lu-text);
+  /* Espaço para a barra de edição / botão de começar, fixos nesta tela. */
   padding-bottom: 100px;
 `;
 
 export const StyledStatsRow = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: ${({ theme }) => theme.spacing.sm};
-  padding: 0 ${({ theme }) => theme.spacing.md}
-    ${({ theme }) => theme.spacing.md}
+  gap: 10px;
+  padding: 0 20px 12px;
 `;
 
 export const StyledSectionHeading = styled.h2`
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  padding: ${({ theme }) => theme.spacing.md};
   margin: 0;
+  padding: 12px 20px 4px;
+  font-family: var(--lu-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lu-text-3);
 `;
 
 export const StyledStatCard = styled.div`
-  flex: 1;
-  background: ${({ theme }) => theme.colors.surfaceElevated};
-  border-radius: ${({ theme }) => theme.borderRadius.inner};
-  padding: ${({ theme }) => theme.spacing.lg};
+  background: var(--lu-surface);
+  border: 1px solid var(--lu-line);
+  border-radius: var(--lu-radius-md);
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
-  box-shadow: ${({ theme }) => theme.shadows.card};
+  align-items: flex-start;
+  gap: 4px;
 `;
 
+/* O anel antigo some: o número grande já basta (SPEC: números display). */
 export const StyledStatRing = styled.div`
-  width: 84px;
-  height: 84px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background:
-    radial-gradient(
-      circle at top left,
-      ${({ theme }) => theme.colors.primaryContainer} 0%,
-      transparent 40%
-    ),
-    conic-gradient(
-      ${({ theme }) => theme.colors.primary},
-      ${({ theme }) => theme.colors.primaryContainer} 55%,
-      ${({ theme }) => theme.colors.primaryContainer} 100%
-    );
+  display: contents;
 `;
 
 export const StyledStatRingInner = styled.div`
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: ${({ theme }) => theme.colors.surfaceElevated};
-  display: grid;
-  place-items: center;
+  display: contents;
 `;
 
 export const StyledStatNum = styled.span`
-  font-size: 26px;
-  font-weight: 800;
-  color: ${({ theme }) => theme.colors.onSurface};
+  font-family: var(--lu-font-display);
+  font-size: 34px;
+  font-weight: 700;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--lu-text);
 `;
 
 export const StyledStatTitle = styled.span`
   font-size: 12px;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  color: var(--lu-text-2);
 `;
 
 export const StyledBody = styled.main`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.sm};
-  padding: ${({ theme }) => theme.spacing.md};
+  gap: 10px;
+  padding: 8px 20px;
 `;
 
-export const StyledSkeletonCard = styled.div`
-  height: 120px;
-  border-radius: ${({ theme }) => theme.borderRadius.inner};
-  background: linear-gradient(
-    90deg,
-    ${({ theme }) => theme.colors.surfaceElevated} 25%,
-    ${({ theme }) => theme.colors.outlineVariant} 50%,
-    ${({ theme }) => theme.colors.surfaceElevated} 75%
-  );
-  background-size: 800px 100%;
-  animation: ${shimmer} 1.4s infinite;
-`;
+export const StyledSkeletonCard = styled(Skeleton).attrs({ $h: 120 })``;
 
 export const StyledFab = styled.button`
   position: fixed;
   bottom: var(--fab-bottom);
   right: 20px;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: ${({ theme }) => theme.colors.surfaceElevated};
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  color: ${({ theme }) => theme.colors.primary};
+  width: 56px;
+  height: 56px;
+  border-radius: var(--lu-radius-pill);
+  border: 1px solid var(--lu-glass-border, var(--lu-line));
+  color: var(--lu-text);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: ${({ theme }) => theme.shadows.card};
   z-index: 10;
-  transition: transform 200ms ease;
 
-  &:hover {
-    transform: translateY(-2px);
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 2px;
   }
 `;
 
 export const StyledEditBar = styled.div<{ $visible: boolean }>`
   position: fixed;
-  bottom: var(--bottom-nav-height);
-  left: 0;
-  right: 0;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--bottom-nav-height) + 8px);
   z-index: 90;
+  max-width: 536px;
+  margin: 0 auto;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 12px;
-  padding: 28px 16px 16px;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    ${({ theme }) => theme.colors.background} 45%
-  );
+  padding: 12px 12px 12px 16px;
+  border-radius: var(--lu-radius-lg);
   pointer-events: ${({ $visible }) => ($visible ? "auto" : "none")};
   opacity: ${({ $visible }) => ($visible ? 1 : 0)};
-  transform: translateY(${({ $visible }) => ($visible ? "0" : "60px")});
+  transform: translateY(${({ $visible }) => ($visible ? "0" : "24px")});
   transition:
-    opacity 220ms ease,
-    transform 220ms ease;
+    opacity var(--lu-dur-sheet) var(--lu-ease),
+    transform var(--lu-dur-sheet) var(--lu-ease);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 `;
 
 export const StyledEditHint = styled.p`
   flex: 1;
-  font-size: 12px;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  line-height: 1.5;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--lu-text-2);
 `;
 
 export const StyledConcluirBtn = styled.button`
-  height: 46px;
+  height: 48px;
   padding: 0 20px;
-  border-radius: ${({ theme }) => theme.borderRadius.pill};
-  background: ${({ theme }) => theme.colors.primary};
-  color: ${({ theme }) => theme.colors.onPrimary};
   border: none;
+  border-radius: var(--lu-radius-md);
+  background: var(--lu-brand);
+  color: var(--lu-on-brand);
   cursor: pointer;
-  font-family: var(--font-barlow), sans-serif;
-  font-size: 14px;
-  font-weight: 900;
+  font-family: var(--lu-font-display);
+  font-size: 18px;
+  font-weight: 800;
+  font-style: italic;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
   display: flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
   flex-shrink: 0;
-  box-shadow: ${({ theme }) => theme.shadows.primary};
 `;
 
 export const StyledStartBtn = styled.button`
   position: fixed;
   bottom: var(--fab-bottom);
-  left: 16px;
-  right: 80px;
-  height: 52px;
-  border-radius: ${({ theme }) => theme.borderRadius.pill};
-  background: ${({ theme }) => theme.colors.primary};
-  color: ${({ theme }) => theme.colors.onPrimary};
+  left: 20px;
+  right: 88px;
+  height: var(--lu-button-h, 56px);
+  border-radius: var(--lu-radius-md);
+  background: var(--lu-brand);
+  color: var(--lu-on-brand);
   border: none;
   cursor: pointer;
-  font-family: var(--font-barlow), sans-serif;
-  font-size: 16px;
-  font-weight: 900;
+  font-family: var(--lu-font-display);
+  font-size: 22px;
+  font-weight: 800;
+  font-style: italic;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: ${({ theme }) => theme.spacing.sm};
-  box-shadow: ${({ theme }) => theme.shadows.primary};
+  gap: 8px;
   z-index: 10;
-  transition: transform 200ms ease;
+  transition: transform var(--lu-dur-tap) var(--lu-ease);
 
-  &:hover {
-    transform: translateY(-1px);
+  &:active {
+    transform: scale(0.98);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--lu-text);
+    outline-offset: 3px;
   }
 `;

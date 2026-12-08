@@ -5,7 +5,7 @@ export const strings = {
     emailLabel: "E-mail",
     emailPlaceholder: "seu@email.com",
     passwordLabel: "Senha",
-    passwordPlaceholder: "Mínimo 8 caracteres",
+    passwordPlaceholder: "Mínimo 6 caracteres",
     loginButton: "Entrar",
     registerButton: "Criar conta",
     loginLink: "Já tem conta? Entre aqui",
@@ -81,7 +81,7 @@ export const strings = {
 
   trainingPlan: {
     title: "Meu Plano de Treino",
-    titleSub: "",
+    titleSub: "Ficha semanal",
     titleMain: "Plano de Treino",
     createSheet: "Criar plano",
     noSheetTitle: "Nenhum plano criado",
@@ -145,9 +145,11 @@ export const strings = {
     deleteConfirmBody: (name: string) =>
       `"${name}" será removido permanentemente do dia de treino.`,
     seriesType: {
-      "warm-up": "Aquecimento",
-      adjustment: "Adaptação",
-      working: "Trabalho",
+      warmup: "Aquecimento",
+      adaptation: "Adaptação",
+      work: "Trabalho",
+      drop: "Drop set",
+      failure: "Até a falha",
     },
     muscleGroups: {
       Peito: "Peito",
@@ -237,13 +239,6 @@ export const strings = {
     seriesUnit: (n: number) => `${n} série${n !== 1 ? "s" : ""}`,
     days: (n: number) => `${n} dia${n !== 1 ? "s" : ""}`,
     monthlyHistoryTitle: "Histórico Mensal",
-  },
-
-  nav: {
-    home: "Início",
-    trainingPlan: "Plano",
-    workout: "Treinar",
-    progression: "Perfil",
   },
 
   common: {

@@ -1,5 +1,6 @@
 "use client";
 
+import { alpha } from "@/styles/theme";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, RotateCcw, Save } from "lucide-react";
@@ -255,9 +256,9 @@ function SaveModal({
 
 const PageWrapper = styled.div`
   min-height: 100%;
-  background: ${({ theme }) => theme.colors.background};
+  max-width: 560px;
   margin: 0 auto;
-  padding: 24px 20px 32px;
+  padding: 4px 20px 32px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -270,43 +271,48 @@ const TopBar = styled.div`
 `;
 
 const BackBtn = styled.button`
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
   border-radius: 50%;
-  background: ${({ theme }) => theme.colors.surfaceElevated};
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  color: ${({ theme }) => theme.colors.onSurface};
+  background: var(--lu-surface);
+  border: 1px solid var(--lu-line);
+  color: var(--lu-text);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 2px;
+  }
 `;
 
 const SaveBtn = styled.button`
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
+  min-height: 44px;
   padding: 0 16px;
-  border-radius: ${({ theme }) => theme.borderRadius.pill};
-  border: 1.5px solid ${({ theme }) => theme.colors.primary};
+  border-radius: var(--lu-radius-md);
+  border: 1px solid var(--lu-line-strong);
   background: transparent;
-  color: ${({ theme }) => theme.colors.primary};
-  font-family: var(--font-barlow), sans-serif;
+  color: var(--lu-text);
+  font: inherit;
+  font-size: 14px;
   font-weight: 600;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   cursor: pointer;
 `;
 
 const PageTitle = styled.h1`
-  font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
-  font-size: 28px;
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.onSurface};
   margin: 0;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
+  font-style: italic;
+  font-size: 40px;
+  line-height: 0.95;
+  text-transform: uppercase;
+  color: var(--lu-text);
 `;
 
 const FilterScroll = styled.div`
@@ -410,13 +416,13 @@ const MuscleChip = styled.span`
   padding: 2px 8px;
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: var(--font-barlow), sans-serif;
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  border: 1px solid ${({ theme }) => theme.colors.primary}30;
+  border: 1px solid ${({ theme }) => alpha(theme.colors.primary, 0.19)};
 `;
 
 const SnapMeta = styled.span`
@@ -443,7 +449,7 @@ const TypeBadge = styled.span<{ $auto: boolean }>`
   letter-spacing: 0.1em;
   border: 1px solid;
   border-color: ${({ theme, $auto }) =>
-    $auto ? theme.colors.outlineVariant : `${theme.colors.primary}60`};
+    $auto ? theme.colors.outlineVariant : `${alpha(theme.colors.primary, 0.38)}`};
   color: ${({ theme, $auto }) =>
     $auto ? theme.colors.onSurfaceMuted : theme.colors.primary};
 `;
@@ -454,7 +460,7 @@ const RestoreBtn = styled.button`
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   border: 1px solid ${({ theme }) => theme.colors.primary};
   background: transparent;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: var(--font-barlow), sans-serif;
   font-weight: 600;
   font-size: 11px;
@@ -487,7 +493,7 @@ const EmptyState = styled.div`
 
 const EmptyTitle = styled.p`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 20px;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.onSurface};
@@ -536,7 +542,7 @@ const ModalIconWrapper = styled.div`
   height: 56px;
   border-radius: 50%;
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   display: flex;
   align-items: center;
   justify-content: center;
@@ -545,7 +551,7 @@ const ModalIconWrapper = styled.div`
 
 const ModalTitle = styled.h2`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 22px;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.onSurface};
@@ -590,12 +596,11 @@ const ModalConfirmBtn = styled.button`
   background: ${({ theme }) => theme.colors.primary};
   color: ${({ theme }) => theme.colors.onPrimary};
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 15px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   cursor: pointer;
-  box-shadow: 0 0 24px rgba(59, 130, 246, 0.4);
 
   &:disabled {
     opacity: 0.5;

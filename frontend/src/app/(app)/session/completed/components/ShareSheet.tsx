@@ -350,8 +350,8 @@ const SheetHeader = styled.div`
 `;
 
 const SheetTitle = styled.span`
-  font-family: "Barlow Condensed", sans-serif;
-  font-weight: 900;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
   font-size: 20px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -365,7 +365,7 @@ const BackBtn = styled.button`
   background: none;
   border: none;
   color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  font-family: "Barlow Condensed", sans-serif;
+  font-family: var(--lu-font-display);
   font-weight: 700;
   font-size: 14px;
   text-transform: uppercase;
@@ -433,7 +433,7 @@ const DownloadBtn = styled.button`
 
   &:hover {
     border-color: ${({ theme }) => theme.colors.primary};
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
   }
 `;
 
@@ -444,8 +444,8 @@ const ShareBtn = styled.button`
   border: none;
   background: ${({ theme }) => theme.colors.primary};
   color: ${({ theme }) => theme.colors.onPrimary};
-  font-family: "Barlow Condensed", sans-serif;
-  font-weight: 900;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
   font-size: 16px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -487,7 +487,7 @@ const TemplatePill = styled.button<{ $active: boolean }>`
     $active ? theme.colors.primaryContainer : "transparent"};
   color: ${({ theme, $active }) =>
     $active ? theme.colors.primary : theme.colors.onSurfaceMuted};
-  font-family: "Barlow Condensed", sans-serif;
+  font-family: var(--lu-font-display);
   font-weight: 700;
   font-size: 12px;
   text-transform: uppercase;
@@ -541,7 +541,7 @@ const PhotoBtn = styled.button`
   border: 1.5px solid ${({ theme }) => theme.colors.outlineVariant};
   background: transparent;
   color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  font-family: "Barlow Condensed", sans-serif;
+  font-family: var(--lu-font-display);
   font-weight: 600;
   font-size: 13px;
   text-transform: uppercase;
@@ -554,7 +554,7 @@ const PhotoBtn = styled.button`
 
   &:hover {
     border-color: ${({ theme }) => theme.colors.primary};
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
   }
 `;
 
@@ -565,8 +565,8 @@ const GenerateBtn = styled.button`
   border: none;
   background: ${({ theme }) => theme.colors.primary};
   color: ${({ theme }) => theme.colors.onPrimary};
-  font-family: "Barlow Condensed", sans-serif;
-  font-weight: 900;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
   font-size: 15px;
   text-transform: uppercase;
   letter-spacing: 0.06em;

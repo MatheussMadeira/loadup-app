@@ -2,65 +2,59 @@
 
 import { useState } from "react";
 
+import { LogoSymbol } from "@/components/brand/LogoSymbol";
 import { strings } from "@/constants/strings";
 
 import LoginForm from "./components/LoginForm";
 import RegisterForm from "./components/RegisterForm";
-import {
-  StyledSuccess,
-  StyledTabBar,
-  StyledTabButton,
-  StyledTabContent,
-  StyledTabIndicator,
-  StyledWrapper,
-} from "./styles";
+import { StyledBrand, StyledHeadline, StyledLead, StyledSuccess, StyledWordmark } from "./styles";
 
-type Tab = "login" | "register";
+type Mode = "login" | "register";
 
 export default function AuthPage() {
-  const [tab, setTab] = useState<Tab>("login");
+  const [mode, setMode] = useState<Mode>("login");
   const [registerSuccess, setRegisterSuccess] = useState(false);
 
-  const handleTabSwitch = (next: Tab) => {
-    setTab(next);
+  const switchTo = (next: Mode) => {
+    setMode(next);
     setRegisterSuccess(false);
   };
 
-  const handleRegisterSuccess = () => {
-    setTab("login");
-    setRegisterSuccess(true);
-  };
-
   return (
-    <StyledWrapper>
-      <StyledTabBar>
-        <StyledTabButton
-          type="button"
-          $active={tab === "login"}
-          onClick={() => handleTabSwitch("login")}
-        >
-          {strings.auth.loginTitle}
-        </StyledTabButton>
-        <StyledTabButton
-          type="button"
-          $active={tab === "register"}
-          onClick={() => handleTabSwitch("register")}
-        >
-          {strings.auth.registerTitle}
-        </StyledTabButton>
-        <StyledTabIndicator $right={tab === "register"} />
-      </StyledTabBar>
+    <>
+      <StyledBrand>
+        <StyledWordmark>
+          <LogoSymbol size={44} />
+          <span>
+            LOAD<b>UP</b>
+          </span>
+        </StyledWordmark>
+        <StyledHeadline>
+          Força que
+          <br />
+          vira soco
+        </StyledHeadline>
+        <StyledLead>
+          {mode === "login"
+            ? "Entre para continuar a fila de onde você parou."
+            : "Crie a conta e monte o programa ou a ficha da semana."}
+        </StyledLead>
+      </StyledBrand>
 
-      <StyledTabContent key={tab}>
-        {tab === "login" && registerSuccess && (
-          <StyledSuccess>{strings.auth.registerSuccess}</StyledSuccess>
-        )}
-        {tab === "login" ? (
-          <LoginForm />
-        ) : (
-          <RegisterForm onSuccess={handleRegisterSuccess} />
-        )}
-      </StyledTabContent>
-    </StyledWrapper>
+      {mode === "login" ? (
+        <LoginForm
+          onSwitch={() => switchTo("register")}
+          notice={registerSuccess ? <StyledSuccess role="status">{strings.auth.registerSuccess}</StyledSuccess> : null}
+        />
+      ) : (
+        <RegisterForm
+          onSwitch={() => switchTo("login")}
+          onSuccess={() => {
+            setMode("login");
+            setRegisterSuccess(true);
+          }}
+        />
+      )}
+    </>
   );
 }

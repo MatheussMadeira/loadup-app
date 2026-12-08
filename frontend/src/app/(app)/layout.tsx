@@ -10,11 +10,14 @@ import RestTimerWidget from "@/components/RestTimerWidget";
 import WorkoutTimerWidget from "@/components/WorkoutTimerWidget";
 import { RestAlertsProvider } from "@/app/(app)/train/context/RestAlertsContext";
 import { RestTimerProvider } from "@/context/RestTimerContext";
-import { useOfflineSync } from "@/hooks/useOfflineSync";
+import { OfflineSyncProvider, useOfflineSyncState } from "@/context/OfflineSyncContext";
+import { SyncStatus } from "@/components/ui";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { toast, Toaster } from "sonner";
 
 import { setWakeUpNotifier } from "@/lib/apiClient";
+import { useTheme } from "@/styles/ThemeProvider";
+import { isWorkoutMode } from "@/lib/navigation";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -25,13 +28,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // Home antes de o cache chegar. Ler o disco leva milissegundos.
   const isRestoring = useIsRestoring();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { syncWithProfile } = useTheme();
 
   useEffect(() => {
     setMounted(true);
     if (!tokenStorage.get()) {
       router.replace("/login");
+      return;
     }
-  }, [router]);
+    // Aparência salva no perfil (troca feita em outro aparelho, ou escolha
+    // feita aqui sem rede que ainda não subiu).
+    syncWithProfile();
+  }, [router, syncWithProfile]);
 
   // Aviso enquanto o servidor acorda (Render free) e a requisição é repetida.
   useEffect(() => {
@@ -64,13 +72,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
+    <OfflineSyncProvider>
     <RestAlertsProvider>
       <RestTimerProvider>
         <StyledWrapper>
-          <StyledContent id="app-scroll" ref={scrollRef}>
+          <StyledContent id="app-scroll" ref={scrollRef} $workout={isWorkoutMode(pathname)}>
             {children}
           </StyledContent>
-          <OfflineSyncBadge />
+          <OfflineSyncBadge hidden={pathname.startsWith("/train")} />
           <RestTimerWidget />
           <WorkoutTimerWidget />
           <BottomNavBar />
@@ -78,10 +87,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             position="top-center"
             toastOptions={{
               style: {
-                background: "#1E293B",
-                color: "#F8FAFC",
-                border: "1px solid rgba(255,255,255,0.08)",
-                fontFamily: "var(--font-inter)",
+                background: "var(--lu-surface-2)",
+                color: "var(--lu-text)",
+                border: "1px solid var(--lu-line)",
+                borderRadius: "14px",
+                fontFamily: "var(--lu-font-body)",
                 fontSize: "14px",
               },
             }}
@@ -89,21 +99,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </StyledWrapper>
       </RestTimerProvider>
     </RestAlertsProvider>
+    </OfflineSyncProvider>
   );
 }
 
-/** Envia a fila offline de séries e mostra quantas ainda faltam (C4). */
-function OfflineSyncBadge() {
-  const { records, completing } = useOfflineSync();
-  if (records === 0 && !completing) return null;
-  const parts = [];
-  if (records > 0) {
-    parts.push(records === 1 ? "1 série aguardando envio" : `${records} séries aguardando envio`);
-  }
-  if (completing) parts.push("treino será concluído quando a conexão voltar");
+/**
+ * Fila offline fora do treino: a mesma pílula da Execução, só enquanto há
+ * pendência (no treino ela já fica no topo da tela).
+ */
+function OfflineSyncBadge({ hidden }: { hidden: boolean }) {
+  const { records, completing } = useOfflineSyncState();
+  if (hidden || (records === 0 && !completing)) return null;
   return (
-    <StyledSyncBadge role="status" aria-live="polite">
-      {parts.join(" · ")}
+    <StyledSyncBadge>
+      <SyncStatus />
     </StyledSyncBadge>
   );
 }
@@ -114,16 +123,6 @@ const StyledSyncBadge = styled.div`
   left: 50%;
   transform: translateX(-50%);
   z-index: 50;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  color: #fbbf24;
-  font-family: var(--font-inter), sans-serif;
-  font-size: 12px;
-  font-weight: 500;
-  pointer-events: none;
-  white-space: nowrap;
 `;
 
 // App shell: a altura e travada no viewport e o unico elemento que rola e o
@@ -137,7 +136,7 @@ const StyledWrapper = styled.div`
   overflow: hidden;
 `;
 
-const StyledContent = styled.div`
+const StyledContent = styled.div<{ $workout: boolean }>`
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -146,6 +145,7 @@ const StyledContent = styled.div`
   overscroll-behavior-y: contain;
   scroll-behavior: smooth;
   padding-top: calc(var(--safe-top) + 10px);
-  /* Espaco pro conteudo rolar por baixo da barra inferior sem ficar coberto. */
-  padding-bottom: var(--bottom-nav-height);
+  /* O conteúdo rola por baixo da barra flutuante (SPEC: ≥ 110 px); no modo
+     treino a barra some e cada tela cuida do próprio rodapé. */
+  padding-bottom: ${({ $workout }) => ($workout ? "0px" : "calc(var(--bottom-nav-height) + 20px)")};
 `;

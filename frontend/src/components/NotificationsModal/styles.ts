@@ -1,146 +1,61 @@
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
-export const StyledOverlay = styled.div`
-  position: fixed;
-  inset: 0;
-  background-color: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  padding: ${({ theme }) => theme.spacing.md};
-`;
-
-export const StyledModal = styled.div`
-  background-color: ${({ theme }) => theme.colors.surface};
-  border-radius: ${({ theme }) => theme.borderRadius.inner};
-  padding: ${({ theme }) => theme.spacing.xl};
-  width: 100%;
-  max-width: 500px;
-  max-height: min(85vh, calc(100vh - 32px));
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
-  overflow: hidden;
-
-  @media (max-width: 768px) {
-    padding: ${({ theme }) => theme.spacing.lg};
-    max-height: min(85vh, calc(100vh - 16px));
-  }
-
-  @media (max-width: 480px) {
-    padding: ${({ theme }) => theme.spacing.md};
-    max-height: min(90vh, calc(100vh - 12px));
-  }
-`;
-
-export const Header = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: ${({ theme }) => theme.spacing.md};
-`;
-
-export const Title = styled.h2`
-  margin: 0;
-  font-size: ${({ theme }) => theme.typography.headlineMedium.fontSize};
-  font-weight: ${({ theme }) => theme.typography.headlineMedium.fontWeight};
-  color: ${({ theme }) => theme.colors.onSurface};
-`;
-
-export const CloseButton = styled.button`
-  background: none;
-  border: none;
-  font-size: 24px;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  cursor: pointer;
-  padding: ${({ theme }) => theme.spacing.sm};
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color 200ms ease-out;
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.onSurface};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.primary};
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-`;
+/* Notificações na sheet de vidro do sistema; cada aviso é uma linha sólida. */
 
 export const DismissAllLink = styled.button`
   align-self: flex-end;
-  background: none;
+  min-height: 44px;
+  padding: 0 4px;
   border: none;
-  padding: 0;
-  margin-bottom: ${({ theme }) => theme.spacing.md};
-  font-size: ${({ theme }) => theme.typography.bodyMedium.fontSize};
-  color: ${({ theme }) => theme.colors.primary};
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lu-brand-text);
   cursor: pointer;
-  text-decoration: underline;
-  transition: color 200ms ease-out;
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.primaryStrong};
-  }
 
   &:disabled {
     opacity: 0.5;
     cursor: default;
   }
-
   &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.primary};
+    outline: 2px solid var(--lu-brand);
     outline-offset: 2px;
-    border-radius: 2px;
+    border-radius: 6px;
   }
 `;
 
 export const NotifList = styled.div`
-  flex: 1;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
-
-  &::-webkit-scrollbar {
-    width: 6px;
-  }
-  &::-webkit-scrollbar-thumb {
-    background: ${({ theme }) => theme.colors.outlineVariant};
-    border-radius: 3px;
-  }
+  gap: 8px;
+  padding-bottom: 8px;
 `;
 
 export const NotifCard = styled.div<{ $unread: boolean }>`
   position: relative;
   display: flex;
   gap: 12px;
-  padding: 12px;
-  border-radius: 12px;
+  padding: 14px;
+  border-radius: var(--lu-radius-md);
+  background: var(--lu-surface);
+  border: 1px solid ${({ $unread }) => ($unread ? "var(--lu-brand)" : "var(--lu-line)")};
   cursor: ${({ $unread }) => ($unread ? "pointer" : "default")};
-  background: ${({ theme, $unread }) =>
-    $unread ? theme.colors.surfaceElevated : "transparent"};
-  border-left: ${({ theme, $unread }) =>
-    $unread ? `3px solid ${theme.colors.primary}` : "3px solid transparent"};
-  transition: background 150ms ease;
 `;
 
 export const NotifAvatar = styled.div`
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: ${({ theme }) => theme.colors.primary};
-  color: ${({ theme }) => theme.colors.onPrimary};
+  background: var(--lu-surface-2);
+  border: 1px solid var(--lu-line);
+  color: var(--lu-brand-text);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
-  font-size: 14px;
+  font-family: var(--lu-font-display);
+  font-weight: 700;
+  font-size: 16px;
   flex-shrink: 0;
 `;
 
@@ -149,15 +64,15 @@ export const NotifContent = styled.div`
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
+  padding-right: 12px;
 `;
 
 export const NotifText = styled.p`
-  font-family: var(--font-inter), sans-serif;
-  font-size: 13px;
-  color: ${({ theme }) => theme.colors.onSurface};
   margin: 0;
+  font-size: 14px;
   line-height: 1.4;
+  color: var(--lu-text);
 `;
 
 export const NotifName = styled.span`
@@ -165,93 +80,76 @@ export const NotifName = styled.span`
 `;
 
 export const NotifTime = styled.span`
-  font-family: var(--font-inter), sans-serif;
-  font-size: 11px;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
+  font-family: var(--lu-font-mono);
+  font-size: 12px;
+  color: var(--lu-text-3);
 `;
 
 export const NotifActions = styled.div`
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 6px;
+
+  &:empty {
+    display: none;
+  }
+`;
+
+const action = css`
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--lu-radius-sm);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 2px;
+  }
 `;
 
 export const AcceptBtn = styled.button`
-  height: 26px;
-  padding: 0 10px;
-  border-radius: ${({ theme }) => theme.borderRadius.pill};
+  ${action}
   border: none;
-  background: ${({ theme }) => theme.colors.primary};
-  color: ${({ theme }) => theme.colors.onPrimary};
-  font-family: var(--font-barlow), sans-serif;
-  font-weight: 600;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.5;
-  }
+  background: var(--lu-brand);
+  color: var(--lu-on-brand);
 `;
 
 export const RejectBtn = styled.button`
-  height: 26px;
-  padding: 0 10px;
-  border-radius: ${({ theme }) => theme.borderRadius.pill};
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+  ${action}
+  border: 1px solid var(--lu-line-strong);
   background: transparent;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  font-family: var(--font-barlow), sans-serif;
-  font-weight: 600;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.5;
-  }
+  color: var(--lu-text-2);
 `;
 
 export const ViewBtn = styled.button`
-  height: 26px;
-  padding: 0 10px;
-  border-radius: ${({ theme }) => theme.borderRadius.pill};
-  border: 1px solid ${({ theme }) => theme.colors.primary};
+  ${action}
+  border: 1px solid var(--lu-line-strong);
   background: transparent;
-  color: ${({ theme }) => theme.colors.primary};
-  font-family: var(--font-barlow), sans-serif;
-  font-weight: 600;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  cursor: pointer;
+  color: var(--lu-text);
 `;
 
 export const UnreadDot = styled.span`
+  position: absolute;
+  top: 14px;
+  right: 14px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: ${({ theme }) => theme.colors.primary};
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  flex-shrink: 0;
-`;
-
-export const NotifDivider = styled.div`
-  height: 1px;
-  background: ${({ theme }) => theme.colors.outlineVariant};
-  opacity: 0.3;
-  margin: 2px 0;
+  background: var(--lu-brand);
 `;
 
 export const EmptyNotif = styled.p`
-  font-family: var(--font-inter), sans-serif;
-  font-size: 13px;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  text-align: center;
-  padding: 32px 0;
   margin: 0;
+  padding: 32px 0;
+  font-size: 14px;
+  text-align: center;
+  color: var(--lu-text-2);
 `;

@@ -126,9 +126,9 @@ const StyledHeader = styled.div`
 `;
 
 const StyledTitle = styled.h3`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: ${({ theme }) => theme.typography.headlineMedium.fontSize};
-  font-weight: 900;
+  font-weight: 800;
   color: ${({ theme }) => theme.colors.onSurface};
 `;
 
@@ -140,7 +140,7 @@ const StyledNavButton = styled.button`
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
   background: ${({ theme }) => theme.colors.surface};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   cursor: pointer;
   transition:
     background 0.2s ease,
@@ -159,7 +159,7 @@ const StyledGrid = styled.div`
 `;
 
 const StyledWeekday = styled.span`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: ${({ theme }) => theme.typography.labelSmall.fontSize};
   font-weight: 600;
   color: ${({ theme }) => theme.colors.onSurfaceMuted};

@@ -3,7 +3,8 @@
  * é o que o editor de treinos do programa lê e grava.
  */
 
-export type ApiSeriesType = "warmup" | "adaptation" | "work" | "drop" | "failure";
+export type { SeriesType as ApiSeriesType } from "./trainingSheet";
+import type { SeriesType as ApiSeriesType } from "./trainingSheet";
 
 export type MeasureType = "load_reps" | "bodyweight_reps" | "time" | "distance";
 

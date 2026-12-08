@@ -14,6 +14,7 @@ import {
   isUpdateItem,
   newClientId,
   QueuedSet,
+  ratingsClientId,
   recordQueue,
   SessionHasRejectedRecordsError,
   updateClientId,
@@ -26,6 +27,7 @@ import {
   CompleteSessionPayload,
   CompleteSessionResponse,
   LoggedSet,
+  SessionRatings,
   TrainingSession,
   UpdateRecordPayload,
 } from "@/types";
@@ -330,6 +332,10 @@ export function useCompleteSession(sessionId: string) {
     onSuccess: (outcome, variables) => {
       if (outcome.kind === "done") {
         qc.setQueryData(TODAY_KEY, outcome.data.session);
+        // Fila, semana, ciclo, histórico e progresso mudam com o treino feito.
+        void qc.invalidateQueries({ queryKey: ["program"], refetchType: "inactive" });
+        void qc.invalidateQueries({ queryKey: ["history"], refetchType: "inactive" });
+        void qc.invalidateQueries({ queryKey: ["progress"], refetchType: "inactive" });
         return;
       }
       qc.setQueryData<TrainingSession>(TODAY_KEY, (current) =>
@@ -355,6 +361,43 @@ export function usePauseSession(sessionId: string) {
     mutationFn: () => sessionService.pauseSession(sessionId),
     onSuccess: (data) => {
       qc.setQueryData(TODAY_KEY, data);
+    },
+  });
+}
+
+/**
+ * Check-in da tela de concluído (esforço, sono, boxe). Pela fila offline,
+ * depois da conclusão da mesma sessão; sem rede, fica guardado ("queued").
+ */
+export function useRateSession(sessionId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (ratings: SessionRatings): Promise<"done" | "queued"> => {
+      const userId = tokenStorage.getUserId();
+      if (!userId) throw new Error("Sessão expirada. Entre de novo.");
+      try {
+        await recordQueue.submit({
+          kind: "ratings",
+          clientId: ratingsClientId(sessionId),
+          sessionId,
+          userId,
+          payload: ratings,
+          createdAt: Date.now(),
+          attempts: 0,
+        });
+        return "done";
+      } catch (error) {
+        if (error instanceof RecordQueuedError) return "queued";
+        throw error;
+      }
+    },
+    onSuccess: (_outcome, ratings) => {
+      qc.setQueryData<TrainingSession>(TODAY_KEY, (current) =>
+        current ? { ...current, ratings: { ...current.ratings, ...ratings } } : current,
+      );
+      // A regra das notas de boxe aparece no próximo /program/next.
+      void qc.invalidateQueries({ queryKey: ["program"], refetchType: "inactive" });
+      void qc.invalidateQueries({ queryKey: ["history"], refetchType: "inactive" });
     },
   });
 }

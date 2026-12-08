@@ -1,5 +1,6 @@
 "use client";
 
+import { SERIES_SHORT, SERIES_TYPES as ALL_SERIES_TYPES } from "@/lib/seriesTypes";
 import { useEffect, useState } from "react";
 
 import { toast } from "sonner";
@@ -50,7 +51,7 @@ const MUSCLE_GROUPS: MuscleGroup[] = [
   "Perna",
   "Glúteo",
 ];
-const SERIES_TYPES: SeriesType[] = ["warm-up", "adjustment", "working"];
+const SERIES_TYPES: readonly SeriesType[] = ALL_SERIES_TYPES;
 
 interface EditExerciseModalProps {
   isOpen: boolean;
@@ -88,7 +89,7 @@ export default function EditExerciseModal({
   const handleAddSeries = () =>
     setSeriesList((prev) => [
       ...prev,
-      { type: "working", repsMin: 8, repsMax: 12 },
+      { type: "work", repsMin: 8, repsMax: 12 },
     ]);
   const handleRemoveSeries = (i: number) => {
     if (seriesList.length === 1) return;
@@ -219,7 +220,7 @@ export default function EditExerciseModal({
                       $active={series.type === t}
                       onClick={() => handleSeriesChange(i, "type", t)}
                     >
-                      {strings.exercises.seriesType[t]}
+                      {SERIES_SHORT[t]}
                     </StyledSegmentBtn>
                   ))}
                 </StyledSegmented>

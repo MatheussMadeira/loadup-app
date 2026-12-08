@@ -25,7 +25,7 @@ export interface QueuedRecord<P = unknown> {
    * local), 'activity' (ex.: "fiz boxe hoje") ou 'update' (edição de uma
    * série; um item por série: a edição seguinte substitui a anterior).
    */
-  kind?: "record" | "complete" | "start" | "activity" | "update";
+  kind?: "record" | "complete" | "start" | "activity" | "update" | "ratings";
   clientId: string;
   sessionId: string;
   userId: string;
@@ -129,11 +129,13 @@ export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
       const existing = items.findIndex((i) => i.clientId === item.clientId);
       // Edição de novo da mesma série: a última vence, no lugar da anterior
       // (que já estava depois do registro da série).
-      if (existing !== -1 && item.kind === "update") {
+      // Notas do treino de novo: idem, a última vence.
+      if (existing !== -1 && (item.kind === "update" || item.kind === "ratings")) {
         return items.map((i, idx) => (idx === existing ? item : i));
       }
       if (existing !== -1) return items;
-      if (item.kind === "complete") return [...items, item];
+      // Conclusão e notas vão depois de tudo da sessão.
+      if (item.kind === "complete" || item.kind === "ratings") return [...items, item];
       // Série registrada depois de a conclusão entrar na fila (corrida na
       // última série): vai antes da conclusão da mesma sessão.
       const at = items.findIndex(

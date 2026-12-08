@@ -77,6 +77,8 @@ export interface AddRecordPayload {
   durationSec?: number;
   distanceM?: number;
   restTime: number;
+  /** Reps na reserva informadas (seletor de RIR da Execução). */
+  rirActual?: number;
   clientId?: string;
 }
 

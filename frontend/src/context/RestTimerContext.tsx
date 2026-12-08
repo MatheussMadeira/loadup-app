@@ -30,6 +30,9 @@ export interface NextExercisePreview {
   lastWeight: number | null;
   repsMin: number | null;
   repsMax: number | null;
+  /** Fase R: "SÉRIE 4 DE 4" / "VOLTA 2/3" e o RIR alvo do card da próxima série. */
+  positionLabel?: string;
+  rirTarget?: number | null;
 }
 
 interface RestTimerContextValue {
@@ -46,6 +49,10 @@ interface RestTimerContextValue {
    */
   setNextExercise: (next: NextExercisePreview | null) => void;
   stopRestTimer: () => void;
+  /** Timer (fase R): −15 s / +15 s no fim do descanso, sempre por timestamp. */
+  adjustRestTimer: (deltaSeconds: number) => void;
+  /** Instante do fim (ms), para "termina às HH:MM". */
+  targetTime: number | null;
 }
 
 const RestTimerContext = createContext<RestTimerContextValue | null>(null);
@@ -172,7 +179,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
       if (
         remaining <= PUSH_EARLY_CANCEL_SECONDS &&
         isVisible() &&
-        pushScheduledForRef.current === targetTime
+        pushScheduledForRef.current !== null
       ) {
         cancelScheduledPush();
       }
@@ -201,10 +208,34 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const adjustRestTimer = useCallback(
+    (deltaSeconds: number) => {
+      if (!isActive || !targetTime) return;
+      const now = Date.now();
+      // Nunca termina no passado: no mínimo 1 s a partir de agora.
+      const next = Math.max(now + 1000, targetTime + deltaSeconds * 1000);
+      const applied = Math.round((next - targetTime) / 1000);
+      setRestDuration((d) => Math.max(1, d + applied));
+      setTimeLeft(Math.max(0, Math.round((next - now) / 1000)));
+      // O push agendado é trocado pelo efeito de agendamento (o backend
+      // guarda um por aparelho e substitui). Perto do fim com o app na tela,
+      // o som avisa: tira o push que ficaria para trás.
+      if (
+        pushScheduledForRef.current !== null &&
+        isVisible() &&
+        (next - now) / 1000 <= PUSH_EARLY_CANCEL_SECONDS
+      ) {
+        cancelScheduledPush();
+      }
+      setTargetTime(next);
+    },
+    [isActive, targetTime, cancelScheduledPush],
+  );
+
   const stopRestTimer = useCallback(() => {
     // Dismiss manual (ex.: "Começar agora"/"Pular descanso") antes do fim:
     // cancela o push já agendado pra não sobrar notificação "atrasada".
-    if (isActive && targetTime && pushScheduledForRef.current === targetTime) {
+    if (isActive && targetTime && pushScheduledForRef.current !== null) {
       cancelScheduledPush();
     }
     pushScheduledForRef.current = null;
@@ -224,6 +255,8 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
       startRestTimer,
       setNextExercise,
       stopRestTimer,
+      adjustRestTimer,
+      targetTime,
     }),
     [
       isActive,
@@ -232,6 +265,8 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
       nextExercise,
       startRestTimer,
       stopRestTimer,
+      adjustRestTimer,
+      targetTime,
     ],
   );
 

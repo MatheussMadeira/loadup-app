@@ -1,3 +1,4 @@
+import { alpha } from "@/styles/theme";
 import styled from "styled-components";
 
 export const TabContainer = styled.div`
@@ -214,7 +215,7 @@ export const StyledSeriesRestInput = styled.input`
   border-radius: ${({ theme }) => theme.borderRadius.chip};
   font-family: var(--font-bebas), sans-serif;
   font-size: 20px;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   background: ${({ theme }) => theme.colors.primaryContainer};
   flex-shrink: 0;
   appearance: textfield;
@@ -227,13 +228,13 @@ export const StyledSeriesRestInput = styled.input`
 
   &:focus {
     outline: none;
-    box-shadow: 0 0 0 2px ${({ theme }) => theme.colors.primary}40;
+    box-shadow: 0 0 0 2px ${({ theme }) => alpha(theme.colors.primary, 0.25)};
   }
 
   &::placeholder {
     font-family: var(--font-inter), sans-serif;
     font-size: 14px;
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
     opacity: 0.4;
   }
 `;
@@ -269,7 +270,7 @@ export const StyledAddSeriesBtn = styled.button`
   background: none;
   border: 1.5px dashed ${({ theme }) => theme.colors.outlineVariant};
   border-radius: ${({ theme }) => theme.borderRadius.chip};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: var(--font-barlow), sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -321,7 +322,7 @@ export const StyledSubmitBtn = styled.button`
   color: ${({ theme }) => theme.colors.onPrimary};
   font-family: var(--font-barlow), sans-serif;
   font-size: 17px;
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   cursor: pointer;

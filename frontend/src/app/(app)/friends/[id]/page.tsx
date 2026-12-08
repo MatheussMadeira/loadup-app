@@ -1,5 +1,6 @@
 "use client";
 
+import { alpha } from "@/styles/theme";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, AlertTriangle, X } from "lucide-react";
@@ -80,7 +81,6 @@ export default function FriendProfilePage() {
 
   return (
     <PageWrapper>
-      <GlowBg />
 
       <TopBar>
         <BackBtn onClick={() => router.back()}>
@@ -332,38 +332,27 @@ const PageWrapper = styled.div`
   overflow-x: hidden;
 `;
 
-const GlowBg = styled.div`
-  pointer-events: none;
-  position: absolute;
-  top: -80px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  height: 100vh;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    rgba(59, 130, 246, 0.2),
-    transparent
-  );
-`;
-
 const TopBar = styled.div`
   position: relative;
   padding: 24px 20px 0;
 `;
 
 const BackBtn = styled.button`
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
   border-radius: 50%;
-  background: ${({ theme }) => theme.colors.surfaceElevated};
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  color: ${({ theme }) => theme.colors.onSurface};
+  background: var(--lu-surface);
+  border: 1px solid var(--lu-line);
+  color: var(--lu-text);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 2px;
+  }
 `;
 
 const Hero = styled.div`
@@ -385,19 +374,20 @@ const AvatarLarge = styled.div`
   align-items: center;
   justify-content: center;
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 26px;
-  box-shadow: 0 0 32px rgba(59, 130, 246, 0.4);
   margin-bottom: 8px;
 `;
 
 const HeroName = styled.h1`
-  font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  margin: 0;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
+  font-style: italic;
   font-size: 40px;
   line-height: 0.95;
-  color: ${({ theme }) => theme.colors.onSurface};
-  margin: 0;
+  text-transform: uppercase;
+  color: var(--lu-text);
 `;
 
 const HeroSub = styled.p`
@@ -430,8 +420,8 @@ const Badge = styled.span<{ $color: "primary" | "success" }>`
   border: 1px solid
     ${({ theme, $color }) =>
       $color === "primary"
-        ? `${theme.colors.primary}40`
-        : `${theme.colors.success}40`};
+        ? `${alpha(theme.colors.primary, 0.25)}`
+        : `${alpha(theme.colors.success, 0.25)}`};
 `;
 
 const PlanSection = styled.div`
@@ -504,13 +494,13 @@ const MuscleChip = styled.span`
   padding: 2px 8px;
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: var(--font-barlow), sans-serif;
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  border: 1px solid ${({ theme }) => theme.colors.primary}30;
+  border: 1px solid ${({ theme }) => alpha(theme.colors.primary, 0.19)};
 `;
 
 const DayMeta = styled.span`
@@ -535,7 +525,7 @@ const CopyBtn = styled.button`
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   border: 1.5px solid ${({ theme }) => theme.colors.primary};
   background: transparent;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: var(--font-barlow), sans-serif;
   font-weight: 600;
   font-size: 11px;
@@ -615,7 +605,7 @@ const SheetHeader = styled.div`
 
 const SheetTitle = styled.h2`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 22px;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.onSurface};
@@ -672,13 +662,13 @@ const ExerciseRow = styled.div<{ $last: boolean }>`
   gap: 12px;
   padding: 10px 0;
   border-bottom: ${({ theme, $last }) =>
-    $last ? "none" : `1px solid ${theme.colors.outlineVariant}30`};
+    $last ? "none" : `1px solid ${alpha(theme.colors.outlineVariant, 0.19)}`};
 `;
 
 const ExerciseNum = styled.span`
   font-family: var(--font-bebas), sans-serif;
   font-size: 18px;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   width: 28px;
   flex-shrink: 0;
 `;
@@ -735,11 +725,11 @@ const DayPill = styled.button<{ $selected: boolean; $isRest: boolean }>`
     $selected
       ? theme.colors.onPrimary
       : $isRest
-        ? `${theme.colors.onSurfaceMuted}60`
+        ? `${alpha(theme.colors.onSurfaceMuted, 0.38)}`
         : theme.colors.onSurfaceMuted};
   border: ${({ theme, $isRest }) =>
     $isRest
-      ? `1px dashed ${theme.colors.outlineVariant}60`
+      ? `1px dashed ${alpha(theme.colors.outlineVariant, 0.38)}`
       : `1px solid ${theme.colors.outlineVariant}`};
   box-shadow: ${({ $selected }) =>
     $selected ? "0 0 20px rgba(59,130,246,0.4)" : "none"};
@@ -762,13 +752,13 @@ const WarningBanner = styled.div`
   border-radius: 12px;
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.35);
-  color: #f59e0b;
+  color: var(--lu-warn);
 `;
 
 const WarningText = styled.p`
   font-family: var(--font-inter), sans-serif;
   font-size: 13px;
-  color: #f59e0b;
+  color: var(--lu-warn);
   margin: 0;
 `;
 
@@ -800,12 +790,11 @@ const SheetConfirmBtn = styled.button`
   background: ${({ theme }) => theme.colors.primary};
   color: ${({ theme }) => theme.colors.onPrimary};
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 14px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   cursor: pointer;
-  box-shadow: 0 0 24px rgba(59, 130, 246, 0.4);
   transition: opacity 150ms ease;
 
   &:disabled {

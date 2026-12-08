@@ -500,13 +500,14 @@ const StyledWrapRow = styled.div`
 `;
 
 const StyledLinkBtn = styled.button<{ $danger?: boolean }>`
+  min-height: 44px;
   background: none;
   border: none;
-  padding: 4px 0;
+  padding: 0;
   font-family: inherit;
   font-size: 14px;
   font-weight: 600;
-  color: ${({ theme, $danger }) => ($danger ? theme.colors.error : theme.colors.primary)};
+  color: ${({ theme, $danger }) => ($danger ? theme.colors.error : theme.colors.primaryText)};
   cursor: pointer;
   text-align: left;
   flex-shrink: 0;
@@ -515,7 +516,8 @@ const StyledLinkBtn = styled.button<{ $danger?: boolean }>`
 const StyledDangerBtn = styled.button`
   border: none;
   border-radius: ${({ theme }) => theme.borderRadius.chip};
-  padding: 8px 14px;
+  min-height: 44px;
+  padding: 0 16px;
   background: ${({ theme }) => theme.colors.error};
   color: ${({ theme }) => theme.colors.onPrimary};
   font-family: inherit;

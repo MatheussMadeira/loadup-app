@@ -21,7 +21,11 @@
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const PAGES_CACHE_PREFIX = 'loadup-pages-';
 const PAGES_CACHE = `${PAGES_CACHE_PREFIX}${VERSION}`;
-const STATIC_CACHE = 'loadup-static';
+// Os ícones da fase R têm os mesmos nomes dos antigos: o cache estático
+// troca de versão para não servir a marca velha (o anterior é apagado no
+// activate).
+const STATIC_CACHE_PREFIX = 'loadup-static';
+const STATIC_CACHE = `${STATIC_CACHE_PREFIX}-r1`;
 const PRECACHE_ROUTES = [
   '/',
   '/login',
@@ -30,6 +34,8 @@ const PRECACHE_ROUTES = [
   '/progress',
   '/history',
   '/friends',
+  '/queue',
+  '/profile',
   '/training-plan',
   // Fluxo do treino sem rede: a conclusão e o modo programa também abrem
   // do cache quando a navegação cai para HTML (Next sem o RSC da rota).
@@ -91,10 +97,10 @@ const OFFLINE_HTML = `<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loadup — offline</title></head>
-<body style="font-family:system-ui,sans-serif;background:#0b0f19;color:#f8fafc;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;text-align:center;padding:24px">
-<div><h1 style="font-size:20px">Você está offline</h1>
-<p style="color:#94a3b8">Esta tela ainda não foi aberta neste aparelho. Volte para o início ou tente de novo quando a conexão voltar.</p>
-<p><a href="/home" style="color:#60a5fa">Ir para o início</a></p></div>
+<body style="font-family:system-ui,sans-serif;background:#0A0A0B;color:#F4F4F1;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;text-align:center;padding:24px">
+<div><h1 style="font-size:22px;font-style:italic;text-transform:uppercase">Você está offline</h1>
+<p style="color:#A6A6A0">Esta tela ainda não foi aberta neste aparelho. Volte para o início ou tente de novo quando a conexão voltar.</p>
+<p><a href="/home" style="color:#D4FF3A;display:inline-block;min-height:44px;line-height:44px;font-weight:600">Ir para o início</a></p></div>
 </body></html>`;
 
 function offlineResponse() {
@@ -197,7 +203,11 @@ self.addEventListener('activate', (event) => {
       .then((names) =>
         Promise.all(
           names
-            .filter((n) => n.startsWith(PAGES_CACHE_PREFIX) && n !== PAGES_CACHE)
+            .filter(
+              (n) =>
+                (n.startsWith(PAGES_CACHE_PREFIX) && n !== PAGES_CACHE) ||
+                (n.startsWith(STATIC_CACHE_PREFIX) && n !== STATIC_CACHE),
+            )
             .map((n) => caches.delete(n)),
         ),
       )

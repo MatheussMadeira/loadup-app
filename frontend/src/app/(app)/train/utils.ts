@@ -24,16 +24,14 @@ export const DAY_SHORT: Record<DayOfWeek, string> = {
   sunday: "DOM",
 };
 
-export const SERIES_ABBR: Record<SeriesType, string> = {
-  "warm-up": "Aquec.",
-  adjustment: "Adapt.",
-  working: "Trab.",
-};
+export { SERIES_SHORT as SERIES_ABBR } from "@/lib/seriesTypes";
 
 export const SERIES_COLOR: Record<SeriesType, { bg: string; text: string }> = {
-  "warm-up": { bg: "#E3F2FD", text: "#1565C0" },
-  adjustment: { bg: "#FFF3E0", text: "#E65100" },
-  working: { bg: "#EDE7F6", text: "#4A148C" },
+  warmup: { bg: "var(--lu-data-bg)", text: "var(--lu-data)" },
+  adaptation: { bg: "var(--lu-line)", text: "var(--lu-text)" },
+  work: { bg: "var(--lu-brand)", text: "var(--lu-on-brand)" },
+  drop: { bg: "transparent", text: "var(--lu-brand-text)" },
+  failure: { bg: "transparent", text: "var(--lu-text)" },
 };
 
 export { todayIso } from "@/lib/formatDate";

@@ -68,7 +68,7 @@ const StyledHeader = styled.div`
 `;
 
 const StyledName = styled.h3`
-  font-family: "Barlow Condensed", Inter, sans-serif;
+  font-family: var(--lu-font-display);
   font-size: ${({ theme }) => theme.typography.titleMedium.fontSize};
   font-weight: 700;
   color: ${({ theme }) => theme.colors.onSurface};
@@ -92,7 +92,7 @@ const StyledActions = styled.div`
 const StyledActionButton = styled.button`
   font-size: ${({ theme }) => theme.typography.labelLarge.fontSize};
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   background: ${({ theme }) => theme.colors.surface};
   border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
   border-radius: ${({ theme }) => theme.borderRadius.pill};

@@ -1,9 +1,10 @@
 "use client";
 
+import { isWorkSet } from "@/lib/seriesTypes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, MinusCircle, Pause } from "lucide-react";
+import { CheckCircle2, Edit3, LogOut, MinusCircle, Pause, SkipForward } from "lucide-react";
 
 import { toast } from "sonner";
 
@@ -24,7 +25,27 @@ import {
   useStartSession,
   useTodaySession,
 } from "@/hooks/useSession";
-import MuscleChip from "@/components/MuscleChip";
+import { CoachSheet } from "@/components/coach/CoachSheet";
+import {
+  ActionList,
+  Button,
+  DisplayTitle,
+  Eyebrow,
+  GlassSheet,
+  IconButton,
+  SeriesChip,
+  SetRow,
+  Skeleton,
+  SyncStatus,
+} from "@/components/ui";
+import { useProgressionChart } from "@/hooks/useProgression";
+import {
+  exerciseProgress,
+  lastTimeLine,
+  seriesChipText,
+  setRows,
+  targetLine,
+} from "@/lib/execution";
 import {
   DayOfWeek,
   Exercise,
@@ -32,7 +53,6 @@ import {
   RepRangeAlert,
   Series,
   SeriesType,
-  SessionRatings,
   TrainingDay,
 } from "@/types";
 import { trainingSheetService } from "@/services/trainingSheetService";
@@ -42,48 +62,29 @@ import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { usePlateauExerciseSet } from "@/hooks/usePlateauExerciseSet";
 import { resolveDisplayValue } from "@/lib/resolveDisplayValue";
 import PlateauAlertSheet from "../PlateauAlertSheet";
-import RatingsSheet from "../RatingsSheet";
 import RepRangeAlertSheet from "../RepRangeAlertSheet";
 
 import { DAY_FULL, findLastSameTypeRecord, todayIso } from "../../utils";
+import { SERIES_LABEL } from "@/lib/seriesTypes";
 import RestTimerOverlay from "../RestTimerButton";
 import SeriesInputRow, { SeriesInputRowHandle } from "../SeriesInputRow";
 import SessionEditDrawer from "../SessionEditDrawer";
 
 import {
-  StyledActiveSessionLayout,
-  StyledBackBtn,
-  StyledBtnSpinner,
-  StyledConcludeBtn,
+  StyledBottomBar,
   StyledDoneBanner,
-  StyledDoneBannerIcon,
-  StyledDoneBannerSub,
-  StyledDoneBannerText,
-  StyledEmptyText,
-  StyledExerciseFocus,
-  StyledExerciseHeader,
-  StyledExerciseInfo,
-  StyledExerciseMuscleFocus,
-  StyledExerciseName,
-  StyledExerciseNameFocus,
-  StyledExerciseNum,
-  StyledExerciseSection,
-  StyledExerciseSkeleton,
-  StyledExerciseNameRow,
-  StyledMenuBtn,
-  StyledNewWeightBadge,
-  StyledProgressBadge,
-  StyledStagnantDot,
-  StyledSeriesList,
-  StyledSeriesProgressDot,
-  StyledSeriesProgressDots,
-  StyledSeriesTypeBadgeFocus,
-  StyledSessionBody,
-  StyledSessionBottomBar,
-  StyledSessionHeader,
-  StyledSessionPage,
-  StyledSessionTopRow,
-  StyledSkipBtn,
+  StyledExerciseBlock,
+  StyledExerciseTitleRow,
+  StyledHeaderRow,
+  StyledHeaderTitle,
+  StyledLastTime,
+  StyledNewWeight,
+  StyledPage,
+  StyledProgressBar,
+  StyledProgressSegment,
+  StyledSetList,
+  StyledStagnant,
+  StyledTarget,
 } from "./styles";
 
 interface SessionViewProps {
@@ -98,11 +99,9 @@ interface SessionViewProps {
   program?: { workoutId: string; title: string; boxingToday?: boolean };
 }
 
-const SERIES_TYPE_LABEL: Record<SeriesType, string> = {
-  working: "TRABALHO",
-  "warm-up": "AQUECIMENTO",
-  adjustment: "ADAPTAÇÃO",
-};
+const SERIES_TYPE_LABEL = Object.fromEntries(
+  Object.entries(SERIES_LABEL).map(([k, v]) => [k, v.toUpperCase()]),
+) as Record<SeriesType, string>;
 
 // Teto de espera pelo resultado do registro de série antes de desistir de
 // aguardar um eventual alerta de platô e seguir o fluxo normal — protege
@@ -136,8 +135,6 @@ export default function SessionView({
 
   // Posição na ordem de execução (série por série; num circuito, volta por volta).
   const [stepIndex, setStepIndex] = useState(0);
-  const [showRatings, setShowRatings] = useState(false);
-  const lastRatingsRef = useRef<SessionRatings>({});
   const [showEditDrawer, setShowEditDrawer] = useState(false);
   const [showRestTimer, setShowRestTimer] = useState(false);
   const [restDuration, setRestDuration] = useState(0);
@@ -299,6 +296,22 @@ export default function SessionView({
   const currentSeries = currentExercise?.series[currentSeriesIndex];
   const totalSeriesInExercise = currentExercise?.series.length ?? 0;
 
+  // RIR alvo da semana (programa): o mais conservador da faixa.
+  const weekRirTarget = sessionData?.program
+    ? (sessionData.program.rirMax ?? sessionData.program.rirMin ?? null)
+    : null;
+  const [showMenu, setShowMenu] = useState(false);
+  const [showCoach, setShowCoach] = useState(false);
+
+  // "Última vez": a sessão anterior deste exercício (o gráfico pode já ter hoje).
+  const chart = useProgressionChart(currentExercise?.name ?? "", currentSeries?.type);
+  const lastTime = useMemo(() => {
+    const today = sessionData?.date?.slice(0, 10);
+    const points = chart.data?.chartData ?? [];
+    const previous = [...points].reverse().find((p) => p.date.slice(0, 10) !== today);
+    return lastTimeLine(previous ?? null, currentSeries?.suggestedWeight);
+  }, [chart.data, sessionData?.date, currentSeries?.suggestedWeight]);
+
   const completedSeriesInExercise = useMemo(() => {
     if (!sessionData || !currentExercise) return 0;
     return currentExercise.series.filter((_, i) =>
@@ -340,16 +353,10 @@ export default function SessionView({
   // a última série chega ao servidor antes do session.completed). Sem rede,
   // fica guardada e o usuário segue para a tela de concluído.
   const handleConclude = useCallback(
-    (force = false, ratings?: SessionRatings) => {
-      // Modo programa: as três notas antes de concluir.
-      if (program && ratings === undefined) {
-        setShowRatings(true);
-        return;
-      }
-      if (ratings) lastRatingsRef.current = ratings;
-      const hasRatings = ratings && Object.keys(ratings).length > 0;
+    (force = false) => {
+      // As notas (esforço, sono, boxe) são dadas na tela de concluído.
       completeSession.mutate(
-        { status: "completed", force, ...(hasRatings && { ratings }) },
+        { status: "completed", force },
         {
           onSuccess: (outcome) => {
             if (outcome.kind === "queued") {
@@ -384,7 +391,7 @@ export default function SessionView({
                   duration: 15000,
                   action: {
                     label: "Concluir assim mesmo",
-                    onClick: () => handleConclude(true, program ? lastRatingsRef.current : undefined),
+                    onClick: () => handleConclude(true),
                   },
                 },
               );
@@ -395,7 +402,7 @@ export default function SessionView({
         },
       );
     },
-    [completeSession, router, program],
+    [completeSession, router],
   );
 
   // Peso sugerido das séries de trabalho: no treino do programa (pela ordem
@@ -406,7 +413,7 @@ export default function SessionView({
         new Set(
           exercise.series
             .map((s, idx) => ({ type: s.type, order: program ? (s.order ?? idx + 1) : idx + 1 }))
-            .filter((s) => s.type === "working")
+            .filter((s) => isWorkSet(s.type))
             .map((s) => s.order),
         ),
       );
@@ -566,6 +573,10 @@ export default function SessionView({
             lastWeight,
             repsMin: nextTarget.series?.repsMin ?? null,
             repsMax: nextTarget.series?.repsMax ?? null,
+            positionLabel: nextStep.round
+              ? `VOLTA ${nextStep.round}/${nextStep.rounds}`
+              : `SÉRIE ${nextStep.seriesIndex + 1} DE ${nextExercise.series.length}`,
+            rirTarget: nextTarget.series.type === "warmup" ? null : (nextTarget.series.rirTarget ?? weekRirTarget),
           };
 
           setNextExercisePreview(preview);
@@ -590,6 +601,7 @@ export default function SessionView({
       startRestTimer,
       setContextNextExercise,
       resolveLastWeight,
+      weekRirTarget,
     ],
   );
 
@@ -667,49 +679,40 @@ export default function SessionView({
     }
   };
 
+  const titleLabel = (program?.title ?? DAY_FULL[dayOfWeek]).toUpperCase();
+  const progress = exerciseProgress(exercises, sessionData?.records, currentExerciseIndex);
+  const actionsDisabled = completeSession.isPending || showRestTimer || isAdvancing;
+
   const renderReadOnlyBody = () => (
-    <StyledSessionBody>
-      {exercises.map((exercise, exIndex) => (
-        <StyledExerciseSection key={exercise._id}>
-          <StyledExerciseHeader>
-            <StyledExerciseNum>{exIndex + 1}</StyledExerciseNum>
-            <StyledExerciseInfo>
-              <StyledExerciseName>{exercise.name}</StyledExerciseName>
-              <MuscleChip muscleGroup={exercise.muscleGroup} />
-            </StyledExerciseInfo>
-          </StyledExerciseHeader>
-          <StyledSeriesList>
-            {exercise.series.map((s, sIndex) => {
-              const loggedSet = sessionData!.records?.find(
-                (ls) =>
-                  ls.exerciseName === exercise.name &&
-                  ls.seriesOrder === sIndex + 1,
-              );
-              return (
-                <SeriesInputRow
-                  key={sIndex}
-                  exercise={exercise}
-                  series={s}
-                  seriesIndex={sIndex}
-                  sessionId={sessionData!._id}
-                  loggedSet={loggedSet}
-                  isReadOnly={isReadOnly}
-                />
-              );
-            })}
-          </StyledSeriesList>
-        </StyledExerciseSection>
+    <>
+      {exercises.map((exercise) => (
+        <StyledExerciseBlock key={exercise._id}>
+          <StyledExerciseTitleRow>
+            <DisplayTitle as="h2" $size={26}>
+              {exercise.name}
+            </DisplayTitle>
+          </StyledExerciseTitleRow>
+          <Eyebrow>{exercise.muscleGroup}</Eyebrow>
+          <StyledSetList aria-label={`Séries de ${exercise.name}`}>
+            {setRows(exercise, sessionData?.records, -1).map((row, i) => (
+              <SetRow
+                key={i}
+                marker={row.marker}
+                markerTone={row.markerTone}
+                main={row.status === "done" ? row.main : "não feita"}
+                meta={row.meta}
+                status={row.status === "done" ? "done" : "skipped"}
+              />
+            ))}
+          </StyledSetList>
+        </StyledExerciseBlock>
       ))}
-    </StyledSessionBody>
+    </>
   );
 
   const renderActiveBody = () => {
     if (!currentExercise || !currentSeries) {
-      return (
-        <StyledSessionBody>
-          <StyledEmptyText>{strings.common.error}</StyledEmptyText>
-        </StyledSessionBody>
-      );
+      return <Eyebrow>{strings.common.error}</Eyebrow>;
     }
 
     const loggedSet = sessionData!.records?.find(
@@ -717,190 +720,203 @@ export default function SessionView({
         ls.exerciseName === currentExercise.name &&
         ls.seriesOrder === currentSeriesIndex + 1,
     );
+    const restForTarget = currentSeries.suggestedRestTime ?? currentSeries.restTime;
 
     return (
-      <StyledActiveSessionLayout>
-        <StyledExerciseFocus>
-          <StyledSeriesTypeBadgeFocus>
-            {SERIES_TYPE_LABEL[currentSeries.type]}
-            {step?.round && ` · VOLTA ${step.round}/${step.rounds}`}
-          </StyledSeriesTypeBadgeFocus>
-          <StyledExerciseNameRow>
-            <StyledExerciseNameFocus>
-              {currentExercise.name}
-            </StyledExerciseNameFocus>
-            {currentSeries.suggestedWeightIsNew ? (
-              <StyledNewWeightBadge>Peso novo</StyledNewWeightBadge>
-            ) : (
-              stagnantExercises.has(currentExercise.name) && (
-                <StyledStagnantDot aria-label="Estagnado neste exercício" />
-              )
-            )}
-          </StyledExerciseNameRow>
-          <StyledExerciseMuscleFocus>
-            {currentExercise.muscleGroup}
-          </StyledExerciseMuscleFocus>
+      <>
+        <SeriesChip type={currentSeries.type}>
+          {seriesChipText(
+            currentSeries,
+            currentSeriesIndex,
+            totalSeriesInExercise,
+            step?.round ? { round: step.round, rounds: step.rounds ?? 1 } : undefined,
+          )}
+        </SeriesChip>
+        <StyledExerciseTitleRow>
+          <DisplayTitle>{currentExercise.name}</DisplayTitle>
+          {currentSeries.suggestedWeightIsNew ? (
+            <StyledNewWeight>Peso novo</StyledNewWeight>
+          ) : (
+            stagnantExercises.has(currentExercise.name) && (
+              <StyledStagnant role="img" aria-label="Estagnado neste exercício" />
+            )
+          )}
+        </StyledExerciseTitleRow>
+        <StyledTarget>
+          {targetLine(currentSeries, restForTarget ?? undefined, currentSeries.type === "warmup" ? null : weekRirTarget)}
+        </StyledTarget>
+        {lastTime && (
+          <StyledLastTime>
+            {lastTime.text}
+            {lastTime.hint && <strong> · {lastTime.hint}</strong>}
+          </StyledLastTime>
+        )}
 
-          <SeriesInputRow
-            ref={seriesInputRef}
-            key={`${currentExercise._id}-${currentSeriesIndex}`}
-            exercise={currentExercise}
-            series={currentSeries}
-            seriesIndex={currentSeriesIndex}
-            sessionId={sessionData!._id}
-            loggedSet={loggedSet}
-            isReadOnly={false}
-            inputsOnly
-            resolvedWeight={resolvedNextWeight}
-            previousWeight={previousSeriesWeight}
-            previousReps={previousSeriesReps}
-            previousRestTime={previousSeriesRestTime}
-            dayOfWeek={program ? undefined : dayOfWeek}
-            allowBodyweight={!!program}
-          />
-        </StyledExerciseFocus>
-
-        <StyledSeriesProgressDots>
-          {currentExercise.series.map((_, index) => (
-            <StyledSeriesProgressDot
-              key={index}
-              $completed={
-                index < currentSeriesIndex ||
-                (index === currentSeriesIndex && isSeriesLogged)
-              }
-              $current={index === currentSeriesIndex && !isSeriesLogged}
+        <StyledSetList aria-label="Séries">
+          {setRows(currentExercise, sessionData?.records, currentSeriesIndex).map((row, i) => (
+            <SetRow
+              key={i}
+              marker={row.marker}
+              markerTone={row.markerTone}
+              main={row.main}
+              meta={row.meta}
+              status={row.status}
             />
           ))}
-        </StyledSeriesProgressDots>
-      </StyledActiveSessionLayout>
+        </StyledSetList>
+
+        <SeriesInputRow
+          ref={seriesInputRef}
+          key={`${currentExercise._id}-${currentSeriesIndex}`}
+          exercise={currentExercise}
+          series={currentSeries}
+          seriesIndex={currentSeriesIndex}
+          sessionId={sessionData!._id}
+          loggedSet={loggedSet}
+          resolvedWeight={resolvedNextWeight}
+          previousWeight={previousSeriesWeight}
+          previousReps={previousSeriesReps}
+          previousRestTime={previousSeriesRestTime}
+          dayOfWeek={program ? undefined : dayOfWeek}
+          allowBodyweight={!!program}
+          weekRirTarget={weekRirTarget}
+        />
+      </>
     );
   };
 
+  const seriesNumber = currentSeriesIndex + 1;
+
   return (
-    <StyledSessionPage>
-      <StyledSessionHeader>
-        <StyledSessionTopRow>
-          <StyledBackBtn onClick={onBack} aria-label="Voltar">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
-            </svg>
-          </StyledBackBtn>
-          {!isReadOnly && exercises.length > 0 ? (
-            <StyledProgressBadge>
-              {currentExerciseIndex + 1}/{exercises.length}
-            </StyledProgressBadge>
-          ) : (
-            <StyledProgressBadge>
-              {strings.workout.progressCounter(loggedCount, totalSeries)}
-            </StyledProgressBadge>
-          )}
-          {!isReadOnly && (
-            <StyledMenuBtn
-              onClick={() => pauseSession.mutate()}
-              disabled={pauseSession.isPending || isLocalSessionId(sessionData?._id)}
-              aria-label="Pausar treino"
-            >
-              <Pause size={20} />
-            </StyledMenuBtn>
-          )}
-          {!isReadOnly && (
-            <StyledMenuBtn
-              onClick={() => setShowEditDrawer(true)}
-              aria-label={strings.common.ariaEditRecords}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
-              </svg>
-            </StyledMenuBtn>
-          )}
-        </StyledSessionTopRow>
-        {isReadOnly && (
-          <>
-            <StyledExerciseNameFocus as="h1">
-              {program?.title ?? DAY_FULL[dayOfWeek]}
-            </StyledExerciseNameFocus>
-          </>
-        )}
-      </StyledSessionHeader>
+    <StyledPage>
+      <StyledHeaderRow>
+        <IconButton
+          aria-label={isReadOnly ? "Voltar" : "Opções do treino"}
+          onClick={isReadOnly ? onBack : () => setShowMenu(true)}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </IconButton>
+        <StyledHeaderTitle>
+          {titleLabel}
+          {!isReadOnly && exercises.length > 0
+            ? ` · ${currentExerciseIndex + 1}/${exercises.length}`
+            : ` · ${strings.workout.progressCounter(loggedCount, totalSeries)}`}
+        </StyledHeaderTitle>
+        <SyncStatus />
+      </StyledHeaderRow>
+      {!isReadOnly && exercises.length > 0 && (
+        <StyledProgressBar aria-hidden="true" style={{ gridTemplateColumns: `repeat(${exercises.length}, minmax(0, 1fr))` }}>
+          {progress.map((state, i) => (
+            <StyledProgressSegment key={i} $state={state} />
+          ))}
+        </StyledProgressBar>
+      )}
 
       {isLoading ? (
-        <StyledSessionBody>
-          {Array.from({ length: 2 }).map((_, i) => (
-            <StyledExerciseSkeleton key={i} />
-          ))}
-        </StyledSessionBody>
+        <>
+          <Skeleton $h={28} $radius={8} style={{ width: 180 }} />
+          <Skeleton $h={88} />
+          <Skeleton $h={160} />
+        </>
       ) : !sessionData ? (
-        <StyledSessionBody>
-          <StyledEmptyText>{strings.common.error}</StyledEmptyText>
-        </StyledSessionBody>
+        <Eyebrow>{strings.common.error}</Eyebrow>
       ) : (
         <>
           {isReadOnly && (
-            <StyledDoneBanner $skipped={sessionData?.status === "skipped"}>
-              <StyledDoneBannerIcon
-                $skipped={sessionData?.status === "skipped"}
-              >
-                {sessionData?.status === "completed" ? (
-                  <CheckCircle2 size={24} strokeWidth={2} />
-                ) : (
-                  <MinusCircle size={24} strokeWidth={2} />
-                )}
-              </StyledDoneBannerIcon>
-              <StyledDoneBannerText>
-                {sessionData?.status === "completed"
-                  ? strings.workout.completedTitle
-                  : strings.workout.skippedTitle}
-              </StyledDoneBannerText>
-              <StyledDoneBannerSub>
-                {strings.workout.readOnlyNotice}
-              </StyledDoneBannerSub>
+            <StyledDoneBanner $skipped={sessionData.status === "skipped"}>
+              {sessionData.status === "completed" ? (
+                <CheckCircle2 size={22} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <MinusCircle size={22} strokeWidth={2} aria-hidden="true" />
+              )}
+              <div>
+                <strong>
+                  {sessionData.status === "completed"
+                    ? strings.workout.completedTitle
+                    : strings.workout.skippedTitle}
+                </strong>
+                <span>{strings.workout.readOnlyNotice}</span>
+              </div>
             </StyledDoneBanner>
           )}
 
           {isReadOnly ? renderReadOnlyBody() : renderActiveBody()}
 
           {!isReadOnly && currentExercise && (
-            <StyledSessionBottomBar>
-              <StyledSkipBtn
-                onClick={() => {
-                  void handleSeriesSkip();
-                }}
-                disabled={
-                  completeSession.isPending || showRestTimer || isAdvancing
-                }
-              >
-                {strings.workout.skipBtn}
-              </StyledSkipBtn>
-              <StyledConcludeBtn
+            <StyledBottomBar>
+              <IconButton glass tone="brand" size={56} aria-label="Perguntar ao Coach" onClick={() => setShowCoach(true)}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+                </svg>
+              </IconButton>
+              <Button
                 onClick={() => {
                   void handleSeriesConclude();
                 }}
-                disabled={
-                  completeSession.isPending || showRestTimer || isAdvancing
-                }
-                aria-busy={isAdvancing}
+                disabled={actionsDisabled}
+                busy={showAdvancingFeedback}
               >
-                {showAdvancingFeedback ? (
-                  <StyledBtnSpinner aria-hidden="true" />
-                ) : (
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                  >
-                    <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
+                {!showAdvancingFeedback && (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 12l5 5 9-10" />
                   </svg>
                 )}
-                {showAdvancingFeedback
-                  ? "SALVANDO..."
-                  : strings.workout.concludeBtn(
-                      currentSeriesIndex + 1,
-                      totalSeriesInExercise,
-                    )}
-              </StyledConcludeBtn>
-            </StyledSessionBottomBar>
+                {showAdvancingFeedback ? "Salvando" : `Concluir série ${seriesNumber}`}
+              </Button>
+            </StyledBottomBar>
           )}
+
+          <GlassSheet open={showMenu} onClose={() => setShowMenu(false)} title="Treino">
+            <ActionList
+              items={[
+                {
+                  label: "Pular esta série",
+                  description: `Série ${seriesNumber} de ${currentExercise?.name ?? ""}`,
+                  icon: <SkipForward size={20} />,
+                  disabled: actionsDisabled,
+                  onSelect: () => {
+                    setShowMenu(false);
+                    void handleSeriesSkip();
+                  },
+                },
+                {
+                  label: "Editar séries registradas",
+                  icon: <Edit3 size={20} />,
+                  onSelect: () => {
+                    setShowMenu(false);
+                    setShowEditDrawer(true);
+                  },
+                },
+                {
+                  label: "Pausar treino",
+                  description: "O tempo do treino para até você voltar",
+                  icon: <Pause size={20} />,
+                  disabled: pauseSession.isPending || isLocalSessionId(sessionData._id),
+                  onSelect: () => {
+                    setShowMenu(false);
+                    pauseSession.mutate();
+                  },
+                },
+                {
+                  label: "Sair do treino",
+                  description: "As séries feitas ficam salvas",
+                  icon: <LogOut size={20} />,
+                  onSelect: () => {
+                    setShowMenu(false);
+                    onBack();
+                  },
+                },
+              ]}
+            />
+          </GlassSheet>
+
+          <CoachSheet
+            open={showCoach}
+            onClose={() => setShowCoach(false)}
+            context={currentExercise ? `${titleLabel} · ${currentExercise.name.toUpperCase()}` : titleLabel}
+          />
 
           {showRestTimer && (
             <RestTimerOverlay
@@ -927,17 +943,6 @@ export default function SessionView({
             />
           )}
 
-          {showRatings && (
-            <RatingsSheet
-              boxingToday={program?.boxingToday}
-              busy={completeSession.isPending}
-              onCancel={() => setShowRatings(false)}
-              onSubmit={(ratings) => {
-                setShowRatings(false);
-                handleConclude(false, ratings);
-              }}
-            />
-          )}
 
           {pendingPlateauAlert && (
             <PlateauAlertSheet
@@ -958,6 +963,6 @@ export default function SessionView({
           )}
         </>
       )}
-    </StyledSessionPage>
+    </StyledPage>
   );
 }

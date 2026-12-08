@@ -163,15 +163,15 @@ const TopBar = styled.div`
 
 const Wordmark = styled.span`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 13px;
   letter-spacing: 0.14em;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 const DoneBadge = styled.span`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 10px;
   letter-spacing: 0.14em;
   color: ${({ theme }) => theme.colors.success};
@@ -186,7 +186,7 @@ const BottomStack = styled.div`
 
 const DayName = styled.h1`
   font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 54px;
   color: #f8fafc;
   line-height: 0.88;
@@ -270,7 +270,7 @@ const SetRow = styled.div`
 
 const SetRank = styled.span`
   font-family: var(--font-bebas), sans-serif;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-size: 17px;
   min-width: 20px;
   line-height: 1;
@@ -297,7 +297,7 @@ const SetWeight = styled.span`
 `;
 
 const SetKg = styled.span`
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 const SetUnit = styled.span`

@@ -7,7 +7,6 @@ import {
   refreshSession,
   safeJson,
 } from "./authSession";
-import { legacySeriesTypes } from "./seriesTypeCompat";
 import { tokenStorage } from "./tokenStorage";
 
 export { ApiError, NetworkError, setWakeUpNotifier } from "./authSession";
@@ -60,8 +59,6 @@ interface RequestOptions {
    * Padrão: só GET. Mutações só com `idempotent: true` (fila offline).
    */
   retry?: boolean;
-  /** Tipos de série como a API manda (warmup, work, drop...): o editor de treinos usa. */
-  raw?: boolean;
 }
 
 async function send(path: string, init: RequestInit, json: boolean, retry: boolean): Promise<Response> {
@@ -130,27 +127,22 @@ async function request<T>(path: string, init: RequestInit, options: RequestOptio
     throw new ApiError(response.status, message, code);
   }
 
-  // Tipos de série novos da API (fase 2e) com os nomes que as telas conhecem.
-  return (options.raw ? body : legacySeriesTypes(body)) as T;
+  return body as T;
 }
 
-/**
- * Mesmo cliente sem a conversão para os tipos de série antigos. O editor de
- * treinos precisa dos tipos reais (drop e até a falha não podem virar
- * "trabalho" ao salvar de volta).
- */
+/** Mutações sem retentativa de cold start (o editor de treinos usa). */
 export const rawApiClient = {
   get<T>(path: string): Promise<T> {
-    return request<T>(path, { method: "GET" }, { raw: true });
+    return request<T>(path, { method: "GET" }, {});
   },
   post<T>(path: string, data?: unknown): Promise<T> {
-    return request<T>(path, { method: "POST", body: JSON.stringify(data ?? {}) }, { raw: true, retry: false });
+    return request<T>(path, { method: "POST", body: JSON.stringify(data ?? {}) }, { retry: false });
   },
   patch<T>(path: string, data?: unknown): Promise<T> {
-    return request<T>(path, { method: "PATCH", body: JSON.stringify(data ?? {}) }, { raw: true, retry: false });
+    return request<T>(path, { method: "PATCH", body: JSON.stringify(data ?? {}) }, { retry: false });
   },
   delete<T>(path: string): Promise<T> {
-    return request<T>(path, { method: "DELETE" }, { raw: true, retry: false });
+    return request<T>(path, { method: "DELETE" }, { retry: false });
   },
 };
 

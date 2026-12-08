@@ -12,7 +12,8 @@ const CACHE_KEY = "loadup-query-cache";
  * incrementar isso, senao um cache antigo pode ser reidratado com um shape que
  * a UI nao entende mais.
  */
-export const QUERY_CACHE_BUSTER = "v1";
+// v2 (fase R): o cache antigo guardava os tipos de série com os nomes anteriores.
+export const QUERY_CACHE_BUSTER = "v2";
 
 /**
  * Quanto tempo um cache em disco ainda vale a pena restaurar. Mais longo do que
