@@ -4,6 +4,7 @@ Base das ferramentas do servidor MCP (fase 3) e da IA do app (fase 4).
 
 - **Código:** [backend/src/training-domain/training-domain.service.ts](../backend/src/training-domain/training-domain.service.ts).
 - **Rotas REST que chamam a camada:** [training-domain.controller.ts](../backend/src/training-domain/training-domain.controller.ts).
+- **Servidor MCP (fase 3):** [mcp.md](mcp.md). As ferramentas chamam estas funções.
 
 Toda função recebe `userId` (string, ObjectId do usuário autenticado) como primeiro argumento. Ela só lê e grava dados desse usuário: um id de outro usuário se comporta como inexistente (404), nunca como 403.
 

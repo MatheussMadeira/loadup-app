@@ -1,0 +1,95 @@
+# Servidor MCP do Loadup (fase 3)
+
+Conecta o Loadup ao Claude (claude.ai, app de desktop e celular) como **conector personalizado**. Com ele, o Claude lê o plano, o histórico e o progresso e monta ou ajusta treinos na conta.
+
+- **Endpoint:** `https://loadup-app-4aev.onrender.com/mcp`, transporte Streamable HTTP.
+- **Código:** [backend/src/mcp/](../backend/src/mcp/).
+- **Ferramentas:** chamam a `TrainingDomainService` ([domain-service.md](domain-service.md)) e validam a entrada com os mesmos DTOs das rotas REST.
+
+## Como funciona
+
+### Transporte
+
+- `POST /mcp` recebe uma mensagem JSON-RPC (ou um lote) e responde em `application/json`. Notificações recebem `202`.
+- Não há sessão nem stream: `GET` e `DELETE` respondem `405`.
+- Métodos atendidos: `initialize`, `ping`, `tools/list` e `tools/call`. `resources/list` e `prompts/list` respondem com listas vazias.
+- Versões do protocolo: `2025-11-25`, `2025-06-18`, `2025-03-26` e `2024-11-05`. Se o cliente pedir outra, o servidor responde com a mais nova. Um header `MCP-Protocol-Version` com versão desconhecida recebe `400`.
+- Uma requisição com header `Origin` só passa se ele for `claude.ai`, `claude.com` ou estiver no `CORS_ORIGINS`. Clientes chamando do servidor não mandam `Origin`.
+
+**Sem o SDK oficial (por enquanto).** O brief pede `@modelcontextprotocol/sdk`, mas instalar pacote é passo do dono do projeto. O núcleo JSON-RPC ([mcp.server.ts](../backend/src/mcp/mcp.server.ts)) é pequeno e segue a especificação. Para trocar pelo SDK, instale o pacote e reescreva só `mcp.server.ts` e `mcp.controller.ts`. As ferramentas ([mcp.tools.ts](../backend/src/mcp/mcp.tools.ts)) não mudam.
+
+### OAuth 2.1
+
+| rota | para quê |
+|---|---|
+| `GET /.well-known/oauth-protected-resource` e `.../mcp` | metadados do recurso (RFC 9728): aponta o servidor de autorização |
+| `GET /.well-known/oauth-authorization-server` | metadados do servidor de autorização (RFC 8414) |
+| `POST /oauth/register` | registro dinâmico de cliente (RFC 7591). Cliente público, sem segredo. `redirect_uris` precisam ser `https` (ou `http` em localhost) |
+| `GET /oauth/authorize` | tela de login do Loadup ("Entrar e permitir") |
+| `POST /oauth/authorize` | confere email e senha e redireciona com `code` e `state` |
+| `POST /oauth/token` | `authorization_code` (com PKCE S256 obrigatório) e `refresh_token` |
+| `POST /oauth/revoke` | revoga o refresh token (RFC 7009) |
+
+Regras:
+
+- **Escopo:** um só, `loadup`.
+- **Código de autorização:** uso único, vale 5 minutos e é guardado só como SHA-256.
+- **Tokens:** saem do `TokenService` com `client: 'mcp:<clientId>'`.
+  - O access token (JWT) leva o cliente no claim `client`.
+  - O `/mcp` só aceita tokens com esse claim; a API REST recusa todos os que têm.
+  - O refresh token só é renovado pelo mesmo cliente, com a mesma rotação e detecção de reuso do app.
+- **Rate limit:**
+  - registro: 10 por minuto por IP;
+  - login: 10 por minuto por IP e 5 por minuto por email;
+  - token: 60 por minuto por IP.
+- **Sem token válido:** o `/mcp` responde `401` com `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/mcp"`. É assim que o cliente descobre o OAuth.
+- **URL pública:** vem da própria requisição. A variável opcional `PUBLIC_API_URL` força outra, por exemplo com um domínio próprio.
+
+## Ferramentas
+
+| ferramenta | o que faz | anotação |
+|---|---|---|
+| `get_training_plan` | metodologia + programa, ciclo, fila e resumo dos treinos | leitura |
+| `list_exercises` | busca no catálogo e nos personalizados | leitura |
+| `list_workouts` | treinos resumidos | leitura |
+| `get_workout` | treino completo (com o `_id` interno de cada exercício) | leitura |
+| `create_workout` | cria treino (nome livre, `label`, exercícios) | escrita |
+| `update_workout` | nome, rótulo, notas, ordem; `exercises` substitui a lista | **destrutiva** |
+| `add_exercise_to_workout` | acrescenta exercício com séries, medida, lado e circuito | escrita |
+| `update_workout_exercise` | altera um exercício (só os campos enviados) | escrita, idempotente |
+| `remove_workout_exercise` | tira um exercício do treino | **destrutiva** |
+| `delete_workout` | apaga um treino (recusa se estiver no programa) | **destrutiva** |
+| `get_history` | sessões, séries e notas num intervalo | leitura |
+| `get_progress` | evolução de um exercício (melhor série, e1RM, ciclos) | leitura |
+| `get_weekly_sets_by_muscle` | séries por músculo na semana (alvo 10–12) | leitura |
+| `get_queue` | fila com estados (feito, próximo, bloqueado, opcional) | leitura |
+| `get_current_cycle` | ciclo, semana, RIR, deload | leitura |
+| `get_week_summary` | semana seg–dom com treinos, boxe e meta | leitura |
+| `get_suggestion` | última série de trabalho e próxima carga | leitura |
+| `get_cut_recommendation` | regra de corte pelas notas de boxe | leitura |
+
+**Erros:**
+
+- Entrada inválida e erros de negócio voltam como resultado com `isError: true`, com o `code` da API no texto (ex.: `WORKOUT_NOT_FOUND: Treino não encontrado`). Assim o Claude pode corrigir e tentar de novo.
+- Ferramenta desconhecida é erro JSON-RPC `-32602`.
+
+As séries de um treino planejado não têm `side`: o lado vale para a série registrada. No plano, use `perSide` no exercício ou na série.
+
+## Testar localmente com o MCP Inspector
+
+1. Suba a API com um banco de teste (nunca o `.env` de produção): `npm run start:dev` na pasta `backend`.
+2. Rode `npx @modelcontextprotocol/inspector`. Ele baixa o Inspector na hora, sem instalar nada no projeto.
+3. No Inspector, escolha o transporte **Streamable HTTP**, a URL `http://localhost:3000/mcp` e **Connect**. Ele faz o registro dinâmico e abre a tela de login do Loadup. O redirect `http://localhost:…` é aceito.
+4. Em **Tools**, liste e chame as ferramentas.
+
+## Adicionar o conector no Claude
+
+1. No claude.ai, abra **Configurações › Conectores** e clique em **Adicionar conector personalizado**.
+2. Nome: `Loadup`. URL: `https://loadup-app-4aev.onrender.com/mcp`. Deixe as opções avançadas de OAuth em branco: o Claude se registra sozinho.
+3. Clique em **Adicionar** e depois em **Conectar**. Abre a tela "Conectar ao Loadup": entre com o email e a senha do app e toque em **Entrar e permitir**.
+4. Numa conversa, ligue o conector Loadup no menu de ferramentas. Para começar, peça: "Leia meu plano do Loadup e me diga o que treino hoje."
+5. Na primeira vez que uma ferramenta destrutiva for usada, o Claude pede confirmação.
+
+O Render free dorme depois de 15 minutos sem uso. A primeira chamada depois disso pode levar uns 50 s; se o Claude reclamar de tempo esgotado, tente de novo.
+
+**Desconectar:** remova o conector no Claude. O refresh token para de ser usado e vence em 60 dias (`REFRESH_TOKEN_TTL_DAYS`).
