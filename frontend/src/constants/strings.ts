@@ -241,13 +241,6 @@ export const strings = {
     monthlyHistoryTitle: "Histórico Mensal",
   },
 
-  nav: {
-    home: "Início",
-    trainingPlan: "Plano",
-    workout: "Treinar",
-    progression: "Perfil",
-  },
-
   common: {
     loading: "Carregando…",
     error: "Algo deu errado.",
