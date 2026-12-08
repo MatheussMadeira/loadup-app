@@ -3,12 +3,41 @@ import { tokenStorage } from "./tokenStorage";
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
-/** Erro de transporte: sem rede, DNS, CORS, servidor fora do ar. */
+/** Erro de transporte: sem rede, DNS, CORS, servidor fora do ar, timeout. */
 export class NetworkError extends Error {
   readonly kind = "network" as const;
-  constructor(message = "Sem conexão com o servidor") {
+  constructor(
+    message = "Sem conexão com o servidor. Verifique a internet e tente de novo.",
+    readonly timedOut = false,
+  ) {
     super(message);
     this.name = "NetworkError";
+  }
+}
+
+/**
+ * Teto de espera por resposta. Generoso de propósito: o plano free do Render
+ * hiberna e o primeiro acesso depois disso leva 30–50 s para acordar.
+ */
+export const REQUEST_TIMEOUT_MS = 30_000;
+
+/** fetch com timeout; erros de transporte viram NetworkError em português. */
+export async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch {
+    if (controller.signal.aborted) {
+      throw new NetworkError("O servidor demorou a responder. Tente de novo em instantes.", true);
+    }
+    throw new NetworkError();
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -57,16 +86,11 @@ async function doRefresh(): Promise<boolean> {
   const refreshToken = tokenStorage.getRefresh();
   if (!refreshToken) return false;
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
-    });
-  } catch {
-    throw new NetworkError();
-  }
+  const response = await fetchWithTimeout(`${API_BASE_URL}/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken }),
+  });
 
   if (response.ok) {
     const body = (await safeJson(response)) as {

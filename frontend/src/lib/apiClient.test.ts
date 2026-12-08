@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient, ApiError, NetworkError, setAuthFailureHandler } from "./apiClient";
-import { __resetAuthSessionForTests } from "./authSession";
+import { __resetAuthSessionForTests, fetchWithTimeout } from "./authSession";
 import { tokenStorage } from "./tokenStorage";
 
 function jwt(payload: Record<string, unknown>): string {
@@ -175,5 +175,27 @@ describe("apiClient + refresh", () => {
     const error = await apiClient.get("/x").catch((e) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(502);
+  });
+
+  it("resposta que não chega no prazo vira NetworkError de timeout (I20)", async () => {
+    stubFetch(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        }),
+    );
+
+    const error = await fetchWithTimeout("http://api/x", {}, 20).catch((e) => e);
+
+    expect(error).toBeInstanceOf(NetworkError);
+    expect((error as NetworkError).timedOut).toBe(true);
+    expect((error as NetworkError).message).toMatch(/demorou/);
+  });
+
+  it("5xx sem mensagem mostra texto em português", async () => {
+    stubFetch(() => new Response("<html>502</html>", { status: 502 }));
+    await expect(apiClient.get("/x")).rejects.toThrow(/indisponível/);
   });
 });

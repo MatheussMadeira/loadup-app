@@ -1,7 +1,7 @@
 import {
   API_BASE_URL,
   ApiError,
-  NetworkError,
+  fetchWithTimeout,
   PROACTIVE_REFRESH_MS,
   refreshSession,
   safeJson,
@@ -56,11 +56,7 @@ async function send(path: string, init: RequestInit, json: boolean): Promise<Res
   if (json) headers.set("Content-Type", "application/json");
   const token = tokenStorage.get();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  try {
-    return await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
-  } catch {
-    throw new NetworkError();
-  }
+  return fetchWithTimeout(`${API_BASE_URL}${path}`, { ...init, headers });
 }
 
 async function request<T>(path: string, init: RequestInit, json = true): Promise<T> {
@@ -96,7 +92,9 @@ async function request<T>(path: string, init: RequestInit, json = true): Promise
       "message" in body &&
       typeof (body as Record<string, unknown>).message === "string"
         ? (body as { message: string }).message
-        : "Erro inesperado";
+        : response.status >= 500
+          ? "O servidor está indisponível no momento. Tente de novo em instantes."
+          : "Erro inesperado";
     throw new ApiError(response.status, message);
   }
 
