@@ -89,7 +89,7 @@ export const GlobalStyles = createGlobalStyle`
   }
 
   body {
-    font-family: var(--font-barlow-regular), sans-serif;
+    font-family: var(--lu-font-body);
     font-weight: 400;
     color: ${({ theme }) => theme.colors.onBackground};
     background-color: ${({ theme }) => theme.colors.background};
@@ -104,8 +104,8 @@ export const GlobalStyles = createGlobalStyle`
     touch-action: none;
   }
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-barlow), sans-serif;
-  font-weight: 900;
+  font-family: var(--lu-font-display);
+  font-weight: 800;
 }
   a {
     color: inherit;
@@ -193,7 +193,7 @@ h1, h2, h3, h4, h5, h6 {
   }
 
   .text-primary {
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
   }
 
   .text-ink {

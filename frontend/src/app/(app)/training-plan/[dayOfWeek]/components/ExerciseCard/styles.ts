@@ -20,7 +20,7 @@ export const StyledExNumCircle = styled.div`
   height: 34px;
   border-radius: 50%;
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   display: flex;
   align-items: center;
   justify-content: center;
@@ -45,7 +45,7 @@ export const StyledExMuscle = styled.div`
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 export const StyledEditBtn = styled.button`
@@ -64,7 +64,7 @@ export const StyledEditBtn = styled.button`
 
   &:hover {
     border-color: ${({ theme }) => theme.colors.primary};
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
     background: ${({ theme }) => theme.colors.primaryContainer};
   }
 `;
@@ -104,7 +104,7 @@ export const StyledSeriesCircle = styled.div`
   height: 26px;
   border-radius: 50%;
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   display: flex;
   align-items: center;
   justify-content: center;
@@ -151,7 +151,7 @@ export const StyledArrowBtn = styled.button`
   justify-content: center;
   background: ${({ theme }) => theme.colors.surface};
   border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   cursor: pointer;
   transition: background 150ms ease;
 

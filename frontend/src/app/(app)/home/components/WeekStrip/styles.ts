@@ -82,7 +82,7 @@ export const StyledDayDot = styled.div`
   place-items: center;
   border-radius: 50%;
   background-color: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-size: 12px;
 `;
 

@@ -79,7 +79,7 @@ export const DismissAllLink = styled.button`
   padding: 0;
   margin-bottom: ${({ theme }) => theme.spacing.md};
   font-size: ${({ theme }) => theme.typography.bodyMedium.fontSize};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   cursor: pointer;
   text-decoration: underline;
   transition: color 200ms ease-out;
@@ -220,7 +220,7 @@ export const ViewBtn = styled.button`
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   border: 1px solid ${({ theme }) => theme.colors.primary};
   background: transparent;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: var(--font-barlow), sans-serif;
   font-weight: 600;
   font-size: 10px;

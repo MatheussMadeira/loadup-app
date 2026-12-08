@@ -115,7 +115,7 @@ export const StyledFab = styled.button`
   border-radius: 50%;
   background: ${({ theme }) => theme.colors.surfaceElevated};
   border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   cursor: pointer;
   display: flex;
   align-items: center;

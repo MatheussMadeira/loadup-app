@@ -1,5 +1,6 @@
 "use client";
 
+import { alpha } from "@/styles/theme";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, RotateCcw, Save } from "lucide-react";
@@ -291,7 +292,7 @@ const SaveBtn = styled.button`
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   border: 1.5px solid ${({ theme }) => theme.colors.primary};
   background: transparent;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: var(--font-barlow), sans-serif;
   font-weight: 600;
   font-size: 12px;
@@ -410,13 +411,13 @@ const MuscleChip = styled.span`
   padding: 2px 8px;
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: var(--font-barlow), sans-serif;
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  border: 1px solid ${({ theme }) => theme.colors.primary}30;
+  border: 1px solid ${({ theme }) => alpha(theme.colors.primary, 0.19)};
 `;
 
 const SnapMeta = styled.span`
@@ -443,7 +444,7 @@ const TypeBadge = styled.span<{ $auto: boolean }>`
   letter-spacing: 0.1em;
   border: 1px solid;
   border-color: ${({ theme, $auto }) =>
-    $auto ? theme.colors.outlineVariant : `${theme.colors.primary}60`};
+    $auto ? theme.colors.outlineVariant : `${alpha(theme.colors.primary, 0.38)}`};
   color: ${({ theme, $auto }) =>
     $auto ? theme.colors.onSurfaceMuted : theme.colors.primary};
 `;
@@ -454,7 +455,7 @@ const RestoreBtn = styled.button`
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   border: 1px solid ${({ theme }) => theme.colors.primary};
   background: transparent;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: var(--font-barlow), sans-serif;
   font-weight: 600;
   font-size: 11px;
@@ -536,7 +537,7 @@ const ModalIconWrapper = styled.div`
   height: 56px;
   border-radius: 50%;
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   display: flex;
   align-items: center;
   justify-content: center;

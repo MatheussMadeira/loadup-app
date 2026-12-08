@@ -1,84 +1,67 @@
 "use client";
 
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ThemeProvider as StyledThemeProvider } from "styled-components";
 
-import {
-  AppTheme,
-  ColorTheme,
-  ThemeMode,
-  buildTheme,
-  defaultColorTheme,
-} from "./theme";
-
-const THEME_MODE_KEY = "loadup_theme_mode";
-const COLOR_THEME_KEY = "loadup_color_theme";
+import { AppTheme, buildTheme, ThemeMode, ThemePreference } from "./theme";
+import { readThemePreference, resolveTheme, THEME_KEY } from "./themePreference";
 
 interface ThemeContextValue {
   theme: AppTheme;
+  /** Tema na tela. */
   mode: ThemeMode;
-  colorKey: ColorTheme;
-  setMode: (mode: ThemeMode) => void;
-  setColorTheme: (theme: ColorTheme) => void;
+  /** Escolha do Perfil: escuro, claro ou sistema. */
+  preference: ThemePreference;
+  setPreference: (preference: ThemePreference) => void;
+  /** Compatibilidade: alterna entre escuro e claro. */
   toggleMode: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-function getInitialMode(): ThemeMode {
-  if (typeof window === "undefined") return "dark";
-  const stored = window.localStorage.getItem(THEME_MODE_KEY);
-  return stored === "light" ? "light" : "dark";
-}
+const systemPrefersLight = () =>
+  typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: light)").matches;
 
-function getInitialColorTheme(): ColorTheme {
-  if (typeof window === "undefined") return defaultColorTheme;
-  const stored = window.localStorage.getItem(
-    COLOR_THEME_KEY,
-  ) as ColorTheme | null;
-  const allowed: ColorTheme[] = [
-    "electricBlue",
-    "deepViolet",
-    "obsidianGreen",
-    "sunsetOrange",
-    "roseGold",
-  ];
-  return stored && allowed.includes(stored) ? stored : defaultColorTheme;
-}
-
+/**
+ * Tema do app (fase R). O script do <head> (app/layout.tsx) já aplicou o
+ * data-theme antes da primeira pintura; aqui o estado do React acompanha,
+ * salva a escolha e segue o aparelho quando a preferência é "Sistema".
+ */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [mode, setMode] = useState<ThemeMode>(getInitialMode);
-  const [colorKey, setColorKey] = useState<ColorTheme>(getInitialColorTheme);
+  const [preference, setPreferenceState] = useState<ThemePreference>(() =>
+    typeof window === "undefined" ? "dark" : readThemePreference(window.localStorage),
+  );
+  const [systemLight, setSystemLight] = useState<boolean>(systemPrefersLight);
+  const mode = resolveTheme(preference, systemLight);
 
   useEffect(() => {
-    window.localStorage.setItem(THEME_MODE_KEY, mode);
-    document.documentElement.classList.toggle("light", mode === "light");
+    const media = window.matchMedia?.("(prefers-color-scheme: light)");
+    if (!media) return;
+    const onChange = () => setSystemLight(media.matches);
+    media.addEventListener?.("change", onChange);
+    return () => media.removeEventListener?.("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = mode;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "dark" ? "#0A0A0B" : "#F2F2EE");
   }, [mode]);
 
-  useEffect(() => {
-    window.localStorage.setItem(COLOR_THEME_KEY, colorKey);
-  }, [colorKey]);
-
-  const theme = useMemo(() => buildTheme(mode, colorKey), [mode, colorKey]);
-
-  const toggleMode = useCallback(() => {
-    setMode((prev) => (prev === "dark" ? "light" : "dark"));
+  const setPreference = useCallback((next: ThemePreference) => {
+    setPreferenceState(next);
+    try {
+      window.localStorage.setItem(THEME_KEY, next);
+    } catch {
+      // modo privado: vale só nesta sessão
+    }
   }, []);
 
-  const setColorTheme = useCallback((theme: ColorTheme) => {
-    setColorKey(theme);
-  }, []);
+  const toggleMode = useCallback(() => setPreference(mode === "dark" ? "light" : "dark"), [mode, setPreference]);
 
+  const theme = useMemo(() => buildTheme(mode), [mode]);
   const value = useMemo<ThemeContextValue>(
-    () => ({ theme, mode, colorKey, setMode, setColorTheme, toggleMode }),
-    [theme, mode, colorKey, setMode, setColorTheme, toggleMode],
+    () => ({ theme, mode, preference, setPreference, toggleMode }),
+    [theme, mode, preference, setPreference, toggleMode],
   );
 
   return (
@@ -94,6 +77,4 @@ export function useTheme(): ThemeContextValue {
   return ctx;
 }
 
-export function useAppTheme(): ThemeContextValue {
-  return useTheme();
-}
+export const useAppTheme = useTheme;

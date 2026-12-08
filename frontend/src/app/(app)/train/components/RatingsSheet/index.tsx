@@ -192,7 +192,7 @@ const LinkBtn = styled.button`
   padding: 0;
   border: none;
   background: none;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font: inherit;
   font-weight: 600;
   cursor: pointer;

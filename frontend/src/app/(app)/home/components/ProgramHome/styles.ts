@@ -12,7 +12,7 @@ export const StyledCycleLabel = styled.span`
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 export const StyledKicker = styled.span`
@@ -48,7 +48,7 @@ export const StyledChip = styled.button<{ $selected: boolean }>`
     ${({ theme, $selected }) => ($selected ? theme.colors.primary : theme.colors.outlineVariant)};
   border-radius: ${({ theme }) => theme.borderRadius.chip};
   background: ${({ theme, $selected }) => ($selected ? theme.colors.primaryContainer : "transparent")};
-  color: ${({ theme, $selected }) => ($selected ? theme.colors.primary : theme.colors.onSurface)};
+  color: ${({ theme, $selected }) => ($selected ? theme.colors.primaryText : theme.colors.onSurface)};
   font: inherit;
   font-weight: 700;
   cursor: pointer;

@@ -56,7 +56,7 @@ export const StyledArrowBtn = styled.button`
   justify-content: center;
   background: ${({ theme }) => theme.colors.surface};
   border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   cursor: pointer;
   transition: background 150ms ease;
 
@@ -101,7 +101,7 @@ export const StyledTodayLabel = styled.span`
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 0.06em;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   text-transform: uppercase;
 `;
 
@@ -133,7 +133,7 @@ export const StyledTodayBadge = styled.span`
   padding: 2px 8px;
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 export const StyledChipsRow = styled.div`
@@ -198,7 +198,7 @@ export const StyledChevronBtn = styled.button`
   border-radius: 50%;
   border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
   background: ${({ theme }) => theme.colors.background};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   display: flex;
   align-items: center;
   justify-content: center;

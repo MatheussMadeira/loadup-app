@@ -17,7 +17,7 @@ export const StyledWidget = styled.div`
   transform: translateZ(0);
   will-change: transform;
   box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.4);
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   cursor: pointer;
   user-select: none;
   transition:
@@ -36,7 +36,7 @@ export const StyledWidgetIconWrap = styled.div`
   height: 48px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.06);
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 export const StyledWidgetTime = styled.span`

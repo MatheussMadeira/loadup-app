@@ -36,7 +36,7 @@ export const StyledAvatar = styled.div`
   justify-content: center;
   font-size: 18px;
   font-weight: 700;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   flex-shrink: 0;
   border: 1.5px solid ${({ theme }) => theme.colors.outlineVariant};
 `;

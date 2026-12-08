@@ -506,7 +506,7 @@ const StyledLinkBtn = styled.button<{ $danger?: boolean }>`
   font-family: inherit;
   font-size: 14px;
   font-weight: 600;
-  color: ${({ theme, $danger }) => ($danger ? theme.colors.error : theme.colors.primary)};
+  color: ${({ theme, $danger }) => ($danger ? theme.colors.error : theme.colors.primaryText)};
   cursor: pointer;
   text-align: left;
   flex-shrink: 0;

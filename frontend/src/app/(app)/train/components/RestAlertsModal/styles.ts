@@ -68,7 +68,7 @@ export const StyledIconWrapper = styled.div`
   display: grid;
   place-items: center;
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   margin-bottom: 4px;
 `;
 

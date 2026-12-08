@@ -188,7 +188,7 @@ const SheetTitle = styled.span`
   font-size: 22px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 const CloseBtn = styled.button`

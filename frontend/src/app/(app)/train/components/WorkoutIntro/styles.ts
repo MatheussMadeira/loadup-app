@@ -91,7 +91,7 @@ export const StyledDaySubtitle = styled.p`
   margin: 0;
   font-size: ${({ theme }) => theme.typography.titleMedium.fontSize};
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 export const StyledHeroChips = styled.div`
@@ -107,7 +107,7 @@ export const StyledStatRow = styled.div`
   margin-bottom: 32px;
 `;
 export const StyledStatIcon = styled.div`
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   display: flex;
   align-items: center;
   justify-content: center;
@@ -180,7 +180,7 @@ export const StyledExerciseNumber = styled.span`
   font-family: "Bebas Neue", Inter, sans-serif;
   font-size: 1.5rem;
   font-weight: 700;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   min-width: 40px;
 `;
 

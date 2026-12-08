@@ -37,7 +37,7 @@ export const StyledBackBtn = styled.button`
   display: flex;
   align-items: center;
   justify-content: center;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   cursor: pointer;
   flex-shrink: 0;
   transition: background 150ms ease, transform 150ms ease;
@@ -112,7 +112,7 @@ export const StyledSessionMuscle = styled.span`
   font-family: "Barlow Condensed", Inter, sans-serif;
   font-size: 11px;
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   letter-spacing: 0.08em;
   text-transform: uppercase;
 `;
@@ -146,7 +146,7 @@ export const StyledExerciseNum = styled.div`
   height: 38px;
   border-radius: 50%;
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-size: 14px;
   font-weight: 700;
   display: grid;
@@ -174,7 +174,7 @@ export const StyledExerciseMuscle = styled.span`
   font-family: "Barlow Condensed", Inter, sans-serif;
   font-size: 12px;
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   letter-spacing: 0.08em;
   text-transform: uppercase;
 `;
@@ -482,7 +482,7 @@ export const StyledExerciseMuscleFocus = styled.span`
   font-family: "Barlow Condensed", Inter, sans-serif;
   font-size: 12px;
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   letter-spacing: 0.1em;
   text-transform: uppercase;
 `;
@@ -501,7 +501,7 @@ export const StyledNewWeightBadge = styled.span`
   padding: 4px 10px;
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: "Barlow Condensed", Inter, sans-serif;
   font-size: 11px;
   font-weight: 700;

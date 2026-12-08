@@ -22,7 +22,6 @@ import {
 } from "@/hooks/useProgression";
 import { useTrainingSheet } from "@/hooks/useTrainingSheet";
 import { useAppTheme } from "@/styles/ThemeProvider";
-import { ColorTheme, colorThemeDefinitions } from "@/styles/theme";
 import { MuscleGroup } from "@/types";
 import { RotateCcw } from "lucide-react";
 import { useLogout } from "@/hooks/useAuth";
@@ -100,7 +99,7 @@ import { useRouter } from "next/navigation";
 import SlideTab from "@/components/SlideTab";
 
 export default function ProgressPage() {
-  const { theme, mode, colorKey, setColorTheme, toggleMode } = useAppTheme();
+  const { theme, preference, setPreference } = useAppTheme();
   const [activeTab, setActiveTab] = useState<
     "progress" | "friends" | "settings"
   >("progress");
@@ -117,12 +116,6 @@ export default function ProgressPage() {
   const [language, setLanguage] = useState("Português");
   const snapshots = useSnapshots();
   const snapshotCount = snapshots.data?.length ?? 0;
-  const themeOptions = Object.values(colorThemeDefinitions) as Array<{
-    id: ColorTheme;
-    name: string;
-    primary: string;
-    primaryDark: string;
-  }>;
 
   const initials = userName
     .split(" ")
@@ -513,45 +506,19 @@ export default function ProgressPage() {
 
                 <StyledSectionCard>
                   <StyledSectionHeading>APARÊNCIA</StyledSectionHeading>
-                  <StyledSectionLabel>Tema de Cor</StyledSectionLabel>
-                  <StyledColorSwatchRow>
-                    {themeOptions.map((option) => (
-                      <StyledColorSwatch
-                        key={option.id}
-                        $selected={colorKey === option.id}
-                        $color={option.primary}
-                        onClick={() => setColorTheme(option.id)}
-                      >
-                        <StyledSwatchCircle
-                          $selected={colorKey === option.id}
-                          $color={option.primary}
-                        >
-                          {colorKey === option.id && (
-                            <StyledSwatchCheck>✓</StyledSwatchCheck>
-                          )}
-                        </StyledSwatchCircle>
-                        <StyledSwatchLabel>{option.name}</StyledSwatchLabel>
-                      </StyledColorSwatch>
-                    ))}
-                  </StyledColorSwatchRow>
-
                   <StyledAppearanceRow>
                     <StyledSectionLabel>Aparência</StyledSectionLabel>
                     <StyledToggleGroup>
-                      <StyledToggleOption
-                        type="button"
-                        $active={mode === "dark"}
-                        onClick={() => mode !== "dark" && toggleMode()}
-                      >
-                        Escuro
-                      </StyledToggleOption>
-                      <StyledToggleOption
-                        type="button"
-                        $active={mode === "light"}
-                        onClick={() => mode !== "light" && toggleMode()}
-                      >
-                        Claro
-                      </StyledToggleOption>
+                      {(["dark", "light", "system"] as const).map((option) => (
+                        <StyledToggleOption
+                          key={option}
+                          type="button"
+                          $active={preference === option}
+                          onClick={() => setPreference(option)}
+                        >
+                          {option === "dark" ? "Escuro" : option === "light" ? "Claro" : "Sistema"}
+                        </StyledToggleOption>
+                      ))}
                     </StyledToggleGroup>
                   </StyledAppearanceRow>
                 </StyledSectionCard>

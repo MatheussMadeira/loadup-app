@@ -211,7 +211,7 @@ export const StyledEditPencilBtn = styled.button`
 
   &:hover {
     border-color: ${({ theme }) => theme.colors.primary};
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
     transform: translateY(-1px);
   }
 `;
@@ -267,7 +267,7 @@ export const StyledNumPadTrigger = styled.button`
 
   &:hover {
     border-color: ${({ theme }) => theme.colors.primary};
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
   }
 `;
 

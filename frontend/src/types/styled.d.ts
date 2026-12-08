@@ -1,6 +1,6 @@
-import { AppTheme, ThemeMode, ColorTheme } from "@/styles/theme";
+import { AppTheme, ThemeMode, ThemePreference } from "@/styles/theme";
 
-export type { AppTheme, ThemeMode, ColorTheme };
+export type { AppTheme, ThemeMode, ThemePreference };
 
 declare module "styled-components" {
   export interface DefaultTheme extends AppTheme {}

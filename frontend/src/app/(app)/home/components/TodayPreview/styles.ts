@@ -64,7 +64,7 @@ export const StyledPreviewExSeries = styled.span`
 export const StyledPreviewOverflow = styled.span`
   font-size: 13px;
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   padding-left: 18px;
 `;
 

@@ -323,7 +323,7 @@ const TopBar = styled.div`
   padding: 48px 24px 0;
 `;
 const StyledStatIcon = styled.div`
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   display: flex;
   align-items: center;
   justify-content: center;
@@ -471,7 +471,7 @@ const ExerciseNumBadge = styled.div`
 const ExerciseNumText = styled.span`
   font-family: "Bebas Neue", sans-serif;
   font-size: 14px;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   line-height: 1;
 `;
 
@@ -493,7 +493,7 @@ const MuscleLabel = styled.span`
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   flex-shrink: 0;
 `;
 
@@ -528,7 +528,7 @@ const TypeBadge = styled.span`
   padding: 2px 8px;
   border-radius: 999px;
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 const SeriesValues = styled.div`
@@ -606,7 +606,7 @@ const ShareCardBtn = styled.button`
 
   &:hover {
     border-color: ${({ theme }) => theme.colors.primary};
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
   }
 `;
 

@@ -152,7 +152,7 @@ export const StyledAddSeriesBtn = styled.button`
   background: none;
   border: 1.5px dashed ${({ theme }) => theme.colors.outlineVariant};
   border-radius: ${({ theme }) => theme.borderRadius.chip};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: var(--font-barlow), sans-serif;
   font-size: 13px;
   font-weight: 600;

@@ -41,6 +41,6 @@ const StyledButton = styled.button`
 
   &:hover {
     background: ${({ theme }) => theme.colors.primaryContainer};
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
   }
 `;

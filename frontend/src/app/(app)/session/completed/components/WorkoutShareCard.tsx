@@ -166,7 +166,7 @@ const Wordmark = styled.span`
   font-weight: 900;
   font-size: 13px;
   letter-spacing: 0.14em;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 const DoneBadge = styled.span`
@@ -270,7 +270,7 @@ const SetRow = styled.div`
 
 const SetRank = styled.span`
   font-family: var(--font-bebas), sans-serif;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-size: 17px;
   min-width: 20px;
   line-height: 1;
@@ -297,7 +297,7 @@ const SetWeight = styled.span`
 `;
 
 const SetKg = styled.span`
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 const SetUnit = styled.span`

@@ -1,0 +1,159 @@
+/* Loadup — design tokens v1 (cópia de loadup-design-handoff/design/tokens.css)
+ * Tema escuro é o padrão. O claro é aplicado com <html data-theme="light">.
+ * "Sistema" no Perfil = seguir prefers-color-scheme (ver bloco no fim).
+ * Fontes: hospedar no app (@fontsource), nunca do Google Fonts — o PWA precisa delas offline.
+ */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Marca */
+  --lu-brand: #D4FF3A;          /* Faísca: preenchimento de ação principal, selos, foco */
+  --lu-brand-hover: #E6FF85;
+  --lu-on-brand: #0A0A0B;       /* texto/ícone sobre Faísca */
+  --lu-brand-text: #D4FF3A;     /* texto/ícone de destaque sobre o fundo */
+  --lu-brand-muted: #5E6E2A;    /* semana de ciclo já feita */
+
+  /* Superfícies */
+  --lu-bg: #0A0A0B;             /* Carvão */
+  --lu-surface: #141416;        /* Ringue: cards */
+  --lu-surface-2: #1C1C1F;      /* Corda: inputs, trilhos */
+  --lu-line: #2A2A2E;
+  --lu-line-strong: #3A3A40;
+
+  /* Texto */
+  --lu-text: #F4F4F1;           /* Giz */
+  --lu-text-2: #A6A6A0;
+  --lu-text-3: #8A8A85;
+  --lu-text-nav: #C8C8C2;       /* item inativo sobre vidro */
+
+  /* Dados e estados */
+  --lu-data: #7CC8FF;           /* Gelo: aquecimento, abaixo da meta, sincronizando */
+  --lu-data-bg: #0F1B24;
+  --lu-warn: #FFB020;           /* offline, bloqueios, aviso de dor */
+  --lu-warn-bg: #241C0B;
+  --lu-danger: #FF5A4E;
+  --lu-danger-text: #FF8A80;
+  --lu-danger-bg: #1F1110;
+  --lu-danger-line: #5A2622;
+
+  /* Vidro: só em camadas flutuantes (nav, sheets, timer, chat). Inputs nunca. */
+  --lu-glass-bg: rgba(28, 28, 31, 0.55);
+  --lu-glass-bg-strong: rgba(24, 24, 27, 0.72);   /* sheets com muito texto (Coach) */
+  --lu-glass-border: rgba(255, 255, 255, 0.12);
+  --lu-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --lu-glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --lu-glass-blur: blur(24px) saturate(160%);
+  --lu-glass-fallback: #1C1C1F; /* sem backdrop-filter ou Android fraco */
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --lu-brand: #D4FF3A;
+  --lu-brand-hover: #C6F51F;
+  --lu-on-brand: #0A0A0B;
+  --lu-brand-text: #3F5C00;     /* Oliva: limão sobre branco não tem contraste (7:1 aqui) */
+  --lu-brand-muted: #B7CC7A;
+
+  --lu-bg: #F2F2EE;
+  --lu-surface: #FFFFFF;
+  --lu-surface-2: #E9E9E4;
+  --lu-line: #DADAD4;
+  --lu-line-strong: #C4C4BE;
+
+  --lu-text: #0A0A0B;
+  --lu-text-2: #5E5E58;
+  --lu-text-3: #6B6B65;
+  --lu-text-nav: #4A4A45;
+
+  --lu-data: #0B6FB8;
+  --lu-data-bg: #E3F1FC;
+  --lu-warn: #8A5A00;
+  --lu-warn-bg: #FFF2D6;
+  --lu-danger: #C2261B;
+  --lu-danger-text: #B3241A;
+  --lu-danger-bg: #FDECEA;
+  --lu-danger-line: #F2B8B3;
+
+  --lu-glass-bg: rgba(255, 255, 255, 0.62);
+  --lu-glass-bg-strong: rgba(255, 255, 255, 0.78);
+  --lu-glass-border: rgba(0, 0, 0, 0.08);
+  --lu-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --lu-glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+  --lu-glass-fallback: #FFFFFF;
+}
+
+:root {
+  /* Tipografia */
+  --lu-font-display: "Barlow Condensed", "Arial Narrow", sans-serif; /* títulos: 800 itálico caixa-alta; números: 700 tabular */
+  --lu-font-body: "Inter", system-ui, sans-serif;
+  --lu-font-mono: "JetBrains Mono", ui-monospace, monospace;         /* rótulos, RIR, métricas */
+
+  --lu-text-xs: 11px;
+  --lu-text-sm: 13px;
+  --lu-text-md: 15px;
+  --lu-text-lg: 17px;
+  --lu-title-sm: 22px;   /* botão principal (display) */
+  --lu-title-md: 30px;
+  --lu-title-lg: 44px;   /* nome do exercício */
+  --lu-title-xl: 56px;   /* "Treino B" */
+  --lu-number-md: 48px;  /* steppers */
+  --lu-number-xl: 80px;  /* timer */
+
+  /* Espaço (base 4) */
+  --lu-space-1: 4px;
+  --lu-space-2: 8px;
+  --lu-space-3: 12px;
+  --lu-space-4: 16px;
+  --lu-space-5: 20px;    /* margem lateral das telas */
+  --lu-space-6: 24px;
+  --lu-space-8: 32px;
+
+  /* Raio */
+  --lu-radius-sm: 8px;   /* chips de tipo de série */
+  --lu-radius-md: 14px;  /* botões, inputs */
+  --lu-radius-lg: 22px;  /* cards */
+  --lu-radius-sheet: 32px;
+  --lu-radius-pill: 999px;
+
+  /* Toque */
+  --lu-touch: 44px;      /* mínimo */
+  --lu-button-h: 56px;   /* ação principal */
+
+  /* Movimento */
+  --lu-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --lu-dur-tap: 160ms;   /* único movimento permitido durante a série */
+  --lu-dur-sheet: 280ms;
+}
+
+/* "Sistema" é resolvido para dark/light pelo script do <head> e pelo ThemeProvider. */
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --lu-dur-tap: 0ms; --lu-dur-sheet: 0ms; }
+}
+
+/* Vidro com fallback */
+.lu-glass {
+  background: var(--lu-glass-fallback);
+  border: 1px solid var(--lu-glass-border);
+  box-shadow: var(--lu-glass-highlight), var(--lu-glass-shadow);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lu-glass {
+    background: var(--lu-glass-bg);
+    backdrop-filter: var(--lu-glass-blur);
+    -webkit-backdrop-filter: var(--lu-glass-blur);
+  }
+}
+
+/* Fontes do app (next/font, servidas pelo próprio app: funcionam offline e com font-src 'self'). */
+body {
+  --lu-font-display: var(--font-barlow), "Arial Narrow", sans-serif;
+  --lu-font-body: var(--font-inter), system-ui, sans-serif;
+  --lu-font-mono: var(--font-mono), ui-monospace, monospace;
+  /* Nomes antigos usados nas telas: Bebas saiu, vira o display novo. */
+  --font-bebas: var(--font-barlow);
+  --font-barlow-regular: var(--font-inter);
+}

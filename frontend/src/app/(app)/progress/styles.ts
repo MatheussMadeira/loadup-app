@@ -1,3 +1,4 @@
+import { alpha } from "@/styles/theme";
 import styled, { keyframes } from "styled-components";
 
 const shimmer = keyframes`
@@ -138,7 +139,7 @@ export const StyledTabIndicator = styled.div<{
   border-radius: 999px;
   transform: translateX(${({ $index }) => $index * 100}%);
   transition: transform 250ms cubic-bezier(0.34, 1.56, 0.64, 1);
-  box-shadow: 0 0 8px ${({ theme }) => theme.colors.primary}80;
+  box-shadow: 0 0 8px ${({ theme }) => alpha(theme.colors.primary, 0.50)};
 `;
 export const StyledProfileRow = styled.div`
   display: flex;
@@ -272,7 +273,7 @@ export const StyledSwatchCheck = styled.span`
   height: 18px;
   border-radius: 50%;
   background: ${({ theme }) => theme.colors.onPrimary};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   display: grid;
   place-items: center;
   font-size: 12px;
@@ -459,7 +460,7 @@ export const StyledSectionHeader = styled.div`
 export const StyledSectionIcon = styled.span`
   display: flex;
   align-items: center;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 export const StyledSectionTitle = styled.h2`
@@ -519,7 +520,7 @@ export const StyledPrBanner = styled.div`
 export const StyledPrText = styled.span`
   font-size: ${({ theme }) => theme.typography.labelLarge.fontSize};
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   flex: 1;
   display: flex;
   align-items: center;
@@ -611,7 +612,7 @@ export const StyledHistoryIcon = styled.div`
   height: 36px;
   border-radius: 50%;
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   display: flex;
   align-items: center;
   justify-content: center;

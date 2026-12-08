@@ -143,7 +143,7 @@ export const StyledQueuePos = styled.span`
   height: 24px;
   border-radius: 50%;
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-size: ${({ theme }) => theme.typography.labelLarge.fontSize};
   font-weight: 700;
 `;
@@ -183,7 +183,7 @@ export const StyledChip = styled.button<{ $selected?: boolean }>`
     ${({ theme, $selected }) => ($selected ? theme.colors.primary : theme.colors.outlineVariant)};
   border-radius: ${({ theme }) => theme.borderRadius.chip};
   background: ${({ theme, $selected }) => ($selected ? theme.colors.primaryContainer : "transparent")};
-  color: ${({ theme, $selected }) => ($selected ? theme.colors.primary : theme.colors.onSurface)};
+  color: ${({ theme, $selected }) => ($selected ? theme.colors.primaryText : theme.colors.onSurface)};
   font: inherit;
   font-weight: 600;
   cursor: pointer;

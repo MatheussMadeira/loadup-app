@@ -37,7 +37,7 @@ const StyledCard = styled.div`
 const StyledIcon = styled.span`
   display: flex;
   align-items: center;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   margin-bottom: 6px;
 `;
 

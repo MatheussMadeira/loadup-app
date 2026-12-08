@@ -16,7 +16,7 @@ export const StyledTopRow = styled.div`
 export const StyledBreadcrumb = styled.button`
   background: transparent;
   border: none;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   cursor: pointer;
   display: inline-flex;
   align-items: center;

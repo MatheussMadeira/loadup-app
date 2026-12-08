@@ -439,7 +439,7 @@ const StyledSeriesRestInput = styled.input`
   border-radius: ${({ theme }) => theme.borderRadius.chip};
   font-size: 14px;
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   background: ${({ theme }) => theme.colors.primaryContainer};
   font-family: inherit;
   flex-shrink: 0;
@@ -450,7 +450,7 @@ const StyledSeriesRestInput = styled.input`
   &::placeholder {
     font-size: 12px;
     font-weight: 400;
-    color: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.primaryText};
     opacity: 0.5;
   }
   &::-webkit-inner-spin-button,
@@ -483,7 +483,7 @@ const StyledAddSeriesBtn = styled.button`
   background: none;
   border: 1.5px dashed ${({ theme }) => theme.colors.outlineVariant};
   border-radius: ${({ theme }) => theme.borderRadius.chip};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-size: 13px;
   font-weight: 600;
   padding: 8px;

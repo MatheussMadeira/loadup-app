@@ -1,3 +1,4 @@
+import { alpha } from "@/styles/theme";
 import styled, { keyframes } from "styled-components";
 
 export const StyledRestOverlay = styled.div`
@@ -116,8 +117,8 @@ export const StyledNextCard = styled.div`
     ${({ theme }) => theme.colors.surface} 0%,
     ${({ theme }) => theme.colors.background} 100%
   );
-  border: 1px solid ${({ theme }) => theme.colors.primary}59;
-  box-shadow: 0 20px 60px -20px ${({ theme }) => theme.colors.primary}59;
+  border: 1px solid ${({ theme }) => alpha(theme.colors.primary, 0.35)};
+  box-shadow: 0 20px 60px -20px ${({ theme }) => alpha(theme.colors.primary, 0.35)};
 `;
 
 export const StyledNextCardAccentBar = styled.div`
@@ -145,7 +146,7 @@ export const StyledNextCardLabel = styled.span`
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 export const StyledNextCardName = styled.h3`
@@ -172,9 +173,9 @@ export const StyledNextCardMuscleChip = styled.span`
   text-transform: uppercase;
   padding: 0.25em 0.75em;
   border-radius: 999px;
-  color: ${({ theme }) => theme.colors.primary};
-  background-color: ${({ theme }) => theme.colors.primary}1F;
-  border: 1px solid ${({ theme }) => theme.colors.primary}59;
+  color: ${({ theme }) => theme.colors.primaryText};
+  background-color: ${({ theme }) => alpha(theme.colors.primary, 0.12)};
+  border: 1px solid ${({ theme }) => alpha(theme.colors.primary, 0.35)};
 `;
 
 export const StyledNextCardTypeChip = styled.span`

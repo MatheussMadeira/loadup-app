@@ -1,5 +1,6 @@
 "use client";
 
+import { alpha } from "@/styles/theme";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, AlertTriangle, X } from "lucide-react";
@@ -430,8 +431,8 @@ const Badge = styled.span<{ $color: "primary" | "success" }>`
   border: 1px solid
     ${({ theme, $color }) =>
       $color === "primary"
-        ? `${theme.colors.primary}40`
-        : `${theme.colors.success}40`};
+        ? `${alpha(theme.colors.primary, 0.25)}`
+        : `${alpha(theme.colors.success, 0.25)}`};
 `;
 
 const PlanSection = styled.div`
@@ -504,13 +505,13 @@ const MuscleChip = styled.span`
   padding: 2px 8px;
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   background: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: var(--font-barlow), sans-serif;
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  border: 1px solid ${({ theme }) => theme.colors.primary}30;
+  border: 1px solid ${({ theme }) => alpha(theme.colors.primary, 0.19)};
 `;
 
 const DayMeta = styled.span`
@@ -535,7 +536,7 @@ const CopyBtn = styled.button`
   border-radius: ${({ theme }) => theme.borderRadius.pill};
   border: 1.5px solid ${({ theme }) => theme.colors.primary};
   background: transparent;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   font-family: var(--font-barlow), sans-serif;
   font-weight: 600;
   font-size: 11px;
@@ -672,13 +673,13 @@ const ExerciseRow = styled.div<{ $last: boolean }>`
   gap: 12px;
   padding: 10px 0;
   border-bottom: ${({ theme, $last }) =>
-    $last ? "none" : `1px solid ${theme.colors.outlineVariant}30`};
+    $last ? "none" : `1px solid ${alpha(theme.colors.outlineVariant, 0.19)}`};
 `;
 
 const ExerciseNum = styled.span`
   font-family: var(--font-bebas), sans-serif;
   font-size: 18px;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   width: 28px;
   flex-shrink: 0;
 `;
@@ -735,11 +736,11 @@ const DayPill = styled.button<{ $selected: boolean; $isRest: boolean }>`
     $selected
       ? theme.colors.onPrimary
       : $isRest
-        ? `${theme.colors.onSurfaceMuted}60`
+        ? `${alpha(theme.colors.onSurfaceMuted, 0.38)}`
         : theme.colors.onSurfaceMuted};
   border: ${({ theme, $isRest }) =>
     $isRest
-      ? `1px dashed ${theme.colors.outlineVariant}60`
+      ? `1px dashed ${alpha(theme.colors.outlineVariant, 0.38)}`
       : `1px solid ${theme.colors.outlineVariant}`};
   box-shadow: ${({ $selected }) =>
     $selected ? "0 0 20px rgba(59,130,246,0.4)" : "none"};

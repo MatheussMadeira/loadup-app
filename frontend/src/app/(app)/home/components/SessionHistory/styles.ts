@@ -33,7 +33,7 @@ export const StyledSessionIcon = styled.div<{ $status: CalendarSessionStatus }>`
   align-items: center;
   justify-content: center;
   background-color: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 export const StyledSessionContent = styled.div`
@@ -64,7 +64,7 @@ export const StyledSessionBadge = styled.span<{
   padding: 2px 8px;
   border-radius: ${({ theme }) => theme.borderRadius.chip};
   background-color: ${({ theme }) => theme.colors.primaryContainer};
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
 `;
 
 export const StyledSessionMeta = styled.span`
@@ -100,7 +100,7 @@ export const StyledViewAllBtn = styled.button`
   cursor: pointer;
   font-size: ${({ theme }) => theme.typography.labelLarge.fontSize};
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   padding: 0;
   font-family: inherit;
 `;

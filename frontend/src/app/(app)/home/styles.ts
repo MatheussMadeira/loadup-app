@@ -88,7 +88,7 @@ export const StyledBadge = styled.span<{ $status: string }>`
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   background-color: ${({ theme }) => theme.colors.primaryContainer};
   border-radius: ${({ theme }) => theme.borderRadius.chip};
   padding: 4px 10px;
@@ -114,7 +114,7 @@ export const StyledPlanLink = styled.button`
   cursor: pointer;
   font-size: ${({ theme }) => theme.typography.labelLarge.fontSize};
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   padding: 0;
   font-family: inherit;
 `;
@@ -156,7 +156,7 @@ export const StyledViewAllBtn = styled.button`
   cursor: pointer;
   font-size: ${({ theme }) => theme.typography.labelLarge.fontSize};
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primaryText};
   padding: 0;
   font-family: inherit;
 `;
