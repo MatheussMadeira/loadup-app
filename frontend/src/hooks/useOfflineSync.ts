@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { isRecordItem, isStartItem, onQueueEvent, recordQueue } from "@/lib/recordQueue";
+import { isRecordItem, isStartItem, isUpdateItem, onQueueEvent, recordQueue } from "@/lib/recordQueue";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { StartProgramSessionResponse } from "@/types";
 
@@ -100,6 +100,15 @@ export function useOfflineSync(): OfflineSyncState {
           id: `activity-dropped-${item.clientId}`,
         });
         void qc.invalidateQueries({ queryKey: PROGRAM_NEXT_KEY });
+        return;
+      }
+      if (isUpdateItem(item)) {
+        toast.error(
+          `Uma edição de série feita sem conexão foi recusada pelo servidor` +
+            `${reason ? ` (${reason})` : ""}. Confira a série no menu de edição do treino.`,
+          { id: `edit-dropped-${item.clientId}`, duration: 8000 },
+        );
+        void qc.invalidateQueries({ queryKey: TODAY_KEY });
         return;
       }
       if (isRecordItem(item)) {

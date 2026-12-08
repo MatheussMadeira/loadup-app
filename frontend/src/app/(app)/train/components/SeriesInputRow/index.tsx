@@ -66,6 +66,9 @@ const SERIES_TYPE_LABEL: Record<SeriesType, string> = {
   adjustment: "ADAPTAÇÃO",
 };
 
+const EDIT_QUEUED =
+  "Sem conexão: edição salva no aparelho. Ela será enviada quando o sinal voltar.";
+
 export interface SeriesInputRowHandle {
   check: () => Promise<boolean>;
   getRestTime: () => number;
@@ -259,20 +262,19 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(
             };
 
       if (isEditing && loggedSet) {
-        if (loggedSet._id.startsWith("optimistic-")) {
-          toast.info("Essa série ainda está sendo enviada. Edite quando ela sincronizar.");
-          return Promise.resolve(false);
-        }
+        // Vale também para a série que ainda está na fila: a edição vai para
+        // a fila depois dela.
         return new Promise((resolve) => {
           updateRecord.mutate(
             {
-              recordId: loggedSet._id,
+              record: loggedSet,
               // Só o que pode mudar numa série já registrada (I5); tempo ou
               // distância numa série que mede isso.
               payload: recordUpdatePayload(loggedSet, { weight, reps, rest, amount }, minWeight),
             },
             {
-              onSuccess: () => {
+              onSuccess: (outcome) => {
+                if (outcome.kind === "queued") toast.info(EDIT_QUEUED, { id: "edit-queued", duration: 5000 });
                 setIsEditing(false);
                 if (measure === "reps") persistSeriesSuggestions({
                   weight: safeWeight,

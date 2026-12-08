@@ -143,7 +143,8 @@ export default function SessionEditDrawer({
 
   const handleConfirmEdit = (record: LoggedSet) => {
     const recordId = record._id;
-    if (notSyncedYet(recordId)) return;
+    // Série ainda na fila também pode ser editada: a edição vai para a fila
+    // depois dela (só excluir espera a sincronização).
     // Mesmos limites do backend (I6).
     const payload = recordUpdatePayload(
       record,
@@ -153,9 +154,17 @@ export default function SessionEditDrawer({
 
     setBusyId(recordId);
     updateRecord.mutate(
-      { recordId, payload },
+      { record, payload },
       {
-        onSuccess: () => setEditingId(null),
+        onSuccess: (outcome) => {
+          if (outcome.kind === "queued") {
+            toast.info("Sem conexão: edição salva no aparelho. Ela será enviada quando o sinal voltar.", {
+              id: "edit-queued",
+              duration: 5000,
+            });
+          }
+          setEditingId(null);
+        },
         onError: () => toast.error("Erro ao salvar. Tente novamente."),
         onSettled: () => setBusyId(null),
       },

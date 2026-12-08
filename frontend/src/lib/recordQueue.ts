@@ -12,6 +12,8 @@ import {
   CompleteSessionResponse,
   SessionProgramContext,
   StartProgramSessionResponse,
+  TrainingSession,
+  UpdateRecordPayload,
 } from "@/types";
 
 import {
@@ -36,6 +38,12 @@ export interface StartQueuePayload {
   program?: SessionProgramContext;
 }
 
+/** Edição de uma série, que é achada no servidor pelo clientId dela. */
+export interface UpdateQueuePayload {
+  recordClientId: string;
+  changes: UpdateRecordPayload;
+}
+
 export interface ActivityQueuePayload {
   type: "boxing";
   date: string;
@@ -45,12 +53,14 @@ export type QueuePayload =
   | AddRecordPayload
   | CompleteSessionPayload
   | StartQueuePayload
-  | ActivityQueuePayload;
+  | ActivityQueuePayload
+  | UpdateQueuePayload;
 export type QueueResponse =
   | AddRecordResponse
   | CompleteSessionResponse
   | StartProgramSessionResponse
-  | Activity;
+  | Activity
+  | TrainingSession;
 export type QueuedItem = QueuedRecord<QueuePayload>;
 export type QueuedSet = QueuedRecord<AddRecordPayload>;
 export type QueuedStart = QueuedRecord<StartQueuePayload>;
@@ -59,6 +69,17 @@ export const isRecordItem = (item: QueuedItem): item is QueuedSet =>
   item.kind === "record" || item.kind === undefined;
 
 export const isStartItem = (item: QueuedItem): item is QueuedStart => item.kind === "start";
+
+export type QueuedUpdate = QueuedRecord<UpdateQueuePayload>;
+export const isUpdateItem = (item: QueuedItem): item is QueuedUpdate => item.kind === "update";
+
+/**
+ * Id do item de edição na fila: um por série (o clientId dela). A edição
+ * seguinte da mesma série substitui a anterior.
+ */
+export function updateClientId(recordClientId: string): string {
+  return `edit-${recordClientId}`;
+}
 
 /**
  * Sessão de destino de uma série/conclusão. Id local: usa o mapa gravado
@@ -177,6 +198,10 @@ export const recordQueue = createOfflineQueue<QueuePayload, QueueResponse>({
       const rejected = await getRejected(item.userId, item.sessionId);
       if (rejected.length) throw new SessionHasRejectedRecordsError(rejected);
       return sessionService.completeSession(sessionId, item.payload as CompleteSessionPayload);
+    }
+    if (item.kind === "update") {
+      const { recordClientId, changes } = item.payload as UpdateQueuePayload;
+      return sessionService.updateRecordByClientId(sessionId, recordClientId, changes);
     }
     return sessionService.addRecord(sessionId, {
       ...(item.payload as AddRecordPayload),
