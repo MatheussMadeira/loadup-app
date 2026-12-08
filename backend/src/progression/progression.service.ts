@@ -1,3 +1,4 @@
+import { weekStreak } from './week-streak';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -187,7 +188,7 @@ export class ProgressionService {
         totalSessionsRecorded: 0,
         totalExercisesLogged: 0,
         lastSessionDate: null,
-        workoutStreak: { currentDays: 0, longestStreak: 0 },
+        workoutStreak: { currentDays: 0, longestStreak: 0, currentWeeks: 0, longestWeeks: 0 },
         topExercises: [],
       };
     }
@@ -243,8 +244,10 @@ export class ProgressionService {
       totalExercisesLogged: records.length,
       lastSessionDate: formatISO(sessions[0].date),
       workoutStreak: {
+        // Em dias (legado, para o front antigo) e, desde o M5, em semanas.
         currentDays,
         longestStreak,
+        ...weekStreak(sessions.map((s) => s.date)),
       },
       topExercises,
     };

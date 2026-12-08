@@ -134,6 +134,8 @@ describe('Fase 2a (e2e)', () => {
       expect(prancha.status).toBeLessThan(500);
       const summary = await ctx.http().get('/progression/summary').set(bearer(user.token)).expect(200);
       expect(JSON.stringify(summary.body)).not.toContain('NaN');
+      // M5: sequência em semanas (o treino de hoje conta), sem tirar os campos antigos.
+      expect(summary.body.workoutStreak).toMatchObject({ currentDays: 1, currentWeeks: 1, longestWeeks: 1 });
     });
   });
 
