@@ -25,6 +25,8 @@ export interface UnmatchedName {
 
 export interface ExerciseIdsMigrationReport {
   dryRun: boolean;
+  /** O que existe no banco, para conferir o alvo (um banco vazio dá tudo 0). */
+  totals: { sessions: number; records: number; sheets: number };
   catalog: { total: number; inserted: number };
   records: { pending: number; matched: number; unmatched: number; withoutId: number };
   sheetExercises: { pending: number; matched: number; unmatched: number };
@@ -99,8 +101,16 @@ export async function migrateExerciseIds(
     return catalogIndex.get(normalized) ?? customs.get(userId.toString())?.get(normalized) ?? null;
   };
 
+  const sessionsTotal = await connection.collection('trainingsessions').countDocuments();
+  const [recordsAgg] = await connection
+    .collection('trainingsessions')
+    .aggregate<{ n: number }>([{ $project: { n: { $size: { $ifNull: ['$records', []] } } } }, { $group: { _id: null, n: { $sum: '$n' } } }])
+    .toArray();
+  const sheetsTotal = await connection.collection('trainingsheets').countDocuments();
+
   const report: ExerciseIdsMigrationReport = {
     dryRun,
+    totals: { sessions: sessionsTotal, records: recordsAgg?.n ?? 0, sheets: sheetsTotal },
     catalog,
     records: { pending: 0, matched: 0, unmatched: 0, withoutId: 0 },
     sheetExercises: { pending: 0, matched: 0, unmatched: 0 },
@@ -205,6 +215,7 @@ export async function migrateExerciseIds(
 export function formatMigrationReport(r: ExerciseIdsMigrationReport): string {
   const lines = [
     r.dryRun ? '== DRY-RUN: nada foi gravado ==' : '== Migração aplicada ==',
+    `No banco: ${r.totals.sessions} sessões, ${r.totals.records} records, ${r.totals.sheets} fichas`,
     `Catálogo: ${r.catalog.total} exercícios, ${r.catalog.inserted} ${r.dryRun ? 'seriam criados' : 'criados'}`,
     `Records sem exerciseId: ${r.records.pending}`,
     `  casaram por nome: ${r.records.matched}`,

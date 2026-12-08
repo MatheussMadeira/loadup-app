@@ -24,6 +24,14 @@ async function main() {
   const connection = await mongoose.createConnection(uri).asPromise();
   // Para conferir o alvo antes de qualquer coisa; sem usuário e senha.
   console.log(`Banco: ${connection.host} / ${connection.name}`);
+  const collections = (await connection.db.listCollections().toArray()).map((c) => c.name).sort();
+  console.log(`Coleções: ${collections.join(', ') || '(nenhuma)'}`);
+  const databases = await connection.db
+    .admin()
+    .listDatabases({ nameOnly: true })
+    .then((r) => r.databases.map((d) => d.name).filter((n) => !['admin', 'local', 'config'].includes(n)))
+    .catch(() => null);
+  if (databases) console.log(`Bancos no cluster: ${databases.join(', ')}`);
   try {
     const report = await migrateExerciseIds(connection, { dryRun });
     console.log(formatMigrationReport(report));
