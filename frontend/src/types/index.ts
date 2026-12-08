@@ -24,7 +24,23 @@ export type {
   CompleteSessionResponse,
   RepRangeAlertType,
   RepRangeAlert,
+  SessionRatings,
+  SessionProgramContext,
 } from "./trainingSession";
+
+export type {
+  Program,
+  ProgramWeek,
+  ProgramOption,
+  ProgramNext,
+  ProgramWarning,
+  ProgramWarningCode,
+  Workout,
+  WorkoutExercise,
+  Activity,
+  UpsertProgramPayload,
+  StartProgramSessionResponse,
+} from "./program";
 
 export type {
   CalendarDayStatus,

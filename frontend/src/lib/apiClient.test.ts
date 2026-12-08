@@ -177,6 +177,15 @@ describe("apiClient + refresh", () => {
     expect((error as ApiError).status).toBe(502);
   });
 
+  it("erro da API traz o code estável do corpo", async () => {
+    stubFetch(() => json(409, { message: "Você já concluiu um treino hoje", code: "ALREADY_TRAINED_TODAY" }));
+
+    const error = await apiClient.post("/program/sessions", {}).catch((e) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).code).toBe("ALREADY_TRAINED_TODAY");
+    expect((error as ApiError).message).toBe("Você já concluiu um treino hoje");
+  });
+
   it("resposta que não chega no prazo vira NetworkError de timeout (I20)", async () => {
     stubFetch(
       (_url, init) =>

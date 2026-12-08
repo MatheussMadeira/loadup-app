@@ -19,11 +19,12 @@
 
 export interface QueuedRecord<P = unknown> {
   /**
-   * 'record' (padrão, inclusive para itens gravados antes deste campo) ou
-   * 'complete': a conclusão do treino, que precisa ir depois das séries
-   * da mesma sessão.
+   * 'record' (padrão, inclusive para itens gravados antes deste campo),
+   * 'complete' (a conclusão do treino, que precisa ir depois das séries da
+   * mesma sessão), 'start' (início de sessão do modo programa, sessionId
+   * local) ou 'activity' (ex.: "fiz boxe hoje").
    */
-  kind?: "record" | "complete";
+  kind?: "record" | "complete" | "start" | "activity";
   clientId: string;
   sessionId: string;
   userId: string;
@@ -139,6 +140,18 @@ export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
     return mutate((items) => items.filter((i) => i.clientId !== clientId));
   }
 
+  /** Troca o sessionId dos itens (sessão local que ganhou o id do servidor). */
+  function rewriteSession(fromSessionId: string, toSessionId: string) {
+    return mutate((items) =>
+      items.map((i) => (i.sessionId === fromSessionId ? { ...i, sessionId: toSessionId } : i)),
+    );
+  }
+
+  /** Tira da fila tudo de uma sessão (início recusado: nada dela vai existir). */
+  function removeSession(sessionId: string) {
+    return mutate((items) => items.filter((i) => i.sessionId !== sessionId));
+  }
+
   let running: Promise<DrainResult> | null = null;
   let rerun: string | null = null;
 
@@ -148,6 +161,11 @@ export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
     const pending = await list(userId);
 
     for (const item of pending) {
+      // Saiu da fila no meio desta passada (ex.: removeSession num aviso).
+      if (!(await storage.read()).some((i) => i.clientId === item.clientId)) {
+        settle(item.clientId, (w) => w.reject(new RecordQueuedError()));
+        continue;
+      }
       try {
         const result = await send(item);
         await remove(item.clientId);
@@ -244,7 +262,7 @@ export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
     return () => listeners.delete(listener);
   }
 
-  return { enqueue, remove, list, drain, submit, subscribe };
+  return { enqueue, remove, rewriteSession, removeSession, list, drain, submit, subscribe };
 }
 
 export type OfflineQueue<P, R> = ReturnType<typeof createOfflineQueue<P, R>>;

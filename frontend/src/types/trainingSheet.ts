@@ -26,9 +26,16 @@ export type MuscleGroup =
 
 export interface Series {
   type: SeriesType;
+  /** Ausente numa série só de tempo ou distância (modo programa). */
   repsMin: number;
   repsMax: number;
   restTime?: number;
+  order?: number;
+  /** Fase 2: série por tempo (s), por distância (m), por lado, RIR alvo. */
+  durationSec?: number;
+  distanceM?: number;
+  perSide?: boolean;
+  rirTarget?: number;
   suggestedWeight?: number | null;
   suggestedReps?: number | null;
   suggestedRestTime?: number | null;
@@ -42,6 +49,10 @@ export interface Exercise {
   series: Series[];
   videoUrl?: string;
   tip?: string;
+  /** Fase 2: id no catálogo; circuito (groupId + voltas). */
+  exerciseId?: string | null;
+  groupId?: string;
+  rounds?: number;
 }
 
 export interface TrainingDay {

@@ -2,12 +2,15 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { todayIso } from "@/lib/formatDate";
 import { RecordQueuedError, RecordRejectedError } from "@/lib/offlineQueue";
+import { buildLocalSession } from "@/lib/program";
 import {
   clearRejected,
   completionClientId,
   getRejected,
   isRecordItem,
+  isStartItem,
   newClientId,
   QueuedSet,
   recordQueue,
@@ -41,10 +44,31 @@ function queuedToLoggedSet(item: QueuedSet): LoggedSet {
  * não recebeu.
  */
 async function fetchTodayWithPending(): Promise<TrainingSession> {
+  // Treino do programa iniciado sem rede e ainda na fila: a sessão de hoje é a
+  // local. Ir ao /today agora criaria (ou devolveria) outra sessão do dia.
+  const userId = tokenStorage.getUserId();
+  if (userId) {
+    const start = (await recordQueue.list(userId))
+      .filter(isStartItem)
+      .find((i) => i.payload.date === todayIso());
+    if (start) {
+      return mergePending(
+        buildLocalSession({
+          clientId: start.clientId,
+          userId,
+          date: start.payload.date,
+          workoutId: start.payload.workoutId,
+          workoutName: start.payload.workoutName,
+          program: start.payload.program,
+          createdAt: start.createdAt,
+        }),
+      );
+    }
+  }
   return mergePending(await sessionService.getTodaySession());
 }
 
-async function mergePending(session: TrainingSession): Promise<TrainingSession> {
+export async function mergePending(session: TrainingSession): Promise<TrainingSession> {
   const userId = tokenStorage.getUserId();
   if (!userId) return session;
   const queued = (await recordQueue.list(userId)).filter(
@@ -131,6 +155,8 @@ export function useAddRecord(sessionId: string) {
           seriesOrder: payload.seriesOrder,
           weight: payload.weight,
           repsCompleted: payload.repsCompleted,
+          durationSec: payload.durationSec,
+          distanceM: payload.distanceM,
           restTime: payload.restTime,
         };
         qc.setQueryData<TrainingSession>(TODAY_KEY, {

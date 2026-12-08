@@ -1,0 +1,194 @@
+import type {
+  Exercise,
+  LoggedSet,
+  ProgramOption,
+  ProgramWarning,
+  Series,
+  TrainingDay,
+  TrainingSession,
+} from "@/types";
+
+import { localSessionId } from "./localSession";
+
+export type SeriesMeasure = "reps" | "time" | "distance";
+
+/** Como a série é medida: repetições (padrão), tempo (s) ou distância (m). */
+export function measureOf(series: Pick<Series, "repsMin" | "durationSec" | "distanceM">): SeriesMeasure {
+  const hasReps = series.repsMin !== undefined && series.repsMin !== null;
+  if (!hasReps && series.durationSec !== undefined) return "time";
+  if (!hasReps && series.distanceM !== undefined) return "distance";
+  return "reps";
+}
+
+/** Meta da série para exibir: "8–12 reps", "45 s", "200 m", com "por lado". */
+export function seriesGoalLabel(series: Series): string {
+  const measure = measureOf(series);
+  let base: string;
+  if (measure === "time") base = `${series.durationSec} s`;
+  else if (measure === "distance") base = `${series.distanceM} m`;
+  else if (series.repsMin === series.repsMax) base = `${series.repsMin} reps`;
+  else base = `${series.repsMin}–${series.repsMax} reps`;
+  return series.perSide ? `${base} por lado` : base;
+}
+
+/** Partes do resumo de uma série registrada, já sem campos ausentes. */
+export function recordParts(record: LoggedSet): Array<{ value: string; unit: string }> {
+  const parts: Array<{ value: string; unit: string }> = [];
+  if (record.weight !== undefined && record.weight !== null) {
+    parts.push({ value: String(record.weight), unit: "kg" });
+  }
+  if (record.repsCompleted !== undefined && record.repsCompleted !== null) {
+    parts.push({ value: String(record.repsCompleted), unit: " reps" });
+  }
+  if (record.durationSec !== undefined) parts.push({ value: String(record.durationSec), unit: " s" });
+  if (record.distanceM !== undefined) parts.push({ value: String(record.distanceM), unit: " m" });
+  parts.push({ value: String(record.restTime), unit: "s desc." });
+  return parts;
+}
+
+/** Volume (kg × reps) da série; zero numa série de tempo ou distância. */
+export function recordVolume(record: LoggedSet): number {
+  return (record.weight ?? 0) * (record.repsCompleted ?? 0);
+}
+
+/**
+ * Exercício de circuito (groupId + rounds): a série do plano se repete a cada
+ * volta, então ele passa a ter `rounds` séries (seriesOrder = número da volta).
+ */
+export function expandCircuit(exercise: Exercise): Exercise {
+  if (!exercise.groupId || !exercise.rounds || exercise.series.length === 0) return exercise;
+  const series = Array.from(
+    { length: exercise.rounds },
+    (_, round) => exercise.series[Math.min(round, exercise.series.length - 1)],
+  );
+  return { ...exercise, series };
+}
+
+export interface ExecutionStep {
+  exerciseIndex: number;
+  seriesIndex: number;
+  /** Só em circuito: volta atual e total. */
+  round?: number;
+  rounds?: number;
+}
+
+/**
+ * Ordem de execução: exercício por exercício, série por série; num circuito
+ * (exercícios seguidos com o mesmo groupId), volta por volta, passando por
+ * todos os exercícios do grupo em cada volta. Espera as séries já expandidas.
+ */
+export function executionOrder(exercises: Exercise[]): ExecutionStep[] {
+  const steps: ExecutionStep[] = [];
+  let i = 0;
+  while (i < exercises.length) {
+    const groupId = exercises[i].groupId;
+    if (!groupId) {
+      exercises[i].series.forEach((_, s) => steps.push({ exerciseIndex: i, seriesIndex: s }));
+      i += 1;
+      continue;
+    }
+    let end = i;
+    while (end + 1 < exercises.length && exercises[end + 1].groupId === groupId) end += 1;
+    const rounds = Math.max(...exercises.slice(i, end + 1).map((e) => e.series.length));
+    for (let r = 0; r < rounds; r++) {
+      for (let e = i; e <= end; e++) {
+        if (r < exercises[e].series.length) {
+          steps.push({ exerciseIndex: e, seriesIndex: r, round: r + 1, rounds });
+        }
+      }
+    }
+    i = end + 1;
+  }
+  return steps;
+}
+
+/** O treino do programa no formato que a tela da sessão usa (dia da ficha). */
+export function buildProgramDay(option: Pick<ProgramOption, "exercises">, dayOfWeek: TrainingDay["dayOfWeek"]): TrainingDay {
+  return {
+    dayOfWeek,
+    status: "training",
+    exercises: option.exercises.map((exercise) => expandCircuit(exercise)),
+  };
+}
+
+/** Texto de um aviso do /program/next, escolhido pelo code (a mensagem da API é o fallback). */
+export function warningText(warning: ProgramWarning): string {
+  switch (warning.code) {
+    case "already_trained_today":
+      return "Você já treinou hoje.";
+    case "boxing_today":
+      return "Boxe registrado hoje: pegue mais leve se o corpo pedir.";
+    case "min_gap":
+      return warning.otherWorkoutName && warning.minHours
+        ? `Menos de ${warning.minHours} h desde o ${warning.otherWorkoutName}` +
+            (warning.hoursSince !== undefined ? ` (${warning.hoursSince} h).` : ".")
+        : warning.message;
+    case "boxing_low_ratings":
+      return warning.level === 2
+        ? `${warning.count ?? 3} notas baixas seguidas no boxe: corte o circuito do C e os acessórios.`
+        : "2 notas baixas seguidas no boxe: corte o circuito do C.";
+    default:
+      return (warning as ProgramWarning).message;
+  }
+}
+
+/** Avisos sem repetir o mesmo code (o geral e o do treino podem coincidir). */
+export function uniqueWarnings(...lists: ProgramWarning[][]): ProgramWarning[] {
+  const seen = new Set<string>();
+  const out: ProgramWarning[] = [];
+  for (const warning of lists.flat()) {
+    const key = `${warning.code}:${warning.otherWorkoutId ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(warning);
+  }
+  return out;
+}
+
+const WEEKDAYS: TrainingDay["dayOfWeek"][] = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
+
+/** Dia da semana de um YYYY-MM-DD, sem depender do fuso do aparelho. */
+export function weekdayOf(day: string): TrainingDay["dayOfWeek"] {
+  const [y, m, d] = day.split("-").map(Number);
+  return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+}
+
+/** Sessão mostrada enquanto o início feito sem rede não chega ao servidor. */
+export function buildLocalSession(input: {
+  clientId: string;
+  userId: string;
+  date: string;
+  workoutId: string;
+  workoutName: string;
+  program?: TrainingSession["program"];
+  createdAt: number;
+}): TrainingSession {
+  const at = new Date(input.createdAt).toISOString();
+  return {
+    _id: localSessionId(input.clientId),
+    userId: input.userId,
+    date: input.date,
+    dayOfWeek: weekdayOf(input.date),
+    status: "partial",
+    records: [],
+    createdAt: at,
+    updatedAt: at,
+    activeSeconds: 0,
+    workoutId: input.workoutId,
+    workoutName: input.workoutName,
+    ...(input.program && { program: input.program }),
+  };
+}
+
+/** "A" → "Treino A"; um nome que já começa com "Treino" fica como está. */
+export function workoutTitle(name: string): string {
+  return /^treino\b/i.test(name.trim()) ? name.trim() : `Treino ${name.trim()}`;
+}

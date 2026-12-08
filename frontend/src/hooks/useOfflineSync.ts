@@ -4,10 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { isRecordItem, onQueueEvent, recordQueue } from "@/lib/recordQueue";
+import { isRecordItem, isStartItem, onQueueEvent, recordQueue } from "@/lib/recordQueue";
 import { tokenStorage } from "@/lib/tokenStorage";
+import { StartProgramSessionResponse } from "@/types";
 
-import { TODAY_KEY } from "./useSession";
+import { PROGRAM_NEXT_KEY } from "./useProgram";
+import { mergePending, TODAY_KEY } from "./useSession";
 
 const RETRY_INTERVAL_MS = 20_000;
 
@@ -62,7 +64,19 @@ export function useOfflineSync(): OfflineSyncState {
 
     const unsubscribeEvents = onQueueEvent((event) => {
       const { item } = event;
+      if (event.type === "sent" && isStartItem(item)) {
+        // O treino iniciado sem rede ganhou o id do servidor: a tela troca a
+        // sessão local pela real (as séries da fila já foram reescritas).
+        const session = (event.result as StartProgramSessionResponse).session;
+        void mergePending(session).then((merged) => qc.setQueryData(TODAY_KEY, merged));
+        void qc.invalidateQueries({ queryKey: PROGRAM_NEXT_KEY });
+        return;
+      }
       if (event.type === "sent") {
+        if (item.kind === "activity") {
+          void qc.invalidateQueries({ queryKey: PROGRAM_NEXT_KEY });
+          return;
+        }
         // attempts > 0: estava guardada por falta de rede. Na hora, quem
         // concluiu já mostrou o próprio aviso.
         if (item.kind === "complete" && item.attempts > 0) {
@@ -71,6 +85,23 @@ export function useOfflineSync(): OfflineSyncState {
         return;
       }
       const reason = event.error instanceof Error ? event.error.message : "";
+      if (isStartItem(item)) {
+        toast.error(
+          `O treino ${item.payload.workoutName} iniciado sem conexão foi recusado pelo servidor` +
+            `${reason ? ` (${reason})` : ""}. As séries dele não foram salvas.`,
+          { id: `start-dropped-${item.clientId}`, duration: 10000 },
+        );
+        void qc.invalidateQueries({ queryKey: TODAY_KEY });
+        void qc.invalidateQueries({ queryKey: PROGRAM_NEXT_KEY });
+        return;
+      }
+      if (item.kind === "activity") {
+        toast.error(`O boxe de hoje não foi registrado${reason ? ` (${reason})` : ""}.`, {
+          id: `activity-dropped-${item.clientId}`,
+        });
+        void qc.invalidateQueries({ queryKey: PROGRAM_NEXT_KEY });
+        return;
+      }
       if (isRecordItem(item)) {
         toast.error(
           `Série ${item.payload.seriesOrder} de ${item.payload.exerciseName} foi recusada ` +
@@ -103,7 +134,7 @@ export function useOfflineSync(): OfflineSyncState {
       document.removeEventListener("visibilitychange", onVisible);
       window.clearInterval(timer);
     };
-  }, [sync, refreshCount]);
+  }, [sync, refreshCount, qc]);
 
   return state;
 }

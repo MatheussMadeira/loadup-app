@@ -2,26 +2,79 @@
 
 import { get, set } from "idb-keyval";
 
+import { programService } from "@/services/programService";
 import { sessionService } from "@/services/sessionService";
 import {
+  Activity,
   AddRecordPayload,
   AddRecordResponse,
   CompleteSessionPayload,
   CompleteSessionResponse,
+  SessionProgramContext,
+  StartProgramSessionResponse,
 } from "@/types";
 
+import {
+  isLocalSessionId,
+  OrphanedSessionError,
+  resolveLocalSessionId,
+  saveSessionIdMapping,
+  SessionStartPendingError,
+} from "./localSession";
 import { createOfflineQueue, QueuedRecord } from "./offlineQueue";
 
 const QUEUE_KEY = "loadup-offline-records";
 const REJECTED_KEY = "loadup-rejected-records";
 
-export type QueuePayload = AddRecordPayload | CompleteSessionPayload;
-export type QueueResponse = AddRecordResponse | CompleteSessionResponse;
+/** Início de sessão do programa guardado no aparelho (sessionId = id local). */
+export interface StartQueuePayload {
+  workoutId: string;
+  workoutName: string;
+  /** Dia do início no aparelho (YYYY-MM-DD): o backend aceita até 3 dias atrás. */
+  date: string;
+  /** Contexto do ciclo do /program/next em cache, para a tela offline. */
+  program?: SessionProgramContext;
+}
+
+export interface ActivityQueuePayload {
+  type: "boxing";
+  date: string;
+}
+
+export type QueuePayload =
+  | AddRecordPayload
+  | CompleteSessionPayload
+  | StartQueuePayload
+  | ActivityQueuePayload;
+export type QueueResponse =
+  | AddRecordResponse
+  | CompleteSessionResponse
+  | StartProgramSessionResponse
+  | Activity;
 export type QueuedItem = QueuedRecord<QueuePayload>;
 export type QueuedSet = QueuedRecord<AddRecordPayload>;
+export type QueuedStart = QueuedRecord<StartQueuePayload>;
 
 export const isRecordItem = (item: QueuedItem): item is QueuedSet =>
-  item.kind !== "complete";
+  item.kind === "record" || item.kind === undefined;
+
+export const isStartItem = (item: QueuedItem): item is QueuedStart => item.kind === "start";
+
+/**
+ * Sessão de destino de uma série/conclusão. Id local: usa o mapa gravado
+ * quando o início foi aceito; se o início ainda está na fila, espera; se não
+ * está mais (recusado), o item não tem para onde ir.
+ */
+async function targetSessionId(item: QueuedItem): Promise<string> {
+  if (!isLocalSessionId(item.sessionId)) return item.sessionId;
+  const real = await resolveLocalSessionId(item.sessionId);
+  if (real) return real;
+  const items = (await get<QueuedItem[]>(QUEUE_KEY)) ?? [];
+  if (items.some((i) => isStartItem(i) && i.sessionId === item.sessionId)) {
+    throw new SessionStartPendingError();
+  }
+  throw new OrphanedSessionError();
+}
 
 /** Série que o servidor recusou de vez. Bloqueia a conclusão da sessão. */
 export interface RejectedRecord {
@@ -107,24 +160,42 @@ export const recordQueue = createOfflineQueue<QueuePayload, QueueResponse>({
     write: (items) => set(QUEUE_KEY, items),
   },
   send: async (item) => {
+    if (item.kind === "start") {
+      const payload = item.payload as StartQueuePayload;
+      return programService.startSession({
+        workoutId: payload.workoutId,
+        clientId: item.clientId,
+        date: payload.date,
+      });
+    }
+    if (item.kind === "activity") {
+      const payload = item.payload as ActivityQueuePayload;
+      return programService.logActivity({ type: payload.type, date: payload.date });
+    }
+    const sessionId = await targetSessionId(item);
     if (item.kind === "complete") {
       const rejected = await getRejected(item.userId, item.sessionId);
       if (rejected.length) throw new SessionHasRejectedRecordsError(rejected);
-      return sessionService.completeSession(
-        item.sessionId,
-        item.payload as CompleteSessionPayload,
-      );
+      return sessionService.completeSession(sessionId, item.payload as CompleteSessionPayload);
     }
-    return sessionService.addRecord(item.sessionId, {
+    return sessionService.addRecord(sessionId, {
       ...(item.payload as AddRecordPayload),
       clientId: item.clientId,
     });
   },
   onSent: async (item, result) => {
+    if (isStartItem(item)) {
+      const realId = (result as StartProgramSessionResponse).session._id;
+      await saveSessionIdMapping(item.sessionId, realId);
+      await recordQueue.rewriteSession(item.sessionId, realId);
+    }
     if (isRecordItem(item)) await clearRejectedSlot(item);
     emit({ type: "sent", item, result });
   },
   onDropped: async (item, error) => {
+    // Início recusado: as séries dessa sessão saem junto, com um aviso só.
+    if (error instanceof OrphanedSessionError) return;
+    if (isStartItem(item)) await recordQueue.removeSession(item.sessionId);
     if (isRecordItem(item)) await recordRejection(item, error);
     emit({ type: "dropped", item, error });
   },

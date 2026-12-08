@@ -106,7 +106,13 @@ async function request<T>(path: string, init: RequestInit, options: RequestOptio
         : response.status >= 500
           ? "O servidor está indisponível no momento. Tente de novo em instantes."
           : "Erro inesperado";
-    throw new ApiError(response.status, message);
+    const code =
+      body !== null &&
+      typeof body === "object" &&
+      typeof (body as Record<string, unknown>).code === "string"
+        ? ((body as Record<string, unknown>).code as string)
+        : undefined;
+    throw new ApiError(response.status, message, code);
   }
 
   return body as T;
@@ -128,6 +134,10 @@ export const apiClient = {
 
   delete<T>(path: string): Promise<T> {
     return request<T>(path, { method: "DELETE" });
+  },
+
+  put<T>(path: string, data?: unknown): Promise<T> {
+    return request<T>(path, { method: "PUT", body: JSON.stringify(data) });
   },
 
   // Sem Content-Type: o navegador define o multipart com o boundary.

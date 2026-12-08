@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+
+import type { Exercise, Series } from "@/types";
+
+import {
+  buildLocalSession,
+  executionOrder,
+  expandCircuit,
+  measureOf,
+  recordParts,
+  recordVolume,
+  seriesGoalLabel,
+  uniqueWarnings,
+  warningText,
+  weekdayOf,
+} from "./program";
+
+const reps = (min: number, max = min): Series => ({ type: "working", repsMin: min, repsMax: max });
+const ex = (name: string, series: Series[], extra: Partial<Exercise> = {}): Exercise => ({
+  _id: name,
+  name,
+  muscleGroup: "Peito",
+  series,
+  ...extra,
+});
+
+describe("measureOf / seriesGoalLabel", () => {
+  it("reps, tempo, distância e por lado", () => {
+    expect(measureOf(reps(8, 12))).toBe("reps");
+    const time = { type: "working", durationSec: 45 } as Series;
+    const dist = { type: "working", distanceM: 200, perSide: true } as Series;
+    expect(measureOf(time)).toBe("time");
+    expect(measureOf(dist)).toBe("distance");
+    expect(seriesGoalLabel(reps(8, 12))).toBe("8–12 reps");
+    expect(seriesGoalLabel({ ...reps(10), perSide: true })).toBe("10 reps por lado");
+    expect(seriesGoalLabel(time)).toBe("45 s");
+    expect(seriesGoalLabel(dist)).toBe("200 m por lado");
+  });
+
+  it("série com reps e tempo continua sendo de reps", () => {
+    expect(measureOf({ repsMin: 10, durationSec: 30 })).toBe("reps");
+  });
+});
+
+describe("executionOrder", () => {
+  it("sem circuito: exercício por exercício", () => {
+    const steps = executionOrder([ex("a", [reps(8), reps(8)]), ex("b", [reps(10)])]);
+    expect(steps).toEqual([
+      { exerciseIndex: 0, seriesIndex: 0 },
+      { exerciseIndex: 0, seriesIndex: 1 },
+      { exerciseIndex: 1, seriesIndex: 0 },
+    ]);
+  });
+
+  it("circuito: volta por volta entre os exercícios do grupo", () => {
+    const list = [
+      ex("supino", [reps(8)]),
+      expandCircuit(ex("burpee", [reps(10)], { groupId: "c1", rounds: 2 })),
+      expandCircuit(ex("prancha", [{ type: "working", durationSec: 30 } as Series], { groupId: "c1", rounds: 2 })),
+      ex("rosca", [reps(12)]),
+    ];
+    expect(list[1].series).toHaveLength(2);
+    expect(executionOrder(list)).toEqual([
+      { exerciseIndex: 0, seriesIndex: 0 },
+      { exerciseIndex: 1, seriesIndex: 0, round: 1, rounds: 2 },
+      { exerciseIndex: 2, seriesIndex: 0, round: 1, rounds: 2 },
+      { exerciseIndex: 1, seriesIndex: 1, round: 2, rounds: 2 },
+      { exerciseIndex: 2, seriesIndex: 1, round: 2, rounds: 2 },
+      { exerciseIndex: 3, seriesIndex: 0 },
+    ]);
+  });
+
+  it("expandCircuit não mexe em exercício fora de circuito", () => {
+    const plain = ex("a", [reps(8)], { rounds: 3 });
+    expect(expandCircuit(plain)).toBe(plain);
+  });
+});
+
+describe("recordParts / recordVolume", () => {
+  const base = { _id: "r", exerciseName: "x", seriesType: "working" as const, seriesOrder: 1, restTime: 60 };
+  it("série de tempo não vira NaN", () => {
+    const rec = { ...base, durationSec: 40 };
+    expect(recordVolume(rec)).toBe(0);
+    expect(recordParts(rec).map((p) => p.value + p.unit)).toEqual(["40 s", "60s desc."]);
+  });
+  it("série de reps", () => {
+    const rec = { ...base, weight: 50, repsCompleted: 10 };
+    expect(recordVolume(rec)).toBe(500);
+    expect(recordParts(rec).map((p) => p.value + p.unit)).toEqual(["50kg", "10 reps", "60s desc."]);
+  });
+});
+
+describe("avisos", () => {
+  it("texto pelo code e sem repetir", () => {
+    const low = { code: "boxing_low_ratings" as const, message: "api", level: 2 as const, count: 3 };
+    expect(warningText(low)).toMatch(/acessórios/);
+    expect(
+      warningText({ code: "min_gap", message: "api", otherWorkoutName: "A", minHours: 48, hoursSince: 30 }),
+    ).toBe("Menos de 48 h desde o A (30 h).");
+    const today = { code: "already_trained_today" as const, message: "x" };
+    expect(uniqueWarnings([today], [today, low])).toEqual([today, low]);
+  });
+});
+
+describe("sessão local", () => {
+  it("monta a sessão do início offline", () => {
+    expect(weekdayOf("2026-12-08")).toBe("tuesday");
+    const s = buildLocalSession({
+      clientId: "abc12345",
+      userId: "u",
+      date: "2026-12-08",
+      workoutId: "w",
+      workoutName: "A",
+      createdAt: 0,
+    });
+    expect(s._id).toBe("local:abc12345");
+    expect(s.dayOfWeek).toBe("tuesday");
+    expect(s.workoutName).toBe("A");
+    expect(s.records).toEqual([]);
+  });
+});
+
+describe("workoutTitle", () => {
+  it("prefixa só quando falta", async () => {
+    const { workoutTitle } = await import("./program");
+    expect(workoutTitle("A")).toBe("Treino A");
+    expect(workoutTitle("Treino B")).toBe("Treino B");
+  });
+});
