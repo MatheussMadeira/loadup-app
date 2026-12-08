@@ -19,7 +19,9 @@ import {
 import { TrainingSessionService } from '../training-session/training-session.service';
 import { Workout, WorkoutDocument, workoutLabel } from '../workouts/workout.schema';
 import { Activity, ActivityDocument, ActivityType } from './activity.schema';
-import { Program, ProgramDocument } from './program.schema';
+import { DEFAULT_WEEKLY_SESSION_TARGET, Program, ProgramDocument } from './program.schema';
+import { saoPauloWeekStart } from '../progression/week-streak';
+import { buildQueue, CycleInfo, cycleInfo, cutRecommendation, QueueWorkout, weekSummary } from './program.insights';
 import {
   boxingLowRatingsWarning,
   cyclePosition,
@@ -45,6 +47,7 @@ export interface ProgramInput {
   optional?: string[];
   restRules?: Array<{ workoutIds: string[]; minHours: number }>;
   active?: boolean;
+  weeklySessionTarget?: number;
 }
 
 @Injectable()
@@ -108,6 +111,7 @@ export class ProgramService {
               minHours: r.minHours,
             })),
             active: data.active ?? true,
+            weeklySessionTarget: data.weeklySessionTarget ?? DEFAULT_WEEKLY_SESSION_TARGET,
           },
           $setOnInsert: { userId: toObjectId(userId) },
         },
@@ -166,13 +170,8 @@ export class ProgramService {
     };
   }
 
-  /**
-   * GET /program/next: o próximo treino da fila em destaque, as outras opções
-   * (A, B, C, D) com o volume da semana já aplicado, e os avisos.
-   */
-  async getNext(userId: string, now = new Date()) {
-    const program = await this.requireActive(userId);
-    const context = this.contextFor(program, now);
+  /** Dados que a fila, o próximo e os avisos usam. */
+  private async queueState(program: ProgramDocument, userId: string, now: Date) {
     const rotationIds = program.rotation.map(String);
     const optionalIds = program.optional.map(String);
     const allIds = [...rotationIds, ...optionalIds];
@@ -184,7 +183,7 @@ export class ProgramService {
     const byId = new Map(workouts.map((w) => [String(w._id), w]));
     const names = new Map(workouts.map((w) => [String(w._id), w.name]));
 
-    // Última vez que cada treino do programa foi concluído.
+    // Última vez que cada treino do programa foi concluído (até agora).
     const lastDone = await this.sessionModel
       .aggregate<{ _id: Types.ObjectId; at: Date; date: Date }>([
         {
@@ -195,6 +194,7 @@ export class ProgramService {
           },
         },
         { $project: { workoutId: 1, date: 1, at: { $ifNull: ['$completedAt', '$date'] } } },
+        { $match: { at: { $lte: now } } },
         { $sort: { at: -1 } },
         { $group: { _id: '$workoutId', at: { $first: '$at' }, date: { $first: '$date' } } },
       ])
@@ -207,6 +207,35 @@ export class ProgramService {
       rotationIds.filter((id) => byId.has(id)),
       lastRotation ? String(lastRotation._id) : null,
     );
+    const rules = program.restRules.map((r) => ({
+      workoutIds: r.workoutIds.map(String),
+      minHours: r.minHours,
+    }));
+    const queueWorkout = (id: string): QueueWorkout => {
+      const w = byId.get(id)!;
+      return { id, name: w.name, label: workoutLabel(w) };
+    };
+    return {
+      rotationIds: rotationIds.filter((id) => byId.has(id)),
+      optionalIds: optionalIds.filter((id) => byId.has(id)),
+      allIds: allIds.filter((id) => byId.has(id)),
+      byId,
+      names,
+      lastDoneAt,
+      nextId,
+      rules,
+      queueWorkout,
+    };
+  }
+
+  /**
+   * GET /program/next: o próximo treino da fila em destaque, as outras opções
+   * com o volume da semana já aplicado, e os avisos.
+   */
+  async getNext(userId: string, now = new Date()) {
+    const program = await this.requireActive(userId);
+    const context = this.contextFor(program, now);
+    const { allIds, optionalIds, byId, names, lastDoneAt, nextId, rules } = await this.queueState(program, userId, now);
 
     const today = getSaoPauloStartOfDayUtc(now);
     const [todaySession, boxingToday, ratedSessions] = await Promise.all([
@@ -237,12 +266,7 @@ export class ProgramService {
     );
     if (boxingLow) warnings.push(boxingLow);
 
-    const rules = program.restRules.map((r) => ({
-      workoutIds: r.workoutIds.map(String),
-      minHours: r.minHours,
-    }));
     const options = allIds
-      .filter((id) => byId.has(id))
       .map((id) => {
         const workout = byId.get(id)!;
         return {
@@ -271,6 +295,127 @@ export class ProgramService {
       warnings,
       todaySession,
     };
+  }
+
+  // ---- Fase 2e: fila, ciclo, corte e semana
+
+  /**
+   * getQueue: cada treino do programa com o estado (done, next, blocked,
+   * optional, pending). A regra de descanso é aviso forte, não trava.
+   */
+  async getQueue(userId: string, now = new Date()) {
+    const program = await this.requireActive(userId);
+    const state = await this.queueState(program, userId, now);
+    const queue = buildQueue({
+      rotation: state.rotationIds.map(state.queueWorkout),
+      optional: state.optionalIds.map(state.queueWorkout),
+      nextId: state.nextId,
+      lastDoneAt: state.lastDoneAt,
+      rules: state.rules,
+      now,
+    });
+    return { ...this.cycleFor(program, now), queue };
+  }
+
+  /** getNextInQueue: o próximo da fila e, se a regra de descanso pede espera, até quando. */
+  async getNextInQueue(userId: string, now = new Date()) {
+    const { queue } = await this.getQueue(userId, now);
+    const next = queue.find((q) => q.state === 'next');
+    if (!next) return { workout: null, blockedUntil: null, reason: null };
+    const program = await this.requireActive(userId);
+    const workout = await this.workoutModel.findOne({ _id: toObjectId(next.workoutId) }).lean().exec();
+    const context = this.contextFor(program, now);
+    return {
+      workout: workout
+        ? { ...workout, label: next.label, exercises: scaleExercises(workout.exercises, context.volumeMultiplier) }
+        : null,
+      blockedUntil: next.blockedUntil,
+      reason: next.reason,
+    };
+  }
+
+  private cycleFor(program: ProgramDocument, now: Date): CycleInfo & { label: string } {
+    const context = this.contextFor(program, now);
+    const info = cycleInfo({
+      ...context,
+      cycleWeeks: program.cycleWeeks,
+      weeks: program.weeks as WeekPlan[],
+      startDate: program.startDate,
+      now,
+    });
+    return { ...info, label: programLabel(context) };
+  }
+
+  /** getCurrentCycle: ciclo e semana do dia (SP), RIR alvo, deload e o +1 incremento de começo de ciclo. */
+  async getCurrentCycle(userId: string, date?: string, now = new Date()) {
+    const program = await this.requireActive(userId);
+    const at = date ? new Date(parseSaoPauloDay(date, 'date').getTime() + 12 * 3_600_000) : now;
+    return this.cycleFor(program, at);
+  }
+
+  /**
+   * getCutRecommendation: 2 notas de boxe ≤ 5 seguidas → cortar os
+   * circuitos; se continuar → também os acessórios. Com os exercícios de cada
+   * treino do programa que entram no corte.
+   */
+  async getCutRecommendation(userId: string) {
+    const program = await this.getProgram(userId);
+    const ids = program?.active ? [...program.rotation, ...program.optional] : [];
+    const [rated, workouts] = await Promise.all([
+      this.sessionModel
+        .find({ userId: toObjectId(userId), status: 'completed', 'ratings.boxing': { $exists: true } })
+        .sort({ date: -1, completedAt: -1 })
+        .limit(10)
+        .select('ratings')
+        .lean()
+        .exec(),
+      ids.length
+        ? this.workoutModel.find({ userId: toObjectId(userId), _id: { $in: ids } }).lean().exec()
+        : Promise.resolve([]),
+    ]);
+    const order = new Map(ids.map((id, i) => [String(id), i]));
+    return cutRecommendation(
+      rated.map((s) => s.ratings?.boxing).filter((r): r is number => typeof r === 'number'),
+      workouts
+        .sort((a, b) => (order.get(String(a._id)) ?? 0) - (order.get(String(b._id)) ?? 0))
+        .map((w) => ({ id: String(w._id), name: w.name, label: workoutLabel(w), exercises: w.exercises })),
+    );
+  }
+
+  /**
+   * getWeekSummary: a semana (seg–dom, SP) do dia pedido: treinos por dia,
+   * dias de boxe, dias livres e a meta semanal (padrão 3).
+   */
+  async getWeekSummary(userId: string, date?: string, now = new Date()) {
+    const day = date ? parseSaoPauloDay(date, 'date') : getSaoPauloStartOfDayUtc(now);
+    const [y, m, d] = new Date(saoPauloWeekStart(day)).toISOString().slice(0, 10).split('-');
+    const start = parseSaoPauloDay(`${y}-${m}-${d}`, 'date');
+    const end = addSaoPauloDays(start, 6);
+    const [program, sessions, boxing] = await Promise.all([
+      this.getProgram(userId),
+      this.sessionModel
+        .find({ userId: toObjectId(userId), date: { $gte: start, $lte: end }, status: { $ne: 'skipped' } })
+        .select('date status workoutId workoutName')
+        .lean()
+        .exec(),
+      this.activityModel
+        .find({ userId: toObjectId(userId), date: { $gte: start, $lte: end }, type: 'boxing' })
+        .select('date')
+        .lean()
+        .exec(),
+    ]);
+    const workoutIds = [...new Set(sessions.map((s) => s.workoutId).filter(Boolean).map(String))];
+    const workouts = workoutIds.length
+      ? await this.workoutModel.find({ _id: { $in: workoutIds.map(toObjectId) } }).select('name label').lean().exec()
+      : [];
+    return weekSummary({
+      date: day,
+      now,
+      target: program?.weeklySessionTarget ?? DEFAULT_WEEKLY_SESSION_TARGET,
+      sessions,
+      boxingDays: boxing.map((b) => b.date),
+      labels: new Map(workouts.map((w) => [String(w._id), workoutLabel(w)])),
+    });
   }
 
   /** Começa (ou retoma) a sessão de hoje com um treino do programa. */

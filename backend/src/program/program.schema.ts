@@ -56,16 +56,23 @@ export class Program {
   @Prop({ type: [ProgramWeekSchema], default: [] })
   weeks: ProgramWeek[];
 
-  /** Fila de treinos (A → B → C). */
+  /** Fila de treinos, na ordem (quantos o usuário quiser). */
   @Prop({ type: [Types.ObjectId], ref: 'Workout', default: [] })
   rotation: Types.ObjectId[];
 
-  /** Treinos opcionais (D): podem ser escolhidos, nunca entram na fila. */
+  /** Treinos opcionais: podem ser escolhidos, nunca entram na fila. */
   @Prop({ type: [Types.ObjectId], ref: 'Workout', default: [] })
   optional: Types.ObjectId[];
 
+  /** Regras de descanso entre pares (ou grupos) de treinos; vazio = nenhuma. */
   @Prop({ type: [ProgramRestRuleSchema], default: [] })
   restRules: ProgramRestRule[];
+
+  /** Meta de treinos por semana (seg–dom). Sem o campo (dados antigos), vale 3. */
+  @Prop({ min: 1, max: 14 })
+  weeklySessionTarget?: number;
 }
+
+export const DEFAULT_WEEKLY_SESSION_TARGET = 3;
 
 export const ProgramSchema = SchemaFactory.createForClass(Program);

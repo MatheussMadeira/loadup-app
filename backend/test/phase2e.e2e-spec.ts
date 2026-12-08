@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { addSaoPauloDays, getSaoPauloStartOfDayUtc, saoPauloDayKey } from '../src/common/utils/timezone.util';
 import { bearer, closeTestApp, createTestApp, registerUser, TestContext, TestUser } from './utils/test-app';
 
@@ -66,6 +67,108 @@ describe('Fase 2e (e2e)', () => {
       const next = await a.get('/program/next').expect(200);
       expect(next.body.options).toHaveLength(10);
       expect(next.body.next).toMatchObject({ name: 'Sessão 1', label: '1' });
+    });
+  });
+
+  describe('itens 4 a 7: fila, ciclo, corte e semana', () => {
+    const sessions = () => ctx.connection.collection('trainingsessions');
+    const workout = (name: string, extra: object[] = []) => ({
+      name,
+      exercises: [{ exercise: 'Agachamento livre', sets: [{ reps: 5, load: 100 }] }, ...extra],
+    });
+
+    async function programUser() {
+      const user = await registerUser(ctx);
+      const a = api(user);
+      const ids: Record<string, string> = {};
+      const circuit = [
+        { exercise: 'Farmer walk', muscleGroup: 'Core', groupId: 'g1', rounds: 3, sets: [{ distanceM: 30 }] },
+        { exercise: 'Rosca direta', sets: [{ reps: 12 }] },
+      ];
+      for (const [label, extra] of [['A', []], ['B', []], ['C', circuit], ['D', []]] as const) {
+        const res = await a.post('/workouts', workout(`Treino ${label}`, [...extra])).expect(201);
+        ids[label] = res.body._id;
+      }
+      await a
+        .put('/program', {
+          startDate: daysAgoKey(0),
+          rotation: [ids.A, ids.B, ids.C],
+          optional: [ids.D],
+          restRules: [{ workoutIds: [ids.A, ids.C], minHours: 48 }],
+          weeklySessionTarget: 4,
+        })
+        .expect(200);
+      return { user, a, ids };
+    }
+
+    /** Sessão concluída `hours` atrás, no dia `daysAgo` (dias distintos: um treino por dia). */
+    const doneHoursAgo = (user: TestUser, workoutId: string, hours: number, extra: object = {}, daysAgo = Math.ceil(hours / 24)) => {
+      const completedAt = new Date(Date.now() - hours * 3_600_000);
+      return sessions().insertOne({
+        userId: new Types.ObjectId(user.id),
+        date: addSaoPauloDays(getSaoPauloStartOfDayUtc(new Date()), -daysAgo),
+        dayOfWeek: 'monday',
+        status: 'completed',
+        completedAt,
+        workoutId: new Types.ObjectId(workoutId),
+        workoutName: 'x',
+        records: [],
+        activeSeconds: 0,
+        ...extra,
+      });
+    };
+
+    it('fila e próximo: C depois do A em menos de 48 h vem com aviso, sem travar', async () => {
+      const { user, a, ids } = await programUser();
+      const empty = await a.get('/program/queue').expect(200);
+      expect(empty.body.queue.map((q: { label: string; state: string }) => [q.label, q.state])).toEqual([
+        ['A', 'next'], ['B', 'pending'], ['C', 'pending'], ['D', 'optional'],
+      ]);
+      expect(empty.body).toMatchObject({ cycle: 1, week: 1, label: 'ciclo 1 · semana 1 · RIR 3' });
+
+      await doneHoursAgo(user, ids.A, 40, {}, 2);
+      await doneHoursAgo(user, ids.B, 26, {}, 1);
+      const next = await a.get('/program/queue/next').expect(200);
+      expect(next.body.workout).toMatchObject({ _id: ids.C, label: 'C' });
+      expect(next.body.reason).toMatch(/^Liberado .+ · 48 h depois do A$/);
+      expect(new Date(next.body.blockedUntil).getTime()).toBeGreaterThan(Date.now());
+
+      // Começar mesmo assim continua possível (a confirmação é da tela).
+      await a.post('/program/sessions', { workoutId: ids.C }).expect(201);
+    });
+
+    it('ciclo do dia pedido e corte genérico pelas notas de boxe', async () => {
+      const { user, a, ids } = await programUser();
+      const week4 = await a.get(`/program/cycle?date=${saoPauloDayKey(addSaoPauloDays(getSaoPauloStartOfDayUtc(new Date()), 22))}`).expect(200);
+      expect(week4.body).toMatchObject({ week: 4, deload: true, daysUntilDeload: 0, label: 'ciclo 1 · semana 4 · deload' });
+      await a.get('/program/cycle?date=amanha').expect(400);
+
+      expect((await a.get('/program/cut-recommendation').expect(200)).body.action).toBeNull();
+      await doneHoursAgo(user, ids.A, 50, { ratings: { boxing: 4 } }, 3);
+      await doneHoursAgo(user, ids.B, 26, { ratings: { boxing: 5 } }, 2);
+      const cut = await a.get('/program/cut-recommendation').expect(200);
+      expect(cut.body).toMatchObject({ action: 'cut_circuit', lowStreak: 2, message: '2 notas de boxe ≤ 5 seguidas: corte os circuitos (C)' });
+      expect(cut.body.targets).toHaveLength(1);
+      await doneHoursAgo(user, ids.C, 1, { ratings: { boxing: 3 } }, 1);
+      const more = await a.get('/program/cut-recommendation').expect(200);
+      expect(more.body.action).toBe('cut_accessories');
+      // Só o C tem o que cortar: o circuito e a rosca (acessório); o agachamento (principal) fica.
+      expect(more.body.targets).toEqual([expect.objectContaining({ label: 'C', accessoryExerciseIds: [expect.any(String)] })]);
+    });
+
+    it('semana: meta do programa, ou 3 sem programa', async () => {
+      const { user, a, ids } = await programUser();
+      await doneHoursAgo(user, ids.A, 0, {}, 0);
+      await a.post('/activities', { type: 'boxing' }).expect(201);
+      const week = await a.get('/program/week').expect(200);
+      expect(week.body).toMatchObject({ target: 4, done: 1, remaining: 3, boxingDays: 1 });
+      expect(week.body.days).toHaveLength(7);
+      const today = week.body.days.find((d: { today: boolean }) => d.today);
+      expect(today).toMatchObject({ boxing: true, free: false, sessions: [expect.objectContaining({ label: 'A' })] });
+
+      const loner = api(await registerUser(ctx));
+      expect((await loner.get('/program/week').expect(200)).body).toMatchObject({ target: 3, done: 0 });
+      await loner.get('/program/queue').expect(404);
     });
   });
 });

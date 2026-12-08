@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuard
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt.guard';
 import {
+  DateQueryDto,
   ListRangeQueryDto,
   LogActivityDto,
   SetProgramActiveDto,
@@ -34,6 +35,33 @@ export class ProgramController {
   @Get('next')
   next(@CurrentUser('id') userId: string) {
     return this.program.getNext(userId);
+  }
+
+  /** Fase 2e: estado de cada treino (feito, próximo, bloqueado, opcional, pendente). */
+  @Get('queue')
+  queue(@CurrentUser('id') userId: string) {
+    return this.program.getQueue(userId);
+  }
+
+  @Get('queue/next')
+  nextInQueue(@CurrentUser('id') userId: string) {
+    return this.program.getNextInQueue(userId);
+  }
+
+  @Get('cycle')
+  cycle(@CurrentUser('id') userId: string, @Query() query: DateQueryDto) {
+    return this.program.getCurrentCycle(userId, query.date);
+  }
+
+  @Get('cut-recommendation')
+  cut(@CurrentUser('id') userId: string) {
+    return this.program.getCutRecommendation(userId);
+  }
+
+  /** Funciona também sem programa (meta padrão 3). */
+  @Get('week')
+  week(@CurrentUser('id') userId: string, @Query() query: DateQueryDto) {
+    return this.program.getWeekSummary(userId, query.date);
   }
 
   @Post('sessions')

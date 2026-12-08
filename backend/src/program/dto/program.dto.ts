@@ -111,6 +111,13 @@ export class UpsertProgramDto {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+
+  /** Meta de treinos por semana (padrão 3). */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(14)
+  weeklySessionTarget?: number;
 }
 
 /** Liga/desliga o modo programa sem apagar nada. */
@@ -161,4 +168,13 @@ export class ListRangeQueryDto {
   @IsString()
   @Matches(DATE_ONLY, { message: 'to deve ser YYYY-MM-DD' })
   to?: string;
+}
+
+export class DateQueryDto {
+  /** YYYY-MM-DD (dia de SP); sem data = hoje. */
+  @IsOptional()
+  @raw()
+  @IsString()
+  @Matches(DATE_ONLY, { message: 'date deve ser YYYY-MM-DD' })
+  date?: string;
 }
