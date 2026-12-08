@@ -81,7 +81,7 @@ export const strings = {
 
   trainingPlan: {
     title: "Meu Plano de Treino",
-    titleSub: "",
+    titleSub: "Ficha semanal",
     titleMain: "Plano de Treino",
     createSheet: "Criar plano",
     noSheetTitle: "Nenhum plano criado",

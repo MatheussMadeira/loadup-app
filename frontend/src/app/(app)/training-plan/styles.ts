@@ -1,113 +1,112 @@
-import styled, { keyframes } from "styled-components";
+import styled from "styled-components";
 
-const shimmer = keyframes`
-  0% { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
-`;
+import { Skeleton } from "@/components/ui";
+
+/* Ficha semanal no sistema da fase R. */
 
 export const StyledPage = styled.div`
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  background-color: ${({ theme }) => theme.colors.background};
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+  color: var(--lu-text);
 `;
 
 export const StyledBody = styled.main`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.md};
-  padding: ${({ theme }) => theme.spacing.md};
-  padding-bottom: ${({ theme }) => theme.spacing.lg};
+  gap: 12px;
+  padding: 4px 20px 24px;
 `;
 
 export const StyledSection = styled.section`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.sm};
+  gap: 10px;
 `;
 
 export const StyledSectionTitle = styled.h2`
-  font-size: 13px;
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
+  margin: 0;
+  font-family: var(--lu-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lu-text-3);
 `;
 
 export const StyledMuscleRow = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: ${({ theme }) => theme.spacing.xs};
+  gap: 6px;
 `;
 
-export const StyledSkeletonCard = styled.div`
-  height: 80px;
-  border-radius: ${({ theme }) => theme.borderRadius.inner};
-  background: linear-gradient(
-    90deg,
-    ${({ theme }) => theme.colors.surfaceElevated} 25%,
-    ${({ theme }) => theme.colors.outlineVariant} 50%,
-    ${({ theme }) => theme.colors.surfaceElevated} 75%
-  );
-  background-size: 800px 100%;
-  animation: ${shimmer} 1.4s infinite;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-    background: ${({ theme }) => theme.colors.outlineVariant};
-  }
-`;
+export const StyledSkeletonCard = styled(Skeleton).attrs({ $h: 84 })``;
 
 export const StyledErrorText = styled.p`
-  font-size: 13px;
-  color: ${({ theme }) => theme.colors.error};
+  margin: 0;
+  font-size: 14px;
+  color: var(--lu-danger-text, var(--lu-danger));
   text-align: center;
 `;
 
+/** Barra de "Concluir" ao reordenar os dias: vidro, acima das abas. */
 export const StyledEditBar = styled.div<{ $visible: boolean }>`
   position: fixed;
-  bottom: var(--bottom-nav-height);
-  left: 0;
-  right: 0;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--bottom-nav-height) + 8px);
   z-index: 90;
+  max-width: 536px;
+  margin: 0 auto;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 12px;
-  padding: 28px 16px 16px;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    ${({ theme }) => theme.colors.background} 45%
-  );
+  padding: 12px 12px 12px 16px;
+  border-radius: var(--lu-radius-lg);
   pointer-events: ${({ $visible }) => ($visible ? "auto" : "none")};
   opacity: ${({ $visible }) => ($visible ? 1 : 0)};
-  transform: translateY(${({ $visible }) => ($visible ? "0" : "60px")});
+  transform: translateY(${({ $visible }) => ($visible ? "0" : "24px")});
   transition:
-    opacity 220ms ease,
-    transform 220ms ease;
+    opacity var(--lu-dur-sheet) var(--lu-ease),
+    transform var(--lu-dur-sheet) var(--lu-ease);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 `;
 
 export const StyledEditHint = styled.p`
   flex: 1;
-  font-size: 12px;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  line-height: 1.5;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--lu-text-2);
 `;
 
 export const StyledConcluirBtn = styled.button`
-  height: 46px;
+  height: 48px;
   padding: 0 20px;
-  border-radius: ${({ theme }) => theme.borderRadius.pill};
-  background: ${({ theme }) => theme.colors.primary};
-  color: ${({ theme }) => theme.colors.onPrimary};
   border: none;
+  border-radius: var(--lu-radius-md);
+  background: var(--lu-brand);
+  color: var(--lu-on-brand);
   cursor: pointer;
-  font-family: var(--font-barlow), sans-serif;
-  font-size: 14px;
+  font-family: var(--lu-font-display);
+  font-size: 18px;
   font-weight: 800;
+  font-style: italic;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
   display: flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
   flex-shrink: 0;
-  box-shadow: ${({ theme }) => theme.shadows.primary};
+
+  &:focus-visible {
+    outline: 2px solid var(--lu-text);
+    outline-offset: 3px;
+  }
 `;

@@ -198,7 +198,7 @@ function SheetPlan() {
           </StyledSection>
         </StyledBody>
 
-        <StyledEditBar $visible={dragEnabled}>
+        <StyledEditBar $visible={dragEnabled} className="lu-glass">
           <StyledEditHint>Use as setas para reordenar os dias da semana.</StyledEditHint>
           <StyledConcluirBtn type="button" onClick={() => setDragEnabled(false)}>
             <Check size={15} strokeWidth={3} />

@@ -261,7 +261,7 @@ export default function DayExercisesPage() {
 
           {list.length > 0 && !dragEnabled && (
             <>
-              <StyledFab
+              <StyledFab className="lu-glass"
                 onClick={() => setAddOpen(true)}
                 aria-label={strings.exercises.addButton}
               >
@@ -288,7 +288,7 @@ export default function DayExercisesPage() {
             </>
           )}
 
-          <StyledEditBar $visible={dragEnabled}>
+          <StyledEditBar $visible={dragEnabled} className="lu-glass">
             <StyledEditHint>
               Use as setas para reordenar os exercícios.
             </StyledEditHint>
