@@ -5,7 +5,7 @@ export const strings = {
     emailLabel: "E-mail",
     emailPlaceholder: "seu@email.com",
     passwordLabel: "Senha",
-    passwordPlaceholder: "Mínimo 8 caracteres",
+    passwordPlaceholder: "Mínimo 6 caracteres",
     loginButton: "Entrar",
     registerButton: "Criar conta",
     loginLink: "Já tem conta? Entre aqui",
