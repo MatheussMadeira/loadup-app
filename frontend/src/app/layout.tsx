@@ -57,6 +57,11 @@ export const viewport: Viewport = {
   themeColor: "#020617",
 };
 
+// A CSP usa um nonce novo por requisição (src/middleware.ts), e o Next só
+// consegue colocá-lo nos <script> de páginas renderizadas na hora. Sem isso as
+// páginas seriam pré-geradas no build, sem nonce, e a CSP as bloquearia.
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({
   children,
 }: {

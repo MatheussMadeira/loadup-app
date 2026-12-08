@@ -11,6 +11,24 @@ const nextConfig = {
       "@sparticuz/chromium-min",
     ],
   },
+  // Cabeçalhos fixos de segurança (M2). A CSP, que precisa de nonce por
+  // requisição, fica no src/middleware.ts. HSTS a Vercel já manda.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+          },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     if (!process.env.BACKEND_PROXY_TARGET) return [];
     return [
