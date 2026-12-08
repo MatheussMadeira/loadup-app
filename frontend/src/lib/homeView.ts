@@ -129,3 +129,16 @@ export function inProgressLine(
   }
   return "todas as séries feitas";
 }
+
+/** Regras de descanso do programa em texto: "C só 48 h depois do A". */
+export function restRuleLines(
+  rules: Array<{ workoutIds: string[]; minHours: number }>,
+  names: Map<string, string>,
+): string[] {
+  return rules
+    .filter((r) => r.workoutIds.length >= 2)
+    .map((r) => {
+      const labels = r.workoutIds.map((id) => names.get(id) ?? "?");
+      return `${labels.join(" e ")}: pelo menos ${r.minHours} h entre um e outro`;
+    });
+}

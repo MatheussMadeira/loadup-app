@@ -116,3 +116,16 @@ describe("treino em andamento", () => {
     expect(inProgressLine(exercises, [])).toBeNull();
   });
 });
+
+import { restRuleLines } from "./homeView";
+
+describe("regras de descanso", () => {
+  it("em texto, com o rótulo de cada treino", () => {
+    const names = new Map([
+      ["a", "A"],
+      ["c", "C"],
+    ]);
+    expect(restRuleLines([{ workoutIds: ["a", "c"], minHours: 48 }], names)).toEqual(["A e C: pelo menos 48 h entre um e outro"]);
+    expect(restRuleLines([{ workoutIds: ["a"], minHours: 48 }], names)).toEqual([]);
+  });
+});
