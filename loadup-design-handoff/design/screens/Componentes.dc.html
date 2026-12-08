@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Loadup — Componentes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#D4FF3A}a:hover{color:#E6FF85}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1280px; box-sizing: border-box; padding: 64px 72px; background: #0A0A0B; color: #F4F4F1; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 28px">
+
+  <div style="display: flex; justify-content: space-between; align-items: flex-end">
+    <h1 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; font-size: 56px; line-height: 0.9; text-transform: uppercase">Componentes</h1>
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #A6A6A0">Alvo de toque mínimo 44 px · inputs sempre sólidos</div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px">
+    <div style="grid-column: span 4; background: #141416; border: 1px solid #2A2A2E; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.12em; color: #8A8A85">BOTÕES</div>
+      <button type="button" style="height: 56px; border: 0; border-radius: 14px; background: #D4FF3A; color: #0A0A0B; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; font-size: 22px; text-transform: uppercase; letter-spacing: 0.02em">Concluir série 3</button>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <button type="button" style="height: 48px; border: 1px solid #3A3A40; border-radius: 14px; background: transparent; color: #F4F4F1; font-weight: 600; font-size: 15px">Pular</button>
+        <button type="button" style="height: 48px; border: 1px solid #5A2622; border-radius: 14px; background: #1F1110; color: #FF8A80; font-weight: 600; font-size: 15px">Excluir treino</button>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: center">
+        <button type="button" aria-label="Voltar" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #2A2A2E; background: #1C1C1F; color: #F4F4F1; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button type="button" style="height: 48px; padding: 0 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(40,40,44,0.7); color: #F4F4F1; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D4FF3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Perguntar ao Coach</button>
+      </div>
+    </div>
+
+    <div style="grid-column: span 4; background: #141416; border: 1px solid #2A2A2E; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.12em; color: #8A8A85">TIPO DE SÉRIE</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px">
+        <span style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1.5px solid #7CC8FF; color: #7CC8FF; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; display: inline-flex; align-items: center">AQUECIMENTO</span>
+        <span style="height: 32px; padding: 0 12px; border-radius: 8px; background: #2A2A2E; color: #E4E4E0; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; display: inline-flex; align-items: center">ADAPTAÇÃO</span>
+        <span style="height: 32px; padding: 0 12px; border-radius: 8px; background: #D4FF3A; color: #0A0A0B; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; display: inline-flex; align-items: center">TRABALHO</span>
+        <span style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1.5px solid #D4FF3A; color: #D4FF3A; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; display: inline-flex; align-items: center; gap: 6px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M6 14l6 6 6-6"/></svg>DROP SET</span>
+        <span style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1.5px dashed #F4F4F1; color: #F4F4F1; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; display: inline-flex; align-items: center">ATÉ A FALHA</span>
+      </div>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #A6A6A0">Só as séries de trabalho entram no volume e no gráfico de progresso. Cada tipo tem forma própria (contorno, preenchido, tracejado), não só cor. Falha aparece apenas em deltoide lateral e braços.</p>
+    </div>
+
+    <div style="grid-column: span 4; background: #141416; border: 1px solid #2A2A2E; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.12em; color: #8A8A85">STATUS DE SINCRONIZAÇÃO</div>
+      <div style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 14px; border-radius: 999px; background: #1C1C1F; align-self: flex-start; font-size: 14px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#D4FF3A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Salvo</div>
+      <div style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 14px; border-radius: 999px; background: #241C0B; color: #FFB020; align-self: flex-start; font-size: 14px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M8 8a5 5 0 0 0-1 9.9h10M17.5 8.5A5 5 0 0 1 20 17"/></svg>Sem internet · 2 séries na fila</div>
+      <div style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 14px; border-radius: 999px; background: #0F1B24; color: #7CC8FF; align-self: flex-start; font-size: 14px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg>Sincronizando 2 séries</div>
+      <div style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 14px; border-radius: 999px; background: #1F1110; color: #FF8A80; align-self: flex-start; font-size: 14px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>Falhou · toque para tentar de novo</div>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px">
+    <div style="grid-column: span 8; background: #141416; border: 1px solid #2A2A2E; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.12em; color: #8A8A85">ENTRADA POR MEDIDA</div><div style="font-size: 13px; color: #A6A6A0">O campo muda conforme o exercício</div></div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+
+        <div style="background: #1C1C1F; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A6A6A0">PESO</span><span style="font-size: 12px; color: #8A8A85">Supino inclinado</span></div>
+          <div style="display: flex; align-items: center; justify-content: space-between">
+            <button type="button" aria-label="Diminuir 2 kg" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #3A3A40; background: transparent; color: #F4F4F1; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 48px; line-height: 1; font-variant-numeric: tabular-nums">26<span style="font-size: 20px; color: #A6A6A0"> kg</span></div>
+            <button type="button" aria-label="Aumentar 2 kg" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: #D4FF3A; color: #0A0A0B; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+          </div>
+          <div style="font-size: 12px; color: #8A8A85; text-align: center">passo de 2 kg (halteres)</div>
+        </div>
+
+        <div style="background: #1C1C1F; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A6A6A0">REPS</span><span style="font-size: 12px; color: #8A8A85">alvo 5–6</span></div>
+          <div style="display: flex; align-items: center; justify-content: space-between">
+            <button type="button" aria-label="Menos uma rep" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #3A3A40; background: transparent; color: #F4F4F1; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 48px; line-height: 1">6</div>
+            <button type="button" aria-label="Mais uma rep" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: #D4FF3A; color: #0A0A0B; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+          </div>
+          <div style="font-size: 12px; color: #8A8A85; text-align: center">dentro da faixa</div>
+        </div>
+
+        <div style="background: #1C1C1F; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A6A6A0">TEMPO</span><span style="font-size: 12px; color: #8A8A85">Pescoço isométrico</span></div>
+          <div style="display: flex; align-items: center; justify-content: space-between">
+            <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 48px; line-height: 1; font-variant-numeric: tabular-nums">0:20</div>
+            <button type="button" style="height: 44px; padding: 0 14px; border-radius: 999px; border: 0; background: #D4FF3A; color: #0A0A0B; font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>Iniciar</button>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px"><span style="height: 6px; border-radius: 3px; background: #D4FF3A"></span><span style="height: 6px; border-radius: 3px; background: #3A3A40"></span><span style="height: 6px; border-radius: 3px; background: #3A3A40"></span><span style="height: 6px; border-radius: 3px; background: #3A3A40"></span></div>
+          <div style="font-size: 12px; color: #8A8A85; text-align: center">frente · trás · esquerda · direita</div>
+        </div>
+
+        <div style="background: #1C1C1F; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A6A6A0">DISTÂNCIA</span><span style="font-size: 12px; color: #8A8A85">Farmer walk</span></div>
+          <div style="display: flex; align-items: center; justify-content: space-between">
+            <button type="button" aria-label="Menos 5 metros" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #3A3A40; background: transparent; color: #F4F4F1; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 48px; line-height: 1">30<span style="font-size: 20px; color: #A6A6A0"> m</span></div>
+            <button type="button" aria-label="Mais 5 metros" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: #D4FF3A; color: #0A0A0B; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+          </div>
+          <div style="font-size: 12px; color: #8A8A85; text-align: center">com 32 kg por mão</div>
+        </div>
+
+        <div style="background: #1C1C1F; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A6A6A0">POR LADO</span><span style="font-size: 12px; color: #8A8A85">Afundo búlgaro</span></div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+            <div style="height: 64px; border-radius: 10px; background: #0A0A0B; border: 1.5px solid #D4FF3A; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #D4FF3A">ESQ</span><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 36px">8</span></div>
+            <div style="height: 64px; border-radius: 10px; background: #0A0A0B; border: 1px solid #2A2A2E; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A6A6A0">DIR</span><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 36px; color: #8A8A85">—</span></div>
+          </div>
+          <div style="font-size: 12px; color: #8A8A85; text-align: center">a série só fecha com os dois lados</div>
+        </div>
+
+        <div style="background: #1C1C1F; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A6A6A0">VOLTAS</span><span style="font-size: 12px; color: #8A8A85">Circuito do C</span></div>
+          <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 40px; line-height: 1">Volta 2<span style="color: #8A8A85"> / 3</span></div>
+          <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+            <span style="height: 28px; border-radius: 6px; background: #D4FF3A; color: #0A0A0B; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">Sup</span>
+            <span style="height: 28px; border-radius: 6px; background: #D4FF3A; color: #0A0A0B; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">Pux</span>
+            <span style="height: 28px; border-radius: 6px; border: 1.5px solid #D4FF3A; box-sizing: border-box; color: #D4FF3A; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">Flex</span>
+            <span style="height: 28px; border-radius: 6px; background: #2A2A2E; color: #A6A6A0; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">Ros</span>
+            <span style="height: 28px; border-radius: 6px; background: #2A2A2E; color: #A6A6A0; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">Tri</span>
+          </div>
+          <div style="font-size: 12px; color: #8A8A85; text-align: center">60 s entre voltas</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="grid-column: span 4; display: flex; flex-direction: column; gap: 24px">
+      <div style="background: #141416; border: 1px solid #2A2A2E; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.12em; color: #8A8A85">RIR DA SÉRIE</div>
+        <div role="radiogroup" aria-label="Reps na reserva" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 14px; background: #1C1C1F">
+          <button type="button" role="radio" aria-checked="false" style="height: 48px; border: 0; border-radius: 10px; background: transparent; color: #A6A6A0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px">0</button>
+          <button type="button" role="radio" aria-checked="false" style="height: 48px; border: 0; border-radius: 10px; background: transparent; color: #A6A6A0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px">1</button>
+          <button type="button" role="radio" aria-checked="true" style="height: 48px; border: 0; border-radius: 10px; background: #D4FF3A; color: #0A0A0B; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px">2</button>
+          <button type="button" role="radio" aria-checked="false" style="height: 48px; border: 0; border-radius: 10px; background: transparent; color: #A6A6A0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px">3</button>
+          <button type="button" role="radio" aria-checked="false" style="height: 48px; border: 0; border-radius: 10px; background: transparent; color: #A6A6A0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px">4+</button>
+        </div>
+        <div style="font-size: 13px; color: #A6A6A0">Reps que ainda sobravam. Alvo da semana: RIR 2.</div>
+      </div>
+      <div style="background: #141416; border: 1px solid #2A2A2E; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 14px; flex-grow: 1">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.12em; color: #8A8A85">CICLO DE 4 SEMANAS</div>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 8px; border-radius: 4px; background: #5E6E2A"></span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A6A6A0">S1 · RIR 3</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 8px; border-radius: 4px; background: #D4FF3A"></span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #D4FF3A">S2 · RIR 2</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 8px; border-radius: 4px; background: #2A2A2E"></span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A6A6A0">S3 · RIR 1–2</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 8px; border-radius: 4px; background: repeating-linear-gradient(135deg, #2A2A2E 0 4px, #141416 4px 8px)"></span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A6A6A0">S4 · DELOAD</span></div>
+        </div>
+        <div style="font-size: 13px; color: #A6A6A0; line-height: 1.5">Deload aparece listrado: −40% de séries, mesma carga.</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; flex-grow: 1">
+    <div style="grid-column: span 5; background: #141416; border: 1px solid #2A2A2E; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.12em; color: #8A8A85; margin-bottom: 6px">LINHA DE SÉRIE</div>
+      <div style="display: grid; grid-template-columns: 28px 112px 1fr 52px 28px; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border-radius: 10px; color: #8A8A85"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">1</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7CC8FF">AQUECIMENTO</span><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; color: #A6A6A0">12 kg × 10</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">—</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D4FF3A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-label="Feita" role="img"><path d="M5 12l5 5 9-10"/></svg></div>
+      <div style="display: grid; grid-template-columns: 28px 112px 1fr 52px 28px; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border-radius: 10px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #8A8A85">2</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #D4FF3A">TRABALHO</span><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px">26 kg × 6</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A6A6A0">RIR 2</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D4FF3A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-label="Feita" role="img"><path d="M5 12l5 5 9-10"/></svg></div>
+      <div style="display: grid; grid-template-columns: 28px 112px 1fr 52px 28px; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border-radius: 10px; background: #1C1C1F; border: 1.5px solid #D4FF3A"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #D4FF3A">3</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #D4FF3A">TRABALHO</span><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px">26 kg × 5–6</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A6A6A0">RIR 2</span><span style="width: 10px; height: 10px; border-radius: 999px; background: #D4FF3A; justify-self: center"></span></div>
+      <div style="display: grid; grid-template-columns: 28px 112px 1fr 52px 28px; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border-radius: 10px; color: #8A8A85"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">4</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">TRABALHO</span><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px">26 kg × 5–6</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">RIR 2</span><span></span></div>
+    </div>
+
+    <div style="grid-column: span 3; border-radius: 22px; position: relative; overflow: hidden; background: #141416; border: 1px solid #2A2A2E">
+      <div style="position: absolute; top: 24px; left: 24px; font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.12em; color: #8A8A85">NAVEGAÇÃO EM VIDRO</div>
+      <div aria-hidden="true" style="position: absolute; left: 24px; right: 24px; top: 64px; display: flex; flex-direction: column; gap: 10px"><div style="height: 56px; border-radius: 14px; background: #D4FF3A"></div><div style="height: 56px; border-radius: 14px; background: #1C1C1F"></div><div style="height: 56px; border-radius: 14px; background: #2A2A2E"></div></div>
+      <nav aria-label="Principal" style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 68px; border-radius: 999px; background: rgba(28,28,31,0.55); backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 12px 32px rgba(0,0,0,0.5); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; padding: 0 8px">
+        <a href="#" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #D4FF3A; text-decoration: none; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
+        <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #C8C8C2; text-decoration: none; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Fila</a>
+        <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #C8C8C2; text-decoration: none; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progresso</a>
+        <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #C8C8C2; text-decoration: none; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Perfil</a>
+      </nav>
+    </div>
+
+    <div style="grid-column: span 4; background: #141416; border: 1px solid #2A2A2E; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.12em; color: #8A8A85">SPELL UI · SÓ EM CONQUISTAS</div>
+      <div style="display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #2A2A2E"><span style="font-weight: 600; font-size: 14px">Blur Reveal</span><span style="font-size: 14px; color: #A6A6A0; text-align: right">número do recorde novo</span></div>
+      <div style="display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #2A2A2E"><span style="font-weight: 600; font-size: 14px">Shimmer Text</span><span style="font-size: 14px; color: #A6A6A0; text-align: right">selo "Novo recorde"</span></div>
+      <div style="display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #2A2A2E"><span style="font-weight: 600; font-size: 14px">Rich Button</span><span style="font-size: 14px; color: #A6A6A0; text-align: right">"Finalizar treino"</span></div>
+      <div style="display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #2A2A2E"><span style="font-weight: 600; font-size: 14px">Animated Checkbox</span><span style="font-size: 14px; color: #A6A6A0; text-align: right">check-in pós-treino enviado</span></div>
+      <div style="display: flex; justify-content: space-between; gap: 12px"><span style="font-weight: 600; font-size: 14px">Animated Gradient</span><span style="font-size: 14px; color: #A6A6A0; text-align: right">fundo de "Treino concluído"</span></div>
+      <div style="font-size: 12px; color: #8A8A85; line-height: 1.5">Durante a série: transições de 160 ms e nada que pisque.</div>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1280}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+/* Use se o front estiver no Tailwind v4. Importe depois de tokens.css.
+ * Gera classes como bg-brand, text-text-2, border-line, rounded-card, font-display. */
+@import "tailwindcss";
+@import "./tokens.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-brand: var(--lu-brand);
+  --color-brand-hover: var(--lu-brand-hover);
+  --color-on-brand: var(--lu-on-brand);
+  --color-brand-text: var(--lu-brand-text);
+  --color-brand-muted: var(--lu-brand-muted);
+  --color-bg: var(--lu-bg);
+  --color-surface: var(--lu-surface);
+  --color-surface-2: var(--lu-surface-2);
+  --color-line: var(--lu-line);
+  --color-line-strong: var(--lu-line-strong);
+  --color-text: var(--lu-text);
+  --color-text-2: var(--lu-text-2);
+  --color-text-3: var(--lu-text-3);
+  --color-data: var(--lu-data);
+  --color-warn: var(--lu-warn);
+  --color-danger: var(--lu-danger);
+
+  --font-display: var(--lu-font-display);
+  --font-sans: var(--lu-font-body);
+  --font-mono: var(--lu-font-mono);
+
+  --radius-chip: var(--lu-radius-sm);
+  --radius-control: var(--lu-radius-md);
+  --radius-card: var(--lu-radius-lg);
+  --radius-sheet: var(--lu-radius-sheet);
+}

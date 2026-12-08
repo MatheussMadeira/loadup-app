@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loadup — Entrar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+  /* Subconjunto de design/tokens.css. No app, importe o arquivo de tokens e use fontes locais. */
+  :root, [data-theme="dark"] {
+    color-scheme: dark;
+    --lu-brand: #D4FF3A; --lu-on-brand: #0A0A0B; --lu-brand-text: #D4FF3A;
+    --lu-bg: #0A0A0B; --lu-surface: #141416; --lu-surface-2: #1C1C1F;
+    --lu-line: #2A2A2E; --lu-line-strong: #3A3A40;
+    --lu-text: #F4F4F1; --lu-text-2: #A6A6A0; --lu-text-3: #8A8A85;
+    --lu-danger-text: #FF8A80; --lu-decor: #141416;
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+    --lu-brand-text: #3F5C00;
+    --lu-bg: #F2F2EE; --lu-surface: #FFFFFF; --lu-surface-2: #FFFFFF;
+    --lu-line: #DADAD4; --lu-line-strong: #C4C4BE;
+    --lu-text: #0A0A0B; --lu-text-2: #5E5E58; --lu-text-3: #6B6B65;
+    --lu-danger-text: #B3241A; --lu-decor: #E6E6E0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--lu-bg); color: var(--lu-text); font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+
+  .screen {
+    position: relative; overflow: hidden;
+    max-width: 390px; min-height: 100dvh; margin: 0 auto;
+    padding: max(56px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column;
+  }
+  .decor { position: absolute; top: -40px; right: -90px; width: 380px; height: 380px; pointer-events: none; }
+  .decor polygon { fill: var(--lu-decor); }
+
+  .brand { position: relative; display: flex; flex-direction: column; gap: 18px; margin-top: 64px; }
+  .wordmark { display: flex; align-items: center; gap: 12px; }
+  .wordmark span { font-family: "Barlow Condensed", sans-serif; font-weight: 800; font-style: italic; font-size: 44px; line-height: 1; letter-spacing: -0.01em; }
+  .wordmark b { font-weight: 800; color: var(--lu-brand-text); }
+  h1 { margin: 0; font-family: "Barlow Condensed", sans-serif; font-weight: 800; font-style: italic; font-size: 56px; line-height: 0.88; text-transform: uppercase; }
+  .lead { margin: 0; font-size: 16px; line-height: 1.45; color: var(--lu-text-2); max-width: 300px; }
+
+  form { position: relative; margin-top: auto; padding-top: 32px; display: flex; flex-direction: column; gap: 16px; }
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  label { font-family: "JetBrains Mono", monospace; font-size: 12px; letter-spacing: 0.08em; color: var(--lu-text-2); text-transform: uppercase; }
+  .control { position: relative; }
+  input {
+    width: 100%; height: 52px; padding: 0 16px; border-radius: 14px;
+    border: 1px solid var(--lu-line-strong); background: var(--lu-surface-2); color: var(--lu-text);
+    font: 500 16px Inter, system-ui, sans-serif; outline: none;
+    transition: border-color 160ms cubic-bezier(.2,.8,.2,1), box-shadow 160ms cubic-bezier(.2,.8,.2,1);
+  }
+  input::placeholder { color: var(--lu-text-3); }
+  input:focus-visible { border-color: var(--lu-brand); box-shadow: 0 0 0 3px rgba(212,255,58,0.25); }
+  input[aria-invalid="true"] { border-color: var(--lu-danger-text); }
+  .control input[type="password"], .control input.pw { padding-right: 56px; }
+  .toggle {
+    position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; border-radius: 10px;
+    background: transparent; color: var(--lu-text-2); display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .toggle:focus-visible { outline: 2px solid var(--lu-brand); outline-offset: 0; }
+  .row { display: flex; justify-content: flex-end; }
+  .link { display: inline-flex; align-items: center; min-height: 44px; color: var(--lu-brand-text); font-size: 14px; font-weight: 600; text-decoration: none; }
+  .error { display: none; font-size: 14px; color: var(--lu-danger-text); }
+  .error.show { display: block; }
+
+  .primary {
+    height: 56px; border: 0; border-radius: 14px; background: var(--lu-brand); color: var(--lu-on-brand); cursor: pointer;
+    font-family: "Barlow Condensed", sans-serif; font-weight: 800; font-style: italic; font-size: 22px; text-transform: uppercase; letter-spacing: 0.02em;
+    transition: transform 160ms cubic-bezier(.2,.8,.2,1);
+  }
+  .primary:active { transform: scale(0.98); }
+  .primary:focus-visible { outline: 2px solid var(--lu-text); outline-offset: 3px; }
+  .signup { margin: 4px 0 0; text-align: center; font-size: 14px; color: var(--lu-text-2); }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="screen">
+  <svg class="decor" viewBox="0 0 64 64" aria-hidden="true">
+    <polygon points="13,48 20,48 22.3,38 15.3,38"/>
+    <polygon points="24,48 31,48 35.1,30 28.1,30"/>
+    <polygon points="35,48 42,48 48.5,20 41.5,20"/>
+  </svg>
+
+  <div class="brand">
+    <div class="wordmark">
+      <svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><path d="M16 6H60L48 58H4Z" fill="#D4FF3A"/><g fill="#0A0A0B"><polygon points="13,48 20,48 22.3,38 15.3,38"/><polygon points="24,48 31,48 35.1,30 28.1,30"/><polygon points="35,48 42,48 48.5,20 41.5,20"/></g></svg>
+      <span>LOAD<b>UP</b></span>
+    </div>
+    <h1>Força que<br>vira soco</h1>
+    <p class="lead">Entre para continuar a fila de onde você parou.</p>
+  </div>
+
+  <form id="login" novalidate>
+    <div class="field">
+      <label for="email">E-mail</label>
+      <input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="voce@email.com" required>
+    </div>
+    <div class="field">
+      <label for="senha">Senha</label>
+      <div class="control">
+        <input id="senha" name="senha" type="password" class="pw" autocomplete="current-password" placeholder="Sua senha" required>
+        <button type="button" class="toggle" id="toggle" aria-label="Mostrar senha" aria-pressed="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+    </div>
+    <p class="error" id="erro" role="alert">E-mail ou senha incorretos. Confira e tente de novo.</p>
+    <div class="row"><a class="link" href="#">Esqueci a senha</a></div>
+    <button class="primary" type="submit">Entrar</button>
+    <p class="signup">Ainda não tem conta? <a class="link" href="#">Criar conta</a></p>
+  </form>
+</main>
+
+<script>
+  // Mostrar/ocultar senha
+  const senha = document.getElementById('senha');
+  const toggle = document.getElementById('toggle');
+  toggle.addEventListener('click', () => {
+    const show = senha.type === 'password';
+    senha.type = show ? 'text' : 'password';
+    toggle.setAttribute('aria-pressed', String(show));
+    toggle.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
+  });
+
+  // Demonstração do estado de erro (no app, vem da resposta da API)
+  document.getElementById('login').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = document.getElementById('email');
+    const erro = document.getElementById('erro');
+    const invalid = !email.value || !senha.value;
+    [email, senha].forEach((el) => el.setAttribute('aria-invalid', String(invalid && !el.value)));
+    erro.classList.toggle('show', invalid);
+  });
+</script>
+</body>
+</html>
