@@ -1,7 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { addDays, formatISO, eachDayOfInterval, endOfMonth, startOfMonth } from 'date-fns';
 import {
   TrainingSheet,
   TrainingSheetDocument,
@@ -10,7 +9,20 @@ import {
   TrainingSession,
   TrainingSessionDocument,
 } from '../training-session/schemas/training-session.schema';
-import { getDayOfWeek, getSaoPauloStartOfDayUtc } from '../common/utils/timezone.util';
+import {
+  addSaoPauloDays,
+  convertToSaoPauloISOString,
+  getDayOfWeek,
+  getSaoPauloStartOfDayUtc,
+  parseSaoPauloDay,
+  saoPauloDayKey,
+  saoPauloMonthDays,
+} from '../common/utils/timezone.util';
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 import { toObjectId } from '../common/utils/object-id.util';
 
 @Injectable()
@@ -55,7 +67,7 @@ export class CalendarService {
       .findOne({ userId: toObjectId(userId), date })
       .exec();
     return {
-      date: formatISO(date),
+      date: convertToSaoPauloISOString(date),
       dayOfWeek,
       plannedWorkout:
         dayData.status === 'training'
@@ -88,32 +100,29 @@ export class CalendarService {
     if (!sheet) {
       throw new NotFoundException('Training sheet not found');
     }
-    if (month < 1 || month > 12) {
-      throw new BadRequestException('Invalid month');
-    }
-    const first = startOfMonth(new Date(year, month - 1, 1));
-    const last = endOfMonth(first);
-    const days = eachDayOfInterval({ start: first, end: last });
+    // Dias do mês no calendário de SP (I15: antes, new Date(ano, mês, 1) no
+    // fuso do servidor UTC deslocava o mês inteiro um dia para trás).
+    const days = saoPauloMonthDays(year, month);
     const sessions = await this.trainingSessionModel
       .find({
         userId: toObjectId(userId),
-        date: { $gte: getSaoPauloStartOfDayUtc(first), $lte: getSaoPauloStartOfDayUtc(last) },
+        date: { $gte: days[0], $lte: days[days.length - 1] },
       })
       .exec();
     const sessionByDate = new Map<string, TrainingSessionDocument>();
     sessions.forEach((session) => {
-      sessionByDate.set(formatISO(session.date), session);
+      sessionByDate.set(saoPauloDayKey(session.date), session);
     });
     return {
       year,
       month,
-      monthName: first.toLocaleString('en-US', { month: 'long' }),
+      monthName: MONTH_NAMES[month - 1],
       days: days.map((date) => {
         const dayOfWeek = getDayOfWeek(date);
         const dayData = this.getDay(sheet, dayOfWeek);
-        const session = sessionByDate.get(formatISO(getSaoPauloStartOfDayUtc(date)));
+        const session = sessionByDate.get(saoPauloDayKey(date));
         return {
-          date: formatISO(getSaoPauloStartOfDayUtc(date)),
+          date: convertToSaoPauloISOString(date),
           dayOfWeek,
           plannedStatus: dayData.status,
           sessionStatus: this.getSessionStatus(session),
@@ -129,18 +138,14 @@ export class CalendarService {
     if (!sheet) {
       throw new NotFoundException('Training sheet not found');
     }
-    // Append noon time to avoid UTC midnight shifting the date one day back
-    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(dateString)
-      ? new Date(`${dateString}T12:00:00`)
-      : new Date(dateString);
-    const date = getSaoPauloStartOfDayUtc(safeDate);
+    const date = parseSaoPauloDay(dateString);
     const dayOfWeek = getDayOfWeek(date);
     const dayData = this.getDay(sheet, dayOfWeek);
     const session = await this.trainingSessionModel
       .findOne({ userId: toObjectId(userId), date })
       .exec();
     return {
-      date: formatISO(date),
+      date: convertToSaoPauloISOString(date),
       dayOfWeek,
       plannedWorkout:
         dayData.status === 'training'
@@ -184,13 +189,7 @@ export class CalendarService {
     if (!sheet) {
       throw new NotFoundException('Training sheet not found');
     }
-    const date = dateString
-      ? getSaoPauloStartOfDayUtc(
-          /^\d{4}-\d{2}-\d{2}$/.test(dateString)
-            ? new Date(`${dateString}T12:00:00`)
-            : new Date(dateString),
-        )
-      : getSaoPauloStartOfDayUtc(new Date());
+    const date = dateString ? parseSaoPauloDay(dateString) : getSaoPauloStartOfDayUtc(new Date());
     const dayOfWeek = [
       'sunday',
       'monday',
@@ -200,30 +199,27 @@ export class CalendarService {
       'friday',
       'saturday',
     ].indexOf(getDayOfWeek(date));
-    const monday = addDays(date, dayOfWeek === 0 ? -6 : 1 - dayOfWeek);
-    const weekDays = Array.from({ length: 7 }).map((_, index) => addDays(monday, index));
+    const monday = addSaoPauloDays(date, dayOfWeek === 0 ? -6 : 1 - dayOfWeek);
+    const weekDays = Array.from({ length: 7 }).map((_, index) => addSaoPauloDays(monday, index));
     const sessions = await this.trainingSessionModel
       .find({
         userId: toObjectId(userId),
-        date: {
-          $gte: getSaoPauloStartOfDayUtc(weekDays[0]),
-          $lte: getSaoPauloStartOfDayUtc(weekDays[6]),
-        },
+        date: { $gte: weekDays[0], $lte: weekDays[6] },
       })
       .exec();
     const sessionByDate = new Map<string, TrainingSessionDocument>();
     sessions.forEach((session) => {
-      sessionByDate.set(formatISO(session.date), session);
+      sessionByDate.set(saoPauloDayKey(session.date), session);
     });
     return {
-      weekStart: formatISO(getSaoPauloStartOfDayUtc(weekDays[0])),
-      weekEnd: formatISO(getSaoPauloStartOfDayUtc(weekDays[6])),
+      weekStart: convertToSaoPauloISOString(weekDays[0]),
+      weekEnd: convertToSaoPauloISOString(weekDays[6]),
       days: weekDays.map((dateItem) => {
         const dayOfWeekName = getDayOfWeek(dateItem);
         const dayData = this.getDay(sheet, dayOfWeekName);
-        const session = sessionByDate.get(formatISO(getSaoPauloStartOfDayUtc(dateItem)));
+        const session = sessionByDate.get(saoPauloDayKey(dateItem));
         return {
-          date: formatISO(getSaoPauloStartOfDayUtc(dateItem)),
+          date: convertToSaoPauloISOString(dateItem),
           dayOfWeek: dayOfWeekName,
           plannedStatus: dayData.status,
           sessionStatus: this.getSessionStatus(session),
@@ -242,11 +238,7 @@ export class CalendarService {
     if (!sheet) {
       throw new NotFoundException('Training sheet not found');
     }
-    const date = getSaoPauloStartOfDayUtc(
-      /^\d{4}-\d{2}-\d{2}$/.test(dateString)
-        ? new Date(`${dateString}T12:00:00`)
-        : new Date(dateString),
-    );
+    const date = parseSaoPauloDay(dateString);
     const dayOfWeek = getDayOfWeek(date);
     this.getDay(sheet, dayOfWeek);
     let session = await this.trainingSessionModel
@@ -276,10 +268,10 @@ export class CalendarService {
           ? 'skipped'
           : 'pending';
     return {
-      date: formatISO(date),
+      date: convertToSaoPauloISOString(date),
       dayOfWeek,
       sessionStatus,
-      updatedAt: formatISO((savedSession as any).updatedAt ?? new Date()),
+      updatedAt: convertToSaoPauloISOString((savedSession as any).updatedAt ?? new Date()),
     };
   }
 }
