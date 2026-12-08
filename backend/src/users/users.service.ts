@@ -4,6 +4,9 @@ import { Model } from 'mongoose';
 import * as bcrypt from 'bcrypt';
 import { User, UserDocument } from './schemas/user.schema';
 
+/** Campos de User que podem sair numa resposta da API. */
+export const PUBLIC_USER_FIELDS = '_id name isPublic createdAt';
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -19,8 +22,9 @@ export class UsersService {
     return user.save();
   }
 
-  async findByEmail(email: string) {
-    return this.userModel.findOne({ email }).exec();
+  /** Único ponto que lê o passwordHash (select: false no schema). Uso exclusivo do login. */
+  async findByEmailWithPassword(email: string) {
+    return this.userModel.findOne({ email }).select('+passwordHash').exec();
   }
 
   async findById(id: string) {
@@ -41,15 +45,22 @@ export class UsersService {
   }
 
   async updateProfile(userId: string, data: { name?: string; isPublic?: boolean }) {
+    // Monta o $set campo a campo: mesmo que um campo extra passe pelo DTO no
+    // futuro, ele não chega ao banco.
+    const update: { name?: string; isPublic?: boolean } = {};
+    if (data.name !== undefined) update.name = data.name;
+    if (data.isPublic !== undefined) update.isPublic = data.isPublic;
+
     const user = await this.userModel
-      .findByIdAndUpdate(userId, { $set: data }, { new: true })
+      .findByIdAndUpdate(userId, { $set: update }, { new: true })
+      .select(PUBLIC_USER_FIELDS)
       .exec();
     if (!user) throw new NotFoundException('User not found');
     return user;
   }
 
   async getPublicProfile(userId: string) {
-    const user = await this.userModel.findById(userId).select('_id name isPublic createdAt').exec();
+    const user = await this.userModel.findById(userId).select(PUBLIC_USER_FIELDS).exec();
     if (!user) throw new NotFoundException('User not found');
     return user;
   }
