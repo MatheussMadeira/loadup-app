@@ -1,0 +1,76 @@
+import { Injectable } from '@nestjs/common';
+import { ExerciseCatalogService, CustomExerciseInput } from '../exercise-catalog/exercise-catalog.service';
+import { HistoryService } from '../progression/history.service';
+import {
+  WorkoutExerciseInput,
+  WorkoutExerciseUpdate,
+  WorkoutInput,
+  WorkoutsService,
+  WorkoutUpdate,
+} from '../workouts/workouts.service';
+
+/**
+ * Camada de serviço da fase 2 (loadup-brief.md): as funções de domínio que
+ * as rotas REST, o servidor MCP (fase 3) e a IA do app (fase 4) chamam. A
+ * regra de negócio fica nos serviços abaixo; aqui é o contrato estável.
+ */
+@Injectable()
+export class TrainingDomainService {
+  constructor(
+    private readonly catalog: ExerciseCatalogService,
+    private readonly workouts: WorkoutsService,
+    private readonly history: HistoryService,
+  ) {}
+
+  listExercises(userId: string, query?: string, limit?: number) {
+    return this.catalog.listExercises(userId, query, limit);
+  }
+
+  getExercise(userId: string, exerciseId: string) {
+    return this.catalog.getExercise(userId, exerciseId);
+  }
+
+  createCustomExercise(userId: string, data: CustomExerciseInput) {
+    return this.catalog.createCustom(userId, data);
+  }
+
+  listWorkouts(userId: string) {
+    return this.workouts.listWorkouts(userId);
+  }
+
+  getWorkout(userId: string, workoutId: string) {
+    return this.workouts.getWorkout(userId, workoutId);
+  }
+
+  createWorkout(userId: string, data: WorkoutInput) {
+    return this.workouts.createWorkout(userId, data);
+  }
+
+  updateWorkout(userId: string, workoutId: string, data: WorkoutUpdate) {
+    return this.workouts.updateWorkout(userId, workoutId, data);
+  }
+
+  deleteWorkout(userId: string, workoutId: string) {
+    return this.workouts.deleteWorkout(userId, workoutId);
+  }
+
+  addExerciseToWorkout(userId: string, workoutId: string, data: WorkoutExerciseInput) {
+    return this.workouts.addExerciseToWorkout(userId, workoutId, data);
+  }
+
+  updateWorkoutExercise(userId: string, workoutId: string, exerciseId: string, data: WorkoutExerciseUpdate) {
+    return this.workouts.updateWorkoutExercise(userId, workoutId, exerciseId, data);
+  }
+
+  removeWorkoutExercise(userId: string, workoutId: string, exerciseId: string) {
+    return this.workouts.removeWorkoutExercise(userId, workoutId, exerciseId);
+  }
+
+  getHistory(userId: string, range: { from?: string; to?: string } = {}) {
+    return this.history.getHistory(userId, range);
+  }
+
+  getProgress(userId: string, exerciseId: string) {
+    return this.history.getProgress(userId, exerciseId);
+  }
+}

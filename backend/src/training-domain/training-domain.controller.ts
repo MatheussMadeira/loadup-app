@@ -1,0 +1,109 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../common/guards/jwt.guard';
+import { CreateCustomExerciseDto, ListCatalogQueryDto } from '../exercise-catalog/dto/catalog.dto';
+import { ListRangeQueryDto } from '../program/dto/program.dto';
+import {
+  CreateWorkoutDto,
+  UpdateWorkoutDto,
+  UpdateWorkoutExerciseDto,
+  WorkoutExerciseDto,
+} from '../workouts/dto/workout.dto';
+import { TrainingDomainService } from './training-domain.service';
+
+/** Catálogo com id + personalizados. (/exercises é a busca na API externa.) */
+@Controller('catalog/exercises')
+@UseGuards(JwtAuthGuard)
+export class CatalogController {
+  constructor(private readonly domain: TrainingDomainService) {}
+
+  @Get()
+  list(@CurrentUser('id') userId: string, @Query() query: ListCatalogQueryDto) {
+    return this.domain.listExercises(userId, query.q, query.limit);
+  }
+
+  @Get(':exerciseId')
+  get(@CurrentUser('id') userId: string, @Param('exerciseId') exerciseId: string) {
+    return this.domain.getExercise(userId, exerciseId);
+  }
+
+  @Post()
+  create(@CurrentUser('id') userId: string, @Body() body: CreateCustomExerciseDto) {
+    return this.domain.createCustomExercise(userId, body);
+  }
+}
+
+@Controller('workouts')
+@UseGuards(JwtAuthGuard)
+export class WorkoutsController {
+  constructor(private readonly domain: TrainingDomainService) {}
+
+  @Get()
+  list(@CurrentUser('id') userId: string) {
+    return this.domain.listWorkouts(userId);
+  }
+
+  @Get(':workoutId')
+  get(@CurrentUser('id') userId: string, @Param('workoutId') workoutId: string) {
+    return this.domain.getWorkout(userId, workoutId);
+  }
+
+  @Post()
+  create(@CurrentUser('id') userId: string, @Body() body: CreateWorkoutDto) {
+    return this.domain.createWorkout(userId, body);
+  }
+
+  @Patch(':workoutId')
+  update(@CurrentUser('id') userId: string, @Param('workoutId') workoutId: string, @Body() body: UpdateWorkoutDto) {
+    return this.domain.updateWorkout(userId, workoutId, body);
+  }
+
+  @Delete(':workoutId')
+  remove(@CurrentUser('id') userId: string, @Param('workoutId') workoutId: string) {
+    return this.domain.deleteWorkout(userId, workoutId);
+  }
+
+  @Post(':workoutId/exercises')
+  addExercise(
+    @CurrentUser('id') userId: string,
+    @Param('workoutId') workoutId: string,
+    @Body() body: WorkoutExerciseDto,
+  ) {
+    return this.domain.addExerciseToWorkout(userId, workoutId, body);
+  }
+
+  @Patch(':workoutId/exercises/:exerciseId')
+  updateExercise(
+    @CurrentUser('id') userId: string,
+    @Param('workoutId') workoutId: string,
+    @Param('exerciseId') exerciseId: string,
+    @Body() body: UpdateWorkoutExerciseDto,
+  ) {
+    return this.domain.updateWorkoutExercise(userId, workoutId, exerciseId, body);
+  }
+
+  @Delete(':workoutId/exercises/:exerciseId')
+  removeExercise(
+    @CurrentUser('id') userId: string,
+    @Param('workoutId') workoutId: string,
+    @Param('exerciseId') exerciseId: string,
+  ) {
+    return this.domain.removeWorkoutExercise(userId, workoutId, exerciseId);
+  }
+}
+
+@Controller()
+@UseGuards(JwtAuthGuard)
+export class HistoryController {
+  constructor(private readonly domain: TrainingDomainService) {}
+
+  @Get('history')
+  history(@CurrentUser('id') userId: string, @Query() query: ListRangeQueryDto) {
+    return this.domain.getHistory(userId, query);
+  }
+
+  @Get('progress/:exerciseId')
+  progress(@CurrentUser('id') userId: string, @Param('exerciseId') exerciseId: string) {
+    return this.domain.getProgress(userId, exerciseId);
+  }
+}

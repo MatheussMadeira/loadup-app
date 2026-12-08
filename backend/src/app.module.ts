@@ -17,6 +17,9 @@ import { FriendshipModule } from './friendship/friendship.module';
 import { NotificationModule } from './notification/notification.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { HealthController } from './health/health.controller';
+import { WorkoutsModule } from './workouts/workouts.module';
+import { ProgramModule } from './program/program.module';
+import { TrainingDomainModule } from './training-domain/training-domain.module';
 
 @Module({
   imports: [
@@ -47,6 +50,9 @@ import { HealthController } from './health/health.controller';
     FriendshipModule,
     NotificationModule,
     NotificationsModule,
+    WorkoutsModule,
+    ProgramModule,
+    TrainingDomainModule,
   ],
   controllers: [HealthController],
 })
