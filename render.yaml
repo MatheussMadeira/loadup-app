@@ -1,0 +1,38 @@
+# Blueprint do Render para a API do LoadUp (NestJS).
+# Render > New > Blueprint > escolher este repositório. As variáveis com
+# sync: false são pedidas no painel na criação e nunca ficam no repositório.
+services:
+  - type: web
+    name: loadup-api
+    runtime: node
+    rootDir: backend
+    branch: main
+    autoDeploy: true
+    plan: free
+    # O Render não tem região na América do Sul; Virginia (US East) é a mais
+    # próxima do Brasil.
+    region: virginia
+    # --include=dev: o `nest build` vem de devDependencies, e com
+    # NODE_ENV=production o npm pularia essas dependências.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node dist/main.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: JWT_EXPIRES_IN
+        value: 24h
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false

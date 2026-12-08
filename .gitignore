@@ -1,10 +1,10 @@
 # Dependencies
 node_modules/
 
-# Environment
+# Environment (vale para todas as pastas; só os .env.example são versionados)
 .env
-.env.local
-.env*.local
+.env.*
+!.env.example
 
 # Build outputs
 dist/

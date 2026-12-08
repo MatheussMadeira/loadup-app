@@ -15,6 +15,7 @@ import { databaseConfig } from './config/database.config';
 import { FriendshipModule } from './friendship/friendship.module';
 import { NotificationModule } from './notification/notification.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { HealthController } from './health/health.controller';
 
 @Module({
   imports: [
@@ -41,5 +42,6 @@ import { NotificationsModule } from './notifications/notifications.module';
     NotificationModule,
     NotificationsModule,
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}
