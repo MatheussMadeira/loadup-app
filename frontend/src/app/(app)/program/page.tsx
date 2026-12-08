@@ -137,13 +137,9 @@ export default function ProgramSettingsPage() {
             <StyledCard>
               <StyledSectionTitle>O que é o modo programa</StyledSectionTitle>
               <StyledHint>
-                Em vez de um treino fixo por dia da semana, o app sugere o próximo de uma fila
-                (A → B → C), com semanas de ciclo, RIR alvo e deload.
-              </StyledHint>
-              <StyledHint>
-                Para começar, sua conta precisa ter os treinos do programa. Ainda não há nenhum;
-                quando eles forem criados, você monta a fila aqui. Até lá, sua ficha semanal
-                continua valendo.
+                O modo programa organiza seus treinos numa fila (A → B → C), sem dia fixo. A
+                criação de treinos pelo app chega em breve. Até lá, continue usando sua ficha
+                semanal.
               </StyledHint>
             </StyledCard>
           ) : (
