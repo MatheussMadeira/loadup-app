@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/apiClient";
+import type { ThemePreference } from "@/styles/theme";
 
 export interface UserSearchResult {
   _id: string;
@@ -13,6 +14,12 @@ export interface UserProfile {
   createdAt: string;
 }
 
+/** O próprio perfil (GET /users/me). */
+export interface OwnProfile extends UserProfile {
+  email: string;
+  themePreference?: ThemePreference;
+}
+
 export const userService = {
   search(name: string): Promise<UserSearchResult[]> {
     return apiClient.get<UserSearchResult[]>(
@@ -20,11 +27,16 @@ export const userService = {
     );
   },
 
+  getMe(): Promise<OwnProfile> {
+    return apiClient.get<OwnProfile>("/users/me");
+  },
+
   updateProfile(data: {
     name?: string;
     isPublic?: boolean;
-  }): Promise<UserProfile> {
-    return apiClient.patch<UserProfile>("/users/me", data);
+    themePreference?: ThemePreference;
+  }): Promise<OwnProfile> {
+    return apiClient.patch<OwnProfile>("/users/me", data);
   },
 
   getProfile(userId: string): Promise<UserProfile> {

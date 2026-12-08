@@ -15,6 +15,7 @@ import { tokenStorage } from "@/lib/tokenStorage";
 import { toast, Toaster } from "sonner";
 
 import { setWakeUpNotifier } from "@/lib/apiClient";
+import { useTheme } from "@/styles/ThemeProvider";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -25,13 +26,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // Home antes de o cache chegar. Ler o disco leva milissegundos.
   const isRestoring = useIsRestoring();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { syncWithProfile } = useTheme();
 
   useEffect(() => {
     setMounted(true);
     if (!tokenStorage.get()) {
       router.replace("/login");
+      return;
     }
-  }, [router]);
+    // Aparência salva no perfil (troca feita em outro aparelho, ou escolha
+    // feita aqui sem rede que ainda não subiu).
+    syncWithProfile();
+  }, [router, syncWithProfile]);
 
   // Aviso enquanto o servidor acorda (Render free) e a requisição é repetida.
   useEffect(() => {
