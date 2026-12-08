@@ -1,0 +1,148 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsMongoId,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { ACTIVITY_TYPES, ActivityType } from '../activity.schema';
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const raw = () => Transform(({ obj, key }) => obj[key]);
+
+export class ProgramWeekDto {
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  week: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  rirMin?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  rirMax?: number | null;
+
+  @IsNumber()
+  @Min(0.1)
+  @Max(2)
+  volumeMultiplier: number;
+}
+
+export class ProgramRestRuleDto {
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(7)
+  @IsMongoId({ each: true })
+  workoutIds: string[];
+
+  @IsInt()
+  @Min(1)
+  @Max(168)
+  minHours: number;
+}
+
+/** Cria ou substitui o programa do usuário (e liga o modo programa). */
+export class UpsertProgramDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(60)
+  name?: string;
+
+  /** Início da semana 1 (YYYY-MM-DD, dia de SP). */
+  @raw()
+  @IsString()
+  @Matches(DATE_ONLY, { message: 'startDate deve ser YYYY-MM-DD' })
+  startDate: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  cycleWeeks?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  @ValidateNested({ each: true })
+  @Type(() => ProgramWeekDto)
+  weeks?: ProgramWeekDto[];
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(7)
+  @IsMongoId({ each: true })
+  rotation: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(7)
+  @IsMongoId({ each: true })
+  optional?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => ProgramRestRuleDto)
+  restRules?: ProgramRestRuleDto[];
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+/** Liga/desliga o modo programa sem apagar nada. */
+export class SetProgramActiveDto {
+  @IsBoolean()
+  active: boolean;
+}
+
+export class StartProgramSessionDto {
+  @IsMongoId()
+  workoutId: string;
+}
+
+export class LogActivityDto {
+  @IsIn(ACTIVITY_TYPES)
+  type: ActivityType;
+
+  /** YYYY-MM-DD (dia de SP); sem data = hoje. */
+  @IsOptional()
+  @raw()
+  @IsString()
+  @Matches(DATE_ONLY, { message: 'date deve ser YYYY-MM-DD' })
+  date?: string;
+}
+
+export class ListRangeQueryDto {
+  @IsOptional()
+  @raw()
+  @IsString()
+  @Matches(DATE_ONLY, { message: 'from deve ser YYYY-MM-DD' })
+  from?: string;
+
+  @IsOptional()
+  @raw()
+  @IsString()
+  @Matches(DATE_ONLY, { message: 'to deve ser YYYY-MM-DD' })
+  to?: string;
+}

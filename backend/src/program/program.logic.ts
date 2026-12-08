@@ -1,0 +1,154 @@
+import { saoPauloDayKey } from '../common/utils/timezone.util';
+import type { Exercise } from '../training-sheet/schemas/exercise.schema';
+import type { Series } from '../training-sheet/schemas/series.schema';
+
+/** Semana do ciclo como a API devolve (rirMin/rirMax null = sem alvo, ex. deload). */
+export interface WeekPlan {
+  week: number;
+  rirMin: number | null;
+  rirMax: number | null;
+  volumeMultiplier: number;
+}
+
+/**
+ * Plano padrão (loadup-brief.md): S1 RIR 3 · S2 RIR 2 · S3 RIR 1–2 ·
+ * S4 deload (−40% de séries, mesma carga).
+ */
+export const DEFAULT_WEEKS: WeekPlan[] = [
+  { week: 1, rirMin: 3, rirMax: 3, volumeMultiplier: 1 },
+  { week: 2, rirMin: 2, rirMax: 2, volumeMultiplier: 1 },
+  { week: 3, rirMin: 1, rirMax: 2, volumeMultiplier: 1 },
+  { week: 4, rirMin: null, rirMax: null, volumeMultiplier: 0.6 },
+];
+
+export const isDeload = (week: Pick<WeekPlan, 'volumeMultiplier'>) => week.volumeMultiplier < 1;
+
+const dayNumber = (value: Date) => {
+  const [y, m, d] = saoPauloDayKey(value).split('-').map(Number);
+  return Date.UTC(y, m - 1, d) / 86_400_000;
+};
+
+/**
+ * Ciclo e semana de hoje, contando semanas de 7 dias a partir do início do
+ * programa (dias do calendário de SP). Antes do início: ciclo 1, semana 1.
+ */
+export function cyclePosition(startDate: Date, today: Date, cycleWeeks: number) {
+  const days = dayNumber(today) - dayNumber(startDate);
+  if (days < 0) return { cycle: 1, week: 1, started: false };
+  const weeksSince = Math.floor(days / 7);
+  return {
+    cycle: Math.floor(weeksSince / cycleWeeks) + 1,
+    week: (weeksSince % cycleWeeks) + 1,
+    started: true,
+  };
+}
+
+/** A semana do plano (ou uma neutra, se o plano não a descreve). */
+export function weekPlan(weeks: WeekPlan[], week: number): WeekPlan {
+  return weeks.find((w) => w.week === week) ?? { week, rirMin: null, rirMax: null, volumeMultiplier: 1 };
+}
+
+/** Próximo da fila depois do último treino da fila concluído (D não conta). */
+export function nextInRotation(rotation: string[], lastDone: string | null): string | null {
+  if (!rotation.length) return null;
+  const index = lastDone ? rotation.indexOf(lastDone) : -1;
+  return rotation[(index + 1) % rotation.length];
+}
+
+/**
+ * Treino com o volume da semana: no deload ficam ceil(n × 0,6) séries de
+ * trabalho de cada exercício (aquecimento e ajuste continuam) e
+ * ceil(voltas × 0,6) voltas nos circuitos. Os números de ordem das séries não
+ * mudam: o registro de cada série continua casando com a série planejada.
+ */
+export function scaleExercises(exercises: Exercise[], multiplier: number) {
+  return exercises.map((exercise) => {
+    const workingTotal = exercise.series.filter((s) => s.type === 'working').length;
+    if (multiplier >= 1) {
+      return { ...exercise, plannedWorkingSets: workingTotal, originalWorkingSets: workingTotal };
+    }
+    const keep = Math.ceil(workingTotal * multiplier);
+    let seen = 0;
+    const series = exercise.series.filter((s: Series) => {
+      if (s.type !== 'working') return true;
+      seen += 1;
+      return seen <= keep;
+    });
+    return {
+      ...exercise,
+      series,
+      ...(exercise.rounds !== undefined && { rounds: Math.ceil(exercise.rounds * multiplier) }),
+      ...(exercise.rounds !== undefined && { originalRounds: exercise.rounds }),
+      plannedWorkingSets: keep,
+      originalWorkingSets: workingTotal,
+    };
+  });
+}
+
+export type ProgramWarning =
+  | { code: 'already_trained_today'; message: string }
+  | { code: 'boxing_today'; message: string }
+  | {
+      code: 'min_gap';
+      message: string;
+      otherWorkoutId: string;
+      otherWorkoutName: string;
+      hoursSince: number;
+      minHours: number;
+    }
+  | { code: 'boxing_low_ratings'; message: string; level: 1 | 2; count: number };
+
+/**
+ * Notas de boxe ≤ 5 seguidas, da mais recente para trás: 2 seguidas sugerem
+ * cortar o circuito do C; 3 ou mais, também os acessórios.
+ */
+export function boxingLowRatingsWarning(boxingRatingsNewestFirst: number[]): ProgramWarning | null {
+  let count = 0;
+  for (const rating of boxingRatingsNewestFirst) {
+    if (rating > 5) break;
+    count += 1;
+  }
+  if (count < 2) return null;
+  const level: 1 | 2 = count >= 3 ? 2 : 1;
+  return {
+    code: 'boxing_low_ratings',
+    level,
+    count,
+    message:
+      level === 1
+        ? `${count} notas de boxe ≤ 5 seguidas: corte o circuito do treino C`
+        : `${count} notas de boxe ≤ 5 seguidas: corte o circuito do C e os acessórios`,
+  };
+}
+
+/** Intervalo mínimo entre treinos (ex.: 48 h entre A e C) para o treino candidato. */
+export function minGapWarnings(
+  candidateId: string,
+  rules: Array<{ workoutIds: string[]; minHours: number }>,
+  lastDoneAt: Map<string, Date>,
+  names: Map<string, string>,
+  now: Date,
+): ProgramWarning[] {
+  const warnings: ProgramWarning[] = [];
+  for (const rule of rules) {
+    if (!rule.workoutIds.includes(candidateId)) continue;
+    for (const otherId of rule.workoutIds) {
+      if (otherId === candidateId) continue;
+      const doneAt = lastDoneAt.get(otherId);
+      if (!doneAt) continue;
+      const hoursSince = (now.getTime() - doneAt.getTime()) / 3_600_000;
+      if (hoursSince >= 0 && hoursSince < rule.minHours) {
+        const otherName = names.get(otherId) ?? 'outro treino';
+        warnings.push({
+          code: 'min_gap',
+          otherWorkoutId: otherId,
+          otherWorkoutName: otherName,
+          hoursSince: Math.floor(hoursSince),
+          minHours: rule.minHours,
+          message: `Faz ${Math.floor(hoursSince)} h que você fez ${otherName}; o plano pede ${rule.minHours} h entre os dois`,
+        });
+      }
+    }
+  }
+  return warnings;
+}

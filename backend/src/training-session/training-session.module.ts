@@ -10,6 +10,7 @@ import {
 import { PlateauAlert, PlateauAlertSchema } from '../plateau/schemas/plateau-alert.schema';
 import { PlateauModule } from '../plateau/plateau.module';
 import { ExerciseCatalogModule } from '../exercise-catalog/exercise-catalog.module';
+import { Workout, WorkoutSchema } from '../workouts/workout.schema';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { ExerciseCatalogModule } from '../exercise-catalog/exercise-catalog.modu
       { name: TrainingSession.name, schema: TrainingSessionSchema },
       { name: TrainingSheet.name, schema: TrainingSheetSchema },
       { name: PlateauAlert.name, schema: PlateauAlertSchema },
+      { name: Workout.name, schema: WorkoutSchema },
     ]),
     PlateauModule,
     ExerciseCatalogModule,

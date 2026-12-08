@@ -45,6 +45,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
     // JSON dentro de `message` e o front mostrava '["...","..."]'. Agora
     // `message` é o primeiro erro, legível, e `errors` traz todos.
     let errors: string[] | undefined;
+    // Código estável para o front decidir o que mostrar (ex.: ALREADY_TRAINED_TODAY).
+    const rawCode =
+      exceptionResponse && typeof exceptionResponse === 'object'
+        ? (exceptionResponse as Record<string, unknown>)['code']
+        : undefined;
+    const code = typeof rawCode === 'string' ? rawCode : undefined;
     if (typeof exceptionResponse === 'string') {
       message = exceptionResponse;
     } else if (exceptionResponse && typeof exceptionResponse === 'object') {
@@ -67,6 +73,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     response.status(status).json({
       statusCode: status,
       message,
+      ...(code ? { code } : {}),
       ...(errors ? { errors } : {}),
       timestamp: new Date().toISOString(),
     });

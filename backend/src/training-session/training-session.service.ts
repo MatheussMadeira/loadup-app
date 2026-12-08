@@ -5,7 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { TrainingSession, TrainingSessionDocument } from './schemas/training-session.schema';
 import { SessionRecord } from './schemas/session-record.schema';
 import {
@@ -20,6 +20,8 @@ import { toObjectId } from '../common/utils/object-id.util';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ExerciseCatalogService } from '../exercise-catalog/exercise-catalog.service';
 import { isLoadSet } from './schemas/session-record.schema';
+import { Workout, WorkoutDocument } from '../workouts/workout.schema';
+import type { SessionProgramContext, SessionRatings } from './schemas/training-session.schema';
 
 export type RepRangeAlertType = 'exceeded' | 'below_min';
 
@@ -35,7 +37,12 @@ export interface SessionCompletedEvent {
   sessionId: string;
   dayOfWeek: string;
   records: SessionRecord[];
+  /** Modo programa: o treino da sessão (as sugestões vão para ele, não para a ficha). */
+  workoutId?: string | null;
 }
+
+/** Exercício planejado, da ficha semanal ou do treino do programa. */
+type PlannedExercise = { name: string; series: any[] };
 
 /** Até quanto tempo depois do início um treino de ontem ainda é "o de hoje". */
 const ONGOING_WINDOW_MS = 6 * 60 * 60 * 1000;
@@ -52,7 +59,30 @@ export class TrainingSessionService {
     private readonly plateauService: PlateauService,
     private readonly eventEmitter: EventEmitter2,
     private readonly exerciseCatalog: ExerciseCatalogService,
+    @InjectModel(Workout.name)
+    private readonly workoutModel: Model<WorkoutDocument>,
   ) {}
+
+  /**
+   * Exercícios planejados para a sessão: os do treino (modo programa) ou os
+   * do dia da ficha semanal. É contra eles que a faixa de repetições é checada.
+   */
+  private async plannedExercises(userId: string, session: { workoutId?: Types.ObjectId | null; dayOfWeek?: string }): Promise<PlannedExercise[] | null> {
+    if (session.workoutId) {
+      const workout = await this.workoutModel
+        .findOne({ _id: session.workoutId, userId: toObjectId(userId) })
+        .lean()
+        .exec();
+      return workout ? (workout.exercises as PlannedExercise[]) : null;
+    }
+    if (!session.dayOfWeek) return null;
+    const sheet = await this.trainingSheetModel
+      .findOne({ userId: toObjectId(userId) })
+      .lean()
+      .exec();
+    const day = sheet?.days.find((d: any) => d.dayOfWeek === session.dayOfWeek);
+    return day ? (day.exercises as PlannedExercise[]) : null;
+  }
 
   async createTrainingSession(userId: string, dateString?: string) {
     const sheet = await this.trainingSheetModel.findOne({ userId: toObjectId(userId) }).exec();
@@ -101,18 +131,10 @@ export class TrainingSessionService {
     session: TrainingSessionDocument,
     exerciseName: string,
   ): Promise<RepRangeAlert | null> {
-    if (!session.dayOfWeek) return null;
+    const planned = await this.plannedExercises(userId, session);
+    if (!planned) return null;
 
-    const sheet = await this.trainingSheetModel
-      .findOne({ userId: toObjectId(userId) })
-      .lean()
-      .exec();
-    if (!sheet) return null;
-
-    const day = sheet.days.find((d: any) => d.dayOfWeek === session.dayOfWeek);
-    if (!day) return null;
-
-    const exercise = day.exercises.find((ex: any) => ex.name === exerciseName);
+    const exercise = planned.find((ex: any) => ex.name === exerciseName);
     if (!exercise) return null;
 
     const workingSeries: Array<{ order: number; repsMin: number; repsMax: number }> = exercise.series
@@ -230,7 +252,7 @@ export class TrainingSessionService {
       : null;
 
     const plateauAlert = analyzable
-      ? await this.plateauService.checkExerciseOnRecord(userId, payload.exerciseName)
+      ? await this.plateauService.checkExerciseOnRecord(userId, payload.exerciseName, record.exerciseId)
       : null;
 
     return { session: saved, repRangeAlert, plateauAlert, duplicate: false };
@@ -273,19 +295,19 @@ export class TrainingSessionService {
     userId: string,
     session: TrainingSessionDocument,
   ): Promise<RepRangeAlert[]> {
-    const sheet = await this.trainingSheetModel
-      .findOne({ userId: toObjectId(userId) })
-      .lean()
-      .exec();
-    if (!sheet) return [];
+    const planned = await this.plannedExercises(userId, session);
+    if (!planned) return [];
 
-    const day = sheet.days.find((d: any) => d.dayOfWeek === session.dayOfWeek);
-    if (!day) return [];
-
+    // Mesmo treino da vez anterior: o mesmo Workout no modo programa, o mesmo
+    // dia da semana na ficha (workoutId null casa também com sessões antigas
+    // sem o campo).
+    const sameWorkout = session.workoutId
+      ? { workoutId: session.workoutId }
+      : { workoutId: null, dayOfWeek: session.dayOfWeek };
     const pastSessions = await this.trainingSessionModel
       .find({
         userId: toObjectId(userId),
-        dayOfWeek: session.dayOfWeek,
+        ...sameWorkout,
         status: 'completed',
         _id: { $ne: session._id },
       })
@@ -299,7 +321,7 @@ export class TrainingSessionService {
 
     const alerts: RepRangeAlert[] = [];
 
-    for (const exercise of day.exercises) {
+    for (const exercise of planned) {
       const workingSeries: Array<{ order: number; repsMin: number; repsMax: number }> = exercise.series
         .filter((s: any) => s.type === 'working')
         .map((s: any) => ({ order: s.order, ...this.normalizeSeries(s) }));
@@ -410,14 +432,20 @@ export class TrainingSessionService {
     sessionId: string,
     status: 'completed' | 'skipped',
     clientCompletedAt?: string,
+    ratings?: SessionRatings,
   ): Promise<{ session: TrainingSessionDocument; repRangeAlerts: RepRangeAlert[] }> {
     const session = await this.getTrainingSession(userId, sessionId);
 
     // Reenvio (fila offline, resposta perdida): a sessão já está como pedida.
-    // Devolve sem reprocessar alertas nem emitir session.completed de novo.
+    // Devolve sem reprocessar alertas nem emitir session.completed de novo
+    // (as notas, se vieram agora, ainda são gravadas).
     if (session.status === status) {
+      if (ratings && Object.keys(ratings).length) {
+        return { session: await this.updateRatings(userId, sessionId, ratings), repRangeAlerts: [] };
+      }
       return { session, repRangeAlerts: [] };
     }
+    if (ratings) this.mergeRatings(session, ratings);
 
     const endAt = this.resolveCompletedAt(session, clientCompletedAt);
     this.accumulateActiveTime(session, endAt);
@@ -437,10 +465,94 @@ export class TrainingSessionService {
         sessionId,
         dayOfWeek: session.dayOfWeek,
         records: saved.records,
+        workoutId: saved.workoutId ? saved.workoutId.toString() : null,
       } satisfies SessionCompletedEvent);
     }
 
     return { session: saved, repRangeAlerts };
+  }
+
+  private mergeRatings(session: TrainingSessionDocument, ratings: SessionRatings) {
+    // Campo a campo: session.ratings é um subdocumento, espalhar ele não copia os valores.
+    const current = session.ratings as SessionRatings | undefined;
+    const next: SessionRatings = {};
+    (['effort', 'sleep', 'boxing'] as const).forEach((key) => {
+      const value = ratings[key] ?? current?.[key];
+      if (value !== undefined && value !== null) next[key] = value;
+    });
+    session.ratings = next;
+    session.markModified('ratings');
+  }
+
+  /** Notas de esforço, sono e boxe (0–10); dá para mandar depois de concluir. */
+  async updateRatings(userId: string, sessionId: string, ratings: SessionRatings) {
+    const session = await this.getTrainingSession(userId, sessionId);
+    this.mergeRatings(session, ratings);
+    return session.save();
+  }
+
+  /**
+   * Modo programa: a sessão de hoje com o treino escolhido. Uma sessão por
+   * dia continua valendo (índice userId + date):
+   * - sem sessão hoje: cria, sem precisar da ficha semanal;
+   * - sessão de hoje sem séries (criada pelo /today ou com outro treino
+   *   escolhido antes): passa a ser deste treino;
+   * - já concluída: 409 ALREADY_TRAINED_TODAY;
+   * - com séries de outro treino: 409 SESSION_IN_PROGRESS.
+   * Um treino de ontem ainda em andamento (I14) continua sendo o de hoje.
+   */
+  async startWorkoutSession(
+    userId: string,
+    workout: { _id: Types.ObjectId; name: string },
+    program: SessionProgramContext | null,
+  ): Promise<TrainingSessionDocument> {
+    const today = getSaoPauloStartOfDayUtc(new Date());
+    const ongoing = await this.findOngoingFromPreviousDay(userId, today);
+    const existing =
+      ongoing ??
+      (await this.trainingSessionModel.findOne({ userId: toObjectId(userId), date: today }).exec());
+
+    const assign = (session: TrainingSessionDocument) => {
+      session.workoutId = workout._id;
+      session.workoutName = workout.name;
+      if (program) session.program = program;
+    };
+
+    if (!existing) {
+      const session = new this.trainingSessionModel({
+        userId: toObjectId(userId),
+        date: today,
+        dayOfWeek: getDayOfWeek(today),
+        status: 'partial',
+        records: [],
+      });
+      assign(session);
+      try {
+        return await session.save();
+      } catch (err) {
+        // Dois toques ao mesmo tempo: o outro criou a sessão do dia.
+        if ((err as { code?: number }).code !== 11000) throw err;
+        return this.startWorkoutSession(userId, workout, program);
+      }
+    }
+    if (existing.workoutId && String(existing.workoutId) === String(workout._id)) {
+      return existing;
+    }
+    if (existing.status === 'completed') {
+      throw new ConflictException({
+        message: 'Você já concluiu um treino hoje',
+        code: 'ALREADY_TRAINED_TODAY',
+      });
+    }
+    if (existing.records.length > 0) {
+      throw new ConflictException({
+        message: 'Já há um treino com séries registradas hoje; conclua ou apague as séries antes de trocar',
+        code: 'SESSION_IN_PROGRESS',
+      });
+    }
+    assign(existing);
+    if (existing.status === 'skipped') existing.status = 'partial';
+    return existing.save();
   }
 
   /**

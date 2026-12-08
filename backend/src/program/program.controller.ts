@@ -1,0 +1,65 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../common/guards/jwt.guard';
+import {
+  ListRangeQueryDto,
+  LogActivityDto,
+  SetProgramActiveDto,
+  StartProgramSessionDto,
+  UpsertProgramDto,
+} from './dto/program.dto';
+import { ProgramService } from './program.service';
+
+@Controller('program')
+@UseGuards(JwtAuthGuard)
+export class ProgramController {
+  constructor(private readonly program: ProgramService) {}
+
+  /** { program: null } = modo programa nunca configurado (ficha semanal). */
+  @Get()
+  async get(@CurrentUser('id') userId: string) {
+    return { program: await this.program.getProgram(userId) };
+  }
+
+  @Put()
+  upsert(@CurrentUser('id') userId: string, @Body() body: UpsertProgramDto) {
+    return this.program.upsertProgram(userId, body);
+  }
+
+  @Patch('active')
+  setActive(@CurrentUser('id') userId: string, @Body() body: SetProgramActiveDto) {
+    return this.program.setActive(userId, body.active);
+  }
+
+  @Get('next')
+  next(@CurrentUser('id') userId: string) {
+    return this.program.getNext(userId);
+  }
+
+  @Post('sessions')
+  start(@CurrentUser('id') userId: string, @Body() body: StartProgramSessionDto) {
+    return this.program.startSession(userId, body.workoutId);
+  }
+}
+
+@Controller('activities')
+@UseGuards(JwtAuthGuard)
+export class ActivitiesController {
+  constructor(private readonly program: ProgramService) {}
+
+  @Get()
+  list(@CurrentUser('id') userId: string, @Query() query: ListRangeQueryDto) {
+    return this.program.listActivities(userId, query.from, query.to);
+  }
+
+  /** Idempotente: o mesmo tipo no mesmo dia devolve o registro que já existe. */
+  @Post()
+  log(@CurrentUser('id') userId: string, @Body() body: LogActivityDto) {
+    return this.program.logActivity(userId, body.type, body.date);
+  }
+
+  @Delete(':activityId')
+  remove(@CurrentUser('id') userId: string, @Param('activityId') activityId: string) {
+    return this.program.deleteActivity(userId, activityId);
+  }
+}

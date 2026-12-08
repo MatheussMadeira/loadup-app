@@ -12,6 +12,8 @@ export class ExerciseSuggestionsSyncListener {
 
   @OnEvent('session.completed')
   async handleSessionCompleted(payload: SessionCompletedEvent): Promise<void> {
+    // Sessão do modo programa: as sugestões vão para o treino (WorkoutSuggestionsSyncListener).
+    if (payload.workoutId) return;
     try {
       await this.exercisesService.syncSuggestionsFromSession(
         payload.userId,

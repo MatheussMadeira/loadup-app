@@ -16,7 +16,7 @@ import { JwtAuthGuard } from '../common/guards/jwt.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CreateTrainingSessionDto } from './dto/create-training-session.dto';
 import { RecordSetDto, UpdateRecordDto } from './dto/record-set.dto';
-import { UpdateTrainingSessionDto } from './dto/update-training-session.dto';
+import { SessionRatingsDto, UpdateTrainingSessionDto } from './dto/update-training-session.dto';
 import { TrainingSessionService } from './training-session.service';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 
@@ -108,7 +108,18 @@ export class TrainingSessionController {
       sessionId,
       updateDto.status,
       updateDto.completedAt,
+      updateDto.ratings,
     );
     return { session, repRangeAlerts };
+  }
+
+  /** Notas de esforço, sono e boxe (0–10), também depois de concluir. */
+  @Patch(':sessionId/ratings')
+  async updateRatings(
+    @CurrentUser('id') userId: string,
+    @Param('sessionId', ParseObjectIdPipe) sessionId: string,
+    @Body() ratings: SessionRatingsDto,
+  ) {
+    return this.trainingSessionService.updateRatings(userId, sessionId, ratings);
   }
 }
