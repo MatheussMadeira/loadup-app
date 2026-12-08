@@ -1,4 +1,5 @@
 import { strings } from "@/constants/strings";
+import { dayKeyOf, dayNumberOf, todayIso } from "@/lib/formatDate";
 import { CalendarSessionStatus, DayOfWeek } from "@/types";
 
 export const DAY_LABELS: Record<string, string> = {
@@ -30,22 +31,11 @@ export interface RecentSession {
 }
 
 export function formatDayNumber(dateStr: string): string {
-  return String(new Date(dateStr).getDate());
+  return String(dayNumberOf(dateStr));
 }
 
 export function isToday(dateStr: string): boolean {
-  const d = new Date(dateStr);
-  const now = new Date();
-  return (
-    d.getDate() === now.getDate() &&
-    d.getMonth() === now.getMonth() &&
-    d.getFullYear() === now.getFullYear()
-  );
+  return dayKeyOf(dateStr) === todayIso();
 }
 
-export function formatShortDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("pt-BR", {
-    day: "2-digit",
-    month: "short",
-  });
-}
+export { formatShortDate } from "@/lib/formatDate";

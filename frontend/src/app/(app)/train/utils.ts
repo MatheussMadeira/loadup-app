@@ -36,10 +36,7 @@ export const SERIES_COLOR: Record<SeriesType, { bg: string; text: string }> = {
   working: { bg: "#EDE7F6", text: "#4A148C" },
 };
 
-export function todayIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+export { todayIso } from "@/lib/formatDate";
 
 // Fallback de "última série no treino de hoje" para pré-preencher peso/reps/descanso
 // quando não há sugestão nem histórico de progressão. Precisa casar o seriesType —

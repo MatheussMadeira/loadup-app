@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import styled from "styled-components";
 
+import { dayKeyOf, dayNumberOf, todayIso } from "@/lib/formatDate";
 import { MonthlyCalendar } from "@/types";
 
 interface CalendarGridProps {
@@ -37,7 +38,8 @@ export default function CalendarGrid({
   const { year, month, days } = calendar;
 
   const firstDay = new Date(year, month - 1, 1).getDay();
-  const todayIso = new Date().toISOString().split("T")[0];
+  // Dia local, não UTC (I17): depois das 21h em SP o UTC já é amanhã.
+  const today = todayIso();
 
   const handlePrev = () => {
     if (month === 1) onMonthChange(year - 1, 12);
@@ -72,14 +74,14 @@ export default function CalendarGrid({
           <div key={`empty-${i}`} />
         ))}
         {days.map((day) => {
-          const dateNum = new Date(day.date).getDate();
-          const dateIso = day.date.slice(0, 10);
-          const isToday = dateIso === todayIso;
+          const dateIso = dayKeyOf(day.date);
+          const dateNum = dayNumberOf(day.date);
+          const isToday = dateIso === today;
           const isRecorded = day.sessionStatus === "recorded";
           // Treino planejado, dia já passado (nao hoje) e sem sessão registrada:
           // o usuário teve a chance de treinar e nao registrou nada.
           const isMissed =
-            day.plannedStatus !== "rest" && !isRecorded && dateIso < todayIso;
+            day.plannedStatus !== "rest" && !isRecorded && dateIso < today;
           const clickable = Boolean(onDaySelect) && (isRecorded || isMissed);
 
           return (
