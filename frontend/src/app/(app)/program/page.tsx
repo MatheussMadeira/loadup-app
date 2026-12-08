@@ -73,6 +73,8 @@ export default function ProgramSettingsPage() {
   );
 
   const existing = program.data ?? null;
+  // Sem treinos e sem programa: explica o modo em vez de mostrar listas vazias.
+  const noWorkouts = workouts.isSuccess && workouts.data.length === 0 && !existing;
   const isOn = existing ? existing.active : draftOn;
   const error = form ? validateForm(form) : null;
   const busy = upsert.isPending || setActive.isPending;
@@ -131,6 +133,20 @@ export default function ProgramSettingsPage() {
         </StyledHeader>
 
         <StyledBody>
+          {noWorkouts ? (
+            <StyledCard>
+              <StyledSectionTitle>O que é o modo programa</StyledSectionTitle>
+              <StyledHint>
+                Em vez de um treino fixo por dia da semana, o app sugere o próximo de uma fila
+                (A → B → C), com semanas de ciclo, RIR alvo e deload.
+              </StyledHint>
+              <StyledHint>
+                Para começar, sua conta precisa ter os treinos do programa. Ainda não há nenhum;
+                quando eles forem criados, você monta a fila aqui. Até lá, sua ficha semanal
+                continua valendo.
+              </StyledHint>
+            </StyledCard>
+          ) : (
           <StyledCard>
             <StyledRow>
               <StyledLabel>Usar o modo programa</StyledLabel>
@@ -150,12 +166,13 @@ export default function ProgramSettingsPage() {
               desativar.
             </StyledHint>
           </StyledCard>
+          )}
 
           {program.isError && (
             <StyledError>Não foi possível carregar o programa. Verifique a conexão.</StyledError>
           )}
 
-          {form && (existing || draftOn) && (
+          {form && !noWorkouts && (existing || draftOn) && (
             <>
               <StyledCard>
                 <StyledSectionTitle>Início do ciclo</StyledSectionTitle>
@@ -220,9 +237,6 @@ export default function ProgramSettingsPage() {
                       </StyledChip>
                     ))}
                   </StyledChips>
-                )}
-                {workouts.isSuccess && workouts.data.length === 0 && (
-                  <StyledHint>Você ainda não tem treinos do programa cadastrados.</StyledHint>
                 )}
               </StyledCard>
 
