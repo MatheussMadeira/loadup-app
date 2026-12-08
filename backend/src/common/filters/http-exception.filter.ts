@@ -24,6 +24,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
       });
     }
 
+    // Rede de segurança para entrada inválida que escapou dos DTOs/pipes:
+    // erros de cast e de validação do Mongoose são culpa do pedido, não 500.
+    const mongooseBadInput = this.mongooseBadInputMessage(exception);
+    if (mongooseBadInput) {
+      return response.status(HttpStatus.BAD_REQUEST).json({
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: mongooseBadInput,
+        timestamp: new Date().toISOString(),
+      });
+    }
+
     const status =
       exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
 
@@ -50,5 +61,19 @@ export class HttpExceptionFilter implements ExceptionFilter {
       message,
       timestamp: new Date().toISOString(),
     });
+  }
+
+  private mongooseBadInputMessage(exception: unknown): string | null {
+    if (!exception || typeof exception !== 'object') return null;
+    const name = (exception as { name?: unknown }).name;
+    if (name === 'CastError' || name === 'BSONError') return 'ID ou valor em formato inválido';
+    if (name === 'ValidationError') {
+      const errors = (exception as { errors?: Record<string, { message?: string }> }).errors ?? {};
+      const details = Object.values(errors)
+        .map((e) => e?.message)
+        .filter(Boolean);
+      return details.length ? `Dados inválidos: ${details.join('; ')}` : 'Dados inválidos';
+    }
+    return null;
   }
 }

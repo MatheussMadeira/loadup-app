@@ -3,6 +3,7 @@ import { JwtAuthGuard } from '../common/guards/jwt.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { FriendshipService } from './friendship.service';
 import { SendFriendRequestDto } from './dto/friendship.dto';
+import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 
 @Controller('friendships')
 @UseGuards(JwtAuthGuard)
@@ -15,12 +16,12 @@ export class FriendshipController {
   }
 
   @Patch(':id/accept')
-  async accept(@CurrentUser('id') userId: string, @Param('id') friendshipId: string) {
+  async accept(@CurrentUser('id') userId: string, @Param('id', ParseObjectIdPipe) friendshipId: string) {
     return this.friendshipService.acceptRequest(userId, friendshipId);
   }
 
   @Patch(':id/reject')
-  async reject(@CurrentUser('id') userId: string, @Param('id') friendshipId: string) {
+  async reject(@CurrentUser('id') userId: string, @Param('id', ParseObjectIdPipe) friendshipId: string) {
     return this.friendshipService.rejectRequest(userId, friendshipId);
   }
 
@@ -30,7 +31,7 @@ export class FriendshipController {
   }
 
   @Get('status/:otherUserId')
-  async getStatus(@CurrentUser('id') userId: string, @Param('otherUserId') otherUserId: string) {
+  async getStatus(@CurrentUser('id') userId: string, @Param('otherUserId', ParseObjectIdPipe) otherUserId: string) {
     return this.friendshipService.getStatus(userId, otherUserId);
   }
   

@@ -2,6 +2,7 @@ import { Controller, Get, Patch, Param, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../common/guards/jwt.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { NotificationService } from './notification.service';
+import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 
 @Controller('notifications')
 @UseGuards(JwtAuthGuard)
@@ -20,7 +21,7 @@ export class NotificationController {
   }
 
   @Patch(':id/read')
-  async markAsRead(@CurrentUser('id') userId: string, @Param('id') notificationId: string) {
+  async markAsRead(@CurrentUser('id') userId: string, @Param('id', ParseObjectIdPipe) notificationId: string) {
     return this.notificationService.markAsRead(userId, notificationId);
   }
 
