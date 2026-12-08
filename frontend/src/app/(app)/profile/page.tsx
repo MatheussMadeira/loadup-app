@@ -7,11 +7,13 @@ import { toast } from "sonner";
 
 import { Button, Card, Eyebrow, GlassSheet, ListCard, Screen, Segmented } from "@/components/ui";
 import { useLogout } from "@/hooks/useAuth";
+import { useCoachStatus } from "@/hooks/useCoach";
 import { useFriends } from "@/hooks/useFriendship";
 import { useCycle } from "@/hooks/useInsights";
 import { useProgram } from "@/hooks/useProgram";
 import { useProgressionSummary } from "@/hooks/useProgression";
 import { API_BASE_URL } from "@/lib/authSession";
+import { profileCoachValue } from "@/lib/coach";
 import { profileSubtitle, initialsOf } from "@/lib/profile";
 import { authService } from "@/services/authService";
 import { userService } from "@/services/userService";
@@ -33,6 +35,7 @@ export default function ProfilePage() {
   const cycle = useCycle(active);
   const summary = useProgressionSummary();
   const friends = useFriends();
+  const coach = useCoachStatus();
   const me = useQuery({ queryKey: ["me"], queryFn: () => userService.getMe() });
 
   const [name, setName] = useState(() => authService.getName() || "Atleta");
@@ -95,7 +98,7 @@ export default function ProfilePage() {
             value: active && cycle.data ? `C${cycle.data.cycle} · S${cycle.data.week}` : active ? "" : "Montar programa",
           },
           { label: "Unidades e incrementos", value: "kg · por exercício", onClick: () => setSheet("units") },
-          { label: "Coach IA", value: "na fase 4" },
+          { label: "Coach IA", value: profileCoachValue(coach.data, coach.isLoading) },
         ]}
       />
 

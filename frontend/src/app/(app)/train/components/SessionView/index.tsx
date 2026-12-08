@@ -922,6 +922,8 @@ export default function SessionView({
             open={showCoach}
             onClose={() => setShowCoach(false)}
             context={currentExercise ? `${titleLabel} · ${currentExercise.name.toUpperCase()}` : titleLabel}
+            workoutId={program?.workoutId}
+            exerciseName={currentExercise?.name}
           />
 
           {showRestTimer && (

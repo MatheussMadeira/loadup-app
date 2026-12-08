@@ -1,6 +1,7 @@
 import {
   API_BASE_URL,
   ApiError,
+  NetworkError,
   fetchWithWakeRetry,
   PROACTIVE_REFRESH_MS,
   RefreshConflictError,
@@ -108,26 +109,58 @@ async function request<T>(path: string, init: RequestInit, options: RequestOptio
 
   const body = await safeJson(response);
 
-  if (!response.ok) {
-    const message =
-      body !== null &&
-      typeof body === "object" &&
-      "message" in body &&
-      typeof (body as Record<string, unknown>).message === "string"
-        ? (body as { message: string }).message
-        : response.status >= 500
-          ? "O servidor está indisponível no momento. Tente de novo em instantes."
-          : "Erro inesperado";
-    const code =
-      body !== null &&
-      typeof body === "object" &&
-      typeof (body as Record<string, unknown>).code === "string"
-        ? ((body as Record<string, unknown>).code as string)
-        : undefined;
-    throw new ApiError(response.status, message, code);
-  }
+  if (!response.ok) throw toApiError(response.status, body);
 
   return body as T;
+}
+
+function toApiError(status: number, body: unknown): ApiError {
+  const record = body !== null && typeof body === "object" ? (body as Record<string, unknown>) : null;
+  const message =
+    typeof record?.message === "string"
+      ? record.message
+      : status >= 500
+        ? "O servidor está indisponível no momento. Tente de novo em instantes."
+        : "Erro inesperado";
+  const code = typeof record?.code === "string" ? record.code : undefined;
+  return new ApiError(status, message, code);
+}
+
+/**
+ * POST que responde em stream (Coach, text/event-stream). Devolve a resposta
+ * aberta para ler o corpo aos poucos; erro HTTP vira ApiError (com o code).
+ * Sem timeout: a resposta chega em pedaços. Cancelar = abortar o signal.
+ */
+async function openStream(path: string, data: unknown, signal: AbortSignal): Promise<Response> {
+  await refreshIfExpiring();
+  const open = async () => {
+    const headers = new Headers({ "Content-Type": "application/json", Accept: "text/event-stream" });
+    const token = tokenStorage.get();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    try {
+      return await fetch(`${API_BASE_URL}${path}`, { method: "POST", headers, body: JSON.stringify(data), signal });
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw new NetworkError();
+    }
+  };
+  let response = await open();
+  if (response.status === 401) {
+    let refreshed: boolean;
+    try {
+      refreshed = await refreshSession();
+    } catch (error) {
+      if (!(error instanceof RefreshConflictError)) throw error;
+      refreshed = true;
+    }
+    if (!refreshed) {
+      authFailureHandler();
+      throw new ApiError(401, "Sessão expirada");
+    }
+    response = await open();
+  }
+  if (!response.ok) throw toApiError(response.status, await safeJson(response));
+  return response;
 }
 
 /** Mutações sem retentativa de cold start (o editor de treinos usa). */
@@ -172,4 +205,6 @@ export const apiClient = {
   postFile<T>(path: string, formData: FormData): Promise<T> {
     return request<T>(path, { method: "POST", body: formData }, { json: false, retry: false });
   },
+
+  openStream,
 };
