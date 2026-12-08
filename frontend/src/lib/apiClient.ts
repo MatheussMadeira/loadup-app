@@ -7,6 +7,7 @@ import {
   refreshSession,
   safeJson,
 } from "./authSession";
+import { legacySeriesTypes } from "./seriesTypeCompat";
 import { tokenStorage } from "./tokenStorage";
 
 export { ApiError, NetworkError, setWakeUpNotifier } from "./authSession";
@@ -127,7 +128,8 @@ async function request<T>(path: string, init: RequestInit, options: RequestOptio
     throw new ApiError(response.status, message, code);
   }
 
-  return body as T;
+  // Tipos de série novos da API (fase 2e) com os nomes que as telas conhecem.
+  return legacySeriesTypes(body) as T;
 }
 
 export const apiClient = {
