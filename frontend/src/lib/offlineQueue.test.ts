@@ -233,6 +233,28 @@ describe("offlineQueue", () => {
       ]);
     });
 
+    it("notas do treino vão depois da conclusão e a última vence", async () => {
+      const storage = memoryStorage();
+      const queue = createOfflineQueue({ storage, send: async () => "ok" });
+      const ratings = (n: number): QueuedRecord<Payload> => ({
+        kind: "ratings",
+        clientId: "ratings-s1",
+        sessionId: "s1",
+        userId: "u1",
+        payload: { n },
+        createdAt: 0,
+        attempts: 0,
+      });
+
+      await queue.enqueue(item(1));
+      await queue.enqueue(completion("s1"));
+      await queue.enqueue(ratings(7));
+      await queue.enqueue(ratings(8));
+
+      expect(storage.peek().map((i) => i.clientId)).toEqual(["client-1", "complete-s1", "ratings-s1"]);
+      expect(storage.peek()[2].payload).toEqual({ n: 8 });
+    });
+
     it("série de outra sessão não passa à frente de conclusão alheia", async () => {
       const storage = memoryStorage();
       const queue = createOfflineQueue({ storage, send: async () => "ok" });

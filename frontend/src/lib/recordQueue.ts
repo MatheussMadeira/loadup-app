@@ -11,6 +11,7 @@ import {
   CompleteSessionPayload,
   CompleteSessionResponse,
   SessionProgramContext,
+  SessionRatings,
   StartProgramSessionResponse,
   TrainingSession,
   UpdateRecordPayload,
@@ -49,7 +50,11 @@ export interface ActivityQueuePayload {
   date: string;
 }
 
+/** Notas do check-in na tela de concluído (PATCH /:sessionId/ratings). */
+export type RatingsQueuePayload = SessionRatings;
+
 export type QueuePayload =
+  | RatingsQueuePayload
   | AddRecordPayload
   | CompleteSessionPayload
   | StartQueuePayload
@@ -199,6 +204,9 @@ export const recordQueue = createOfflineQueue<QueuePayload, QueueResponse>({
       if (rejected.length) throw new SessionHasRejectedRecordsError(rejected);
       return sessionService.completeSession(sessionId, item.payload as CompleteSessionPayload);
     }
+    if (item.kind === "ratings") {
+      return programService.rateSession(sessionId, item.payload as RatingsQueuePayload);
+    }
     if (item.kind === "update") {
       const { recordClientId, changes } = item.payload as UpdateQueuePayload;
       return sessionService.updateRecordByClientId(sessionId, recordClientId, changes);
@@ -240,6 +248,10 @@ async function recordRejection(item: QueuedSet, error: unknown) {
 
 export function completionClientId(sessionId: string): string {
   return `complete-${sessionId}`;
+}
+
+export function ratingsClientId(sessionId: string): string {
+  return `ratings-${sessionId}`;
 }
 
 export function newClientId(): string {

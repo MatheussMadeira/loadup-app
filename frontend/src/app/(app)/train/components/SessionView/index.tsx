@@ -53,7 +53,6 @@ import {
   RepRangeAlert,
   Series,
   SeriesType,
-  SessionRatings,
   TrainingDay,
 } from "@/types";
 import { trainingSheetService } from "@/services/trainingSheetService";
@@ -63,7 +62,6 @@ import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { usePlateauExerciseSet } from "@/hooks/usePlateauExerciseSet";
 import { resolveDisplayValue } from "@/lib/resolveDisplayValue";
 import PlateauAlertSheet from "../PlateauAlertSheet";
-import RatingsSheet from "../RatingsSheet";
 import RepRangeAlertSheet from "../RepRangeAlertSheet";
 
 import { DAY_FULL, findLastSameTypeRecord, todayIso } from "../../utils";
@@ -137,8 +135,6 @@ export default function SessionView({
 
   // Posição na ordem de execução (série por série; num circuito, volta por volta).
   const [stepIndex, setStepIndex] = useState(0);
-  const [showRatings, setShowRatings] = useState(false);
-  const lastRatingsRef = useRef<SessionRatings>({});
   const [showEditDrawer, setShowEditDrawer] = useState(false);
   const [showRestTimer, setShowRestTimer] = useState(false);
   const [restDuration, setRestDuration] = useState(0);
@@ -357,16 +353,10 @@ export default function SessionView({
   // a última série chega ao servidor antes do session.completed). Sem rede,
   // fica guardada e o usuário segue para a tela de concluído.
   const handleConclude = useCallback(
-    (force = false, ratings?: SessionRatings) => {
-      // Modo programa: as três notas antes de concluir.
-      if (program && ratings === undefined) {
-        setShowRatings(true);
-        return;
-      }
-      if (ratings) lastRatingsRef.current = ratings;
-      const hasRatings = ratings && Object.keys(ratings).length > 0;
+    (force = false) => {
+      // As notas (esforço, sono, boxe) são dadas na tela de concluído.
       completeSession.mutate(
-        { status: "completed", force, ...(hasRatings && { ratings }) },
+        { status: "completed", force },
         {
           onSuccess: (outcome) => {
             if (outcome.kind === "queued") {
@@ -401,7 +391,7 @@ export default function SessionView({
                   duration: 15000,
                   action: {
                     label: "Concluir assim mesmo",
-                    onClick: () => handleConclude(true, program ? lastRatingsRef.current : undefined),
+                    onClick: () => handleConclude(true),
                   },
                 },
               );
@@ -412,7 +402,7 @@ export default function SessionView({
         },
       );
     },
-    [completeSession, router, program],
+    [completeSession, router],
   );
 
   // Peso sugerido das séries de trabalho: no treino do programa (pela ordem
@@ -953,17 +943,6 @@ export default function SessionView({
             />
           )}
 
-          {showRatings && (
-            <RatingsSheet
-              boxingToday={program?.boxingToday}
-              busy={completeSession.isPending}
-              onCancel={() => setShowRatings(false)}
-              onSubmit={(ratings) => {
-                setShowRatings(false);
-                handleConclude(false, ratings);
-              }}
-            />
-          )}
 
           {pendingPlateauAlert && (
             <PlateauAlertSheet
