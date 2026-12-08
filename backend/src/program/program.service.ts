@@ -33,6 +33,9 @@ import {
   weekPlan,
 } from './program.logic';
 
+/** Quanto tempo um início de treino guardado offline ainda é aceito. */
+const MAX_OFFLINE_START_DAYS = 3;
+
 export interface ProgramInput {
   name?: string;
   startDate: string;
@@ -76,7 +79,7 @@ export class ProgramService {
     const optional = data.optional ?? [];
     const all = [...rotation, ...optional];
     if (new Set(all).size !== all.length) {
-      throw new BadRequestException('Um treino aparece mais de uma vez na fila/opcionais');
+      throw new BadRequestException({ message: 'Um treino aparece mais de uma vez na fila/opcionais', code: 'INVALID_PROGRAM' });
     }
     const ruleIds = (data.restRules ?? []).flatMap((r) => r.workoutIds);
     const owned = await this.workoutModel
@@ -87,7 +90,7 @@ export class ProgramService {
     const ownedIds = new Set(owned.map((w) => String(w._id)));
     const missing = [...all, ...ruleIds].filter((id) => !ownedIds.has(id));
     if (missing.length) {
-      throw new NotFoundException(`Treino não encontrado: ${[...new Set(missing)].join(', ')}`);
+      throw new NotFoundException({ message: `Treino não encontrado: ${[...new Set(missing)].join(', ')}`, code: 'WORKOUT_NOT_FOUND' });
     }
     return this.programModel
       .findOneAndUpdate(
@@ -126,14 +129,14 @@ export class ProgramService {
     const numbers = weeks.map((w) => w.week).sort((a, b) => a - b);
     const expected = Array.from({ length: cycleWeeks }, (_, i) => i + 1);
     if (numbers.join() !== expected.join()) {
-      throw new BadRequestException(`weeks precisa ter as semanas 1 a ${cycleWeeks}, uma vez cada`);
+      throw new BadRequestException({ message: `weeks precisa ter as semanas 1 a ${cycleWeeks}, uma vez cada`, code: 'INVALID_PROGRAM' });
     }
     return weeks
       .map((w) => {
         const rirMin = w.rirMin ?? null;
         const rirMax = w.rirMax ?? rirMin;
         if (rirMin !== null && rirMax !== null && rirMax < rirMin) {
-          throw new BadRequestException(`Semana ${w.week}: rirMax menor que rirMin`);
+          throw new BadRequestException({ message: `Semana ${w.week}: rirMax menor que rirMin`, code: 'INVALID_PROGRAM' });
         }
         return { week: w.week, rirMin, rirMax: rirMax ?? null, volumeMultiplier: w.volumeMultiplier };
       })
@@ -269,19 +272,39 @@ export class ProgramService {
   }
 
   /** Começa (ou retoma) a sessão de hoje com um treino do programa. */
-  async startSession(userId: string, workoutId: string, now = new Date()) {
+  async startSession(
+    userId: string,
+    workoutId: string,
+    options: { clientId?: string; date?: string } = {},
+    now = new Date(),
+  ) {
+    const today = getSaoPauloStartOfDayUtc(now);
+    const day = options.date ? parseSaoPauloDay(options.date, 'date') : today;
+    if (day > today || day < addSaoPauloDays(today, -MAX_OFFLINE_START_DAYS)) {
+      throw new BadRequestException({
+        message: `date deve ser entre ${MAX_OFFLINE_START_DAYS} dias atrás e hoje`,
+        code: 'INVALID_DATE',
+      });
+    }
     const program = await this.requireActive(userId);
     const inProgram = [...program.rotation, ...program.optional].some((id) => String(id) === workoutId);
     if (!inProgram) {
-      throw new BadRequestException('Esse treino não está no programa');
+      throw new BadRequestException({ message: 'Esse treino não está no programa', code: 'WORKOUT_NOT_IN_PROGRAM' });
     }
     const workout = await this.workoutModel
       .findOne({ _id: toObjectId(workoutId), userId: toObjectId(userId) })
       .lean()
       .exec();
-    if (!workout) throw new NotFoundException('Treino não encontrado');
-    const { started: _started, ...context } = this.contextFor(program, now);
-    const session = await this.sessions.startWorkoutSession(userId, workout, context);
+    if (!workout) throw new NotFoundException({ message: 'Treino não encontrado', code: 'WORKOUT_NOT_FOUND' });
+    // O ciclo e a semana do dia em que o treino começou (meio-dia para não cair na borda).
+    const { started: _started, ...context } = this.contextFor(
+      program,
+      day.getTime() === today.getTime() ? now : new Date(day.getTime() + 12 * 3_600_000),
+    );
+    const session = await this.sessions.startWorkoutSession(userId, workout, context, {
+      clientId: options.clientId,
+      day,
+    });
     return {
       session,
       workout: { ...workout, exercises: scaleExercises(workout.exercises, context.volumeMultiplier) },
@@ -294,7 +317,7 @@ export class ProgramService {
 
   async logActivity(userId: string, type: ActivityType, date?: string) {
     const day = date ? parseSaoPauloDay(date, 'date') : getSaoPauloStartOfDayUtc(new Date());
-    if (day > new Date()) throw new BadRequestException('Datas futuras não são permitidas');
+    if (day > new Date()) throw new BadRequestException({ message: 'Datas futuras não são permitidas', code: 'INVALID_DATE' });
     return this.activityModel
       .findOneAndUpdate(
         { userId: toObjectId(userId), date: day, type },
@@ -318,7 +341,7 @@ export class ProgramService {
     const result = isValidObjectIdString(activityId)
       ? await this.activityModel.deleteOne({ _id: toObjectId(activityId), userId: toObjectId(userId) }).exec()
       : { deletedCount: 0 };
-    if (!result.deletedCount) throw new NotFoundException('Atividade não encontrada');
+    if (!result.deletedCount) throw new NotFoundException({ message: 'Atividade não encontrada', code: 'ACTIVITY_NOT_FOUND' });
     return { deleted: true };
   }
 }

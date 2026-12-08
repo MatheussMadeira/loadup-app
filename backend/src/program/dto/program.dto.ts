@@ -119,6 +119,19 @@ export class SetProgramActiveDto {
 export class StartProgramSessionDto {
   @IsMongoId()
   workoutId: string;
+
+  /** Id gerado no aparelho: o reenvio pela fila offline não cria nem troca nada. */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[\w-]{8,64}$/, { message: 'clientId inválido' })
+  clientId?: string;
+
+  /** Dia em que o treino começou (YYYY-MM-DD, SP); padrão hoje. Até 3 dias atrás. */
+  @IsOptional()
+  @raw()
+  @IsString()
+  @Matches(DATE_ONLY, { message: 'date deve ser YYYY-MM-DD' })
+  date?: string;
 }
 
 export class LogActivityDto {

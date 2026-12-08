@@ -500,29 +500,44 @@ export class TrainingSessionService {
    * - já concluída: 409 ALREADY_TRAINED_TODAY;
    * - com séries de outro treino: 409 SESSION_IN_PROGRESS.
    * Um treino de ontem ainda em andamento (I14) continua sendo o de hoje.
+   *
+   * Fila offline: `clientId` torna o pedido idempotente (o reenvio do mesmo
+   * início devolve a sessão como está, mesmo já com séries ou concluída) e
+   * `day` é o dia em que o treino começou no aparelho, que pode ser anterior
+   * ao dia em que a fila sincronizou.
    */
   async startWorkoutSession(
     userId: string,
     workout: { _id: Types.ObjectId; name: string },
     program: SessionProgramContext | null,
+    options: { clientId?: string; day?: Date } = {},
   ): Promise<TrainingSessionDocument> {
     const today = getSaoPauloStartOfDayUtc(new Date());
-    const ongoing = await this.findOngoingFromPreviousDay(userId, today);
+    const day = options.day ?? today;
+    if (options.clientId) {
+      const replay = await this.trainingSessionModel
+        .findOne({ userId: toObjectId(userId), startClientId: options.clientId })
+        .exec();
+      if (replay) return replay;
+    }
+    const ongoing =
+      day.getTime() === today.getTime() ? await this.findOngoingFromPreviousDay(userId, today) : null;
     const existing =
       ongoing ??
-      (await this.trainingSessionModel.findOne({ userId: toObjectId(userId), date: today }).exec());
+      (await this.trainingSessionModel.findOne({ userId: toObjectId(userId), date: day }).exec());
 
     const assign = (session: TrainingSessionDocument) => {
       session.workoutId = workout._id;
       session.workoutName = workout.name;
       if (program) session.program = program;
+      if (options.clientId) session.startClientId = options.clientId;
     };
 
     if (!existing) {
       const session = new this.trainingSessionModel({
         userId: toObjectId(userId),
-        date: today,
-        dayOfWeek: getDayOfWeek(today),
+        date: day,
+        dayOfWeek: getDayOfWeek(day),
         status: 'partial',
         records: [],
       });
@@ -532,7 +547,7 @@ export class TrainingSessionService {
       } catch (err) {
         // Dois toques ao mesmo tempo: o outro criou a sessão do dia.
         if ((err as { code?: number }).code !== 11000) throw err;
-        return this.startWorkoutSession(userId, workout, program);
+        return this.startWorkoutSession(userId, workout, program, options);
       }
     }
     if (existing.workoutId && String(existing.workoutId) === String(workout._id)) {

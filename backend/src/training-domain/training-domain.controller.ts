@@ -9,6 +9,7 @@ import {
   UpdateWorkoutExerciseDto,
   WorkoutExerciseDto,
 } from '../workouts/dto/workout.dto';
+import { BulkSuggestedWeightDto } from '../exercises/dto/suggestions.dto';
 import { TrainingDomainService } from './training-domain.service';
 
 /** Catálogo com id + personalizados. (/exercises é a busca na API externa.) */
@@ -80,6 +81,17 @@ export class WorkoutsController {
     @Body() body: UpdateWorkoutExerciseDto,
   ) {
     return this.domain.updateWorkoutExercise(userId, workoutId, exerciseId, body);
+  }
+
+  /** Mesmo corpo da ficha: { updates: [{ seriesOrder, suggestedWeight }], markAsNew? }. */
+  @Patch(':workoutId/exercises/:exerciseId/suggested-weight')
+  setSuggestedWeight(
+    @CurrentUser('id') userId: string,
+    @Param('workoutId') workoutId: string,
+    @Param('exerciseId') exerciseId: string,
+    @Body() body: BulkSuggestedWeightDto,
+  ) {
+    return this.domain.setSuggestedWeight(userId, workoutId, exerciseId, body.updates, body.markAsNew);
   }
 
   @Delete(':workoutId/exercises/:exerciseId')

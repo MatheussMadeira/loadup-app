@@ -66,6 +66,16 @@ export class TrainingDomainService {
     return this.workouts.removeWorkoutExercise(userId, workoutId, exerciseId);
   }
 
+  setSuggestedWeight(
+    userId: string,
+    workoutId: string,
+    exerciseId: string,
+    updates: Array<{ seriesOrder: number; suggestedWeight: number | null }>,
+    markAsNew = false,
+  ) {
+    return this.workouts.setSuggestedWeight(userId, workoutId, exerciseId, updates, markAsNew);
+  }
+
   getHistory(userId: string, range: { from?: string; to?: string } = {}) {
     return this.history.getHistory(userId, range);
   }

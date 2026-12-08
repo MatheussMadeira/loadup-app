@@ -81,9 +81,14 @@ export class TrainingSession {
   @Prop({ type: SessionProgramContextSchema })
   program?: SessionProgramContext;
 
+  /** clientId do POST /program/sessions que escolheu o treino (reenvio da fila offline). */
+  @Prop()
+  startClientId?: string;
+
   @Prop({ type: SessionRatingsSchema })
   ratings?: SessionRatings;
 }
 
 export const TrainingSessionSchema = SchemaFactory.createForClass(TrainingSession);
 TrainingSessionSchema.index({ userId: 1, date: 1 }, { unique: true });
+TrainingSessionSchema.index({ userId: 1, startClientId: 1 }, { sparse: true });
