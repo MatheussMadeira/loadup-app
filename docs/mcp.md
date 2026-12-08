@@ -16,7 +16,7 @@ Conecta o Loadup ao Claude (claude.ai, app de desktop e celular) como **conector
 - Versões do protocolo: `2025-11-25`, `2025-06-18`, `2025-03-26` e `2024-11-05`. Se o cliente pedir outra, o servidor responde com a mais nova. Um header `MCP-Protocol-Version` com versão desconhecida recebe `400`.
 - Uma requisição com header `Origin` só passa se ele for `claude.ai`, `claude.com` ou estiver no `CORS_ORIGINS`. Clientes chamando do servidor não mandam `Origin`.
 
-**Sem o SDK oficial (por enquanto).** O brief pede `@modelcontextprotocol/sdk`, mas instalar pacote é passo do dono do projeto. O núcleo JSON-RPC ([mcp.server.ts](../backend/src/mcp/mcp.server.ts)) é pequeno e segue a especificação. Para trocar pelo SDK, instale o pacote e reescreva só `mcp.server.ts` e `mcp.controller.ts`. As ferramentas ([mcp.tools.ts](../backend/src/mcp/mcp.tools.ts)) não mudam.
+**SDK oficial.** O `/mcp` usa `@modelcontextprotocol/sdk` (1.32): `Server` de baixo nível com `StreamableHTTPServerTransport` sem sessão e respostas em JSON (`enableJsonResponse`), um servidor por requisição ([mcp.server.ts](../backend/src/mcp/mcp.server.ts)). O `McpServer` não foi usado porque exigiria reescrever as ferramentas em zod: elas mantêm o JSON Schema e a validação pelos DTOs da API ([mcp.tools.ts](../backend/src/mcp/mcp.tools.ts)). O SDK valida `Accept` (precisa listar `application/json` e `text/event-stream`, senão 406), `Content-Type` e `MCP-Protocol-Version`. Origem, token e 401 continuam no controller.
 
 ### OAuth 2.1
 

@@ -3,15 +3,17 @@ import { JwtService } from '@nestjs/jwt';
 import type { Request, Response } from 'express';
 import { parseCorsOrigins } from '../app.setup';
 import { TrainingDomainService } from '../training-domain/training-domain.service';
-import { handleMessage, JsonRpcResponse, RPC, SUPPORTED_PROTOCOL_VERSIONS } from './mcp.server';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { createMcpServer } from './mcp.server';
 import { publicBaseUrl } from './public-url';
 
 /** Origens de navegador aceitas no /mcp (os clientes MCP chamam do servidor, sem Origin). */
 const CLAUDE_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
 /**
- * Transporte Streamable HTTP do MCP em /mcp, sem sessão: cada POST traz uma
- * mensagem (ou um lote) JSON-RPC e recebe a resposta em JSON. GET (stream
+ * Transporte Streamable HTTP do MCP em /mcp pelo SDK oficial, sem sessão:
+ * cada POST traz uma mensagem (ou um lote) JSON-RPC e recebe a resposta em
+ * JSON. O SDK valida Accept, Content-Type e MCP-Protocol-Version. GET (stream
  * SSE) e DELETE (fim de sessão) não são usados: 405.
  *
  * Autenticação: Bearer emitido pelo OAuth do conector (client mcp:*). Sem
@@ -29,7 +31,7 @@ export class McpController {
   @Post()
   async post(@Req() req: Request, @Res() res: Response) {
     if (!this.originAllowed(req.get('origin'))) {
-      res.status(403).json(rpcError(RPC.INVALID_REQUEST, 'Origem não permitida'));
+      res.status(403).json(rpcError(RPC_INVALID_REQUEST, 'Origem não permitida'));
       return;
     }
     const userId = this.authenticate(req);
@@ -38,35 +40,21 @@ export class McpController {
       return;
     }
 
-    const version = req.get('mcp-protocol-version');
-    if (version && !SUPPORTED_PROTOCOL_VERSIONS.includes(version)) {
-      res.status(400).json(rpcError(RPC.INVALID_REQUEST, `MCP-Protocol-Version não suportada: ${version}`));
-      return;
+    // Um servidor e um transporte por requisição (modo sem sessão do SDK).
+    const server = createMcpServer({ domain: this.domain, userId });
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    res.on('close', () => {
+      void transport.close();
+      void server.close();
+    });
+    try {
+      await server.connect(transport);
+      res.setHeader('Cache-Control', 'no-store');
+      await transport.handleRequest(req, res, req.is('application/json') ? req.body : undefined);
+    } catch (err) {
+      this.logger.error(`Falha no /mcp: ${(err as Error).message}`);
+      if (!res.headersSent) res.status(500).json(rpcError(RPC_INTERNAL, 'Erro interno'));
     }
-
-    const body: unknown = req.body;
-    if (!req.is('application/json') || body === null || typeof body !== 'object') {
-      res.status(400).json(rpcError(RPC.PARSE, 'Corpo JSON-RPC ausente (Content-Type: application/json)'));
-      return;
-    }
-    const batch = Array.isArray(body);
-    const messages = batch ? (body as unknown[]) : [body];
-    if (!messages.length) {
-      res.status(400).json(rpcError(RPC.INVALID_REQUEST, 'Lote vazio'));
-      return;
-    }
-
-    const responses: JsonRpcResponse[] = [];
-    for (const message of messages) {
-      const response = await handleMessage(message, { domain: this.domain, userId });
-      if (response) responses.push(response);
-    }
-    if (!responses.length) {
-      res.status(202).end(); // só notificações
-      return;
-    }
-    res.setHeader('Cache-Control', 'no-store');
-    res.status(200).json(batch ? responses : responses[0]);
   }
 
   @All()
@@ -77,7 +65,7 @@ export class McpController {
       return;
     }
     res.setHeader('Allow', 'POST');
-    res.status(405).json(rpcError(RPC.INVALID_REQUEST, 'Use POST (servidor sem sessão e sem stream)'));
+    res.status(405).json(rpcError(RPC_INVALID_REQUEST, 'Use POST (servidor sem sessão e sem stream)'));
   }
 
   /** userId do token do conector; null se faltar, vencer ou for token do app. */
@@ -99,7 +87,7 @@ export class McpController {
       'WWW-Authenticate',
       `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp", scope="loadup"`,
     );
-    res.status(401).json(rpcError(RPC.INVALID_REQUEST, 'Autenticação necessária'));
+    res.status(401).json(rpcError(RPC_INVALID_REQUEST, 'Autenticação necessária'));
   }
 
   private originAllowed(origin: string | undefined): boolean {
@@ -109,6 +97,9 @@ export class McpController {
     return parseCorsOrigins(process.env.CORS_ORIGINS).some((o) => (typeof o === 'string' ? o === normalized : o.test(normalized)));
   }
 }
+
+const RPC_INVALID_REQUEST = -32600;
+const RPC_INTERNAL = -32603;
 
 function rpcError(code: number, message: string) {
   return { jsonrpc: '2.0', id: null, error: { code, message } };

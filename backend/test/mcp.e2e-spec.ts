@@ -44,7 +44,7 @@ describe('Fase 3: MCP (e2e)', () => {
     return { clientId, code, verifier, ...token.body } as { clientId: string; code: string; verifier: string; access_token: string; refresh_token: string; expires_in: number };
   }
 
-  const rpc = (token: string, body: object) => ctx.http().post('/mcp').set(bearer(token)).set('Content-Type', 'application/json').send(body);
+  const rpc = (token: string, body: object) => ctx.http().post('/mcp').set(bearer(token)).set('Content-Type', 'application/json').set('Accept', 'application/json, text/event-stream').send(body);
   const call = async (token: string, name: string, args: object = {}) => {
     const res = await rpc(token, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }).expect(200);
     return res.body.result as { content: Array<{ text: string }>; isError?: boolean };
@@ -152,6 +152,8 @@ describe('Fase 3: MCP (e2e)', () => {
       expect(unknownTool.body.error.code).toBe(-32602);
       await rpc(token, { jsonrpc: '2.0', id: 1, method: 'ping' }).set('Origin', 'https://evil.example').expect(403);
       await rpc(token, { jsonrpc: '2.0', id: 1, method: 'ping' }).set('MCP-Protocol-Version', '1999-01-01').expect(400);
+      // Transporte do SDK: o cliente precisa aceitar JSON e SSE.
+      await ctx.http().post('/mcp').set(bearer(token)).set('Accept', 'application/json').send({ jsonrpc: '2.0', id: 1, method: 'ping' }).expect(406);
     });
 
     it('monta e lê treinos pelas ferramentas, com os campos da 2e e erros como isError', async () => {
