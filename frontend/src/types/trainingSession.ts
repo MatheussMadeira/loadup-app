@@ -10,6 +10,8 @@ export interface RepRangeAlert {
   exerciseName: string;
   repsMin: number;
   repsMax: number;
+  /** A mesma informação guardada no sino; marcada como lida depois de mostrada. */
+  notificationId?: string;
 }
 
 export interface LoggedSet {
