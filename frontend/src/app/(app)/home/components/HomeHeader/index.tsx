@@ -95,8 +95,9 @@ export default function HomeHeader({
         <StatCard
           icon={<Flame size={15} />}
           label={strings.home.statStreak}
-          value={summary?.workoutStreak?.currentDays ?? 0}
-          unit={strings.home.statDays}
+          // M5: semanas seguidas com treino (combina com a fila sem dia fixo).
+          value={summary?.workoutStreak?.currentWeeks ?? 0}
+          unit={strings.home.statWeeks}
         />
         <StatCard
           icon={<CheckCircle2 size={15} />}
