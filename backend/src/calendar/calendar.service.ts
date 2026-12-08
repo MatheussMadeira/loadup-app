@@ -24,6 +24,7 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 import { toObjectId } from '../common/utils/object-id.util';
+import { TrainingSessionService } from '../training-session/training-session.service';
 
 @Injectable()
 export class CalendarService {
@@ -32,6 +33,7 @@ export class CalendarService {
     private readonly trainingSheetModel: Model<TrainingSheetDocument>,
     @InjectModel(TrainingSession.name)
     private readonly trainingSessionModel: Model<TrainingSessionDocument>,
+    private readonly trainingSessionService: TrainingSessionService,
   ) {}
 
   private getDay(sheet: TrainingSheetDocument, dayOfWeek: string) {
@@ -253,14 +255,25 @@ export class CalendarService {
         records: [],
       });
     }
+    let savedSession: TrainingSessionDocument;
     if (action === 'completed' || action === 'skipped') {
-      session.status = action;
+      // M7: mesmo caminho da conclusão pelo treino. Antes o calendário só
+      // trocava o status: não gravava completedAt nem disparava
+      // session.completed (platô, sugestões). completeSession é idempotente.
+      if (session.isNew) await session.save();
+      const { session: done } = await this.trainingSessionService.completeSession(
+        userId,
+        session._id.toString(),
+        action,
+      );
+      savedSession = done;
     } else if (action === 'reset') {
       session.status = 'partial';
+      session.completedAt = undefined;
+      savedSession = await session.save();
     } else {
       throw new BadRequestException('Invalid action');
     }
-    const savedSession = await session.save();
     const sessionStatus =
       savedSession.status === 'completed'
         ? 'completed'
