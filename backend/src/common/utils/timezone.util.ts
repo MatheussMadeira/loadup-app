@@ -91,3 +91,8 @@ export function addSaoPauloDays(day: Date, amount: number): Date {
   const target = new Date(Date.UTC(y, m - 1, d + amount));
   return parseSaoPauloDay(target.toISOString().slice(0, 10));
 }
+
+/** "dd/MM/yyyy" do dia em SP (rótulos para o usuário, M12). */
+export function formatSaoPauloDate(value: Date = new Date()): string {
+  return formatInTimeZone(value, SAO_PAULO_TIMEZONE, 'dd/MM/yyyy');
+}

@@ -9,6 +9,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { TrainingSheet, TrainingSheetDocument } from './schemas/training-sheet.schema';
 import { toObjectId } from '../common/utils/object-id.util';
+import { formatSaoPauloDate } from '../common/utils/timezone.util';
 import { CsvExerciseRow } from '../exercises-api/dto/csv-import.dto';
 import { ExerciseDatabaseService } from '../exercises-api/services/exercise-database.service';
 
@@ -173,7 +174,7 @@ export class TrainingSheetService {
     const sheet = await this.getTrainingSheet(userId);
 
     const snapshot = {
-      label: label ?? `Versão ${new Date().toLocaleDateString('pt-BR')}`,
+      label: label ?? `Versão ${formatSaoPauloDate()}`,
       type: label ? 'manual' : 'auto',
       days: JSON.parse(JSON.stringify(sheet.days)),
       createdAt: new Date(),
@@ -228,7 +229,7 @@ export class TrainingSheetService {
     // Auto-save current state before restoring
     await this.saveSnapshot(
       userId,
-      `Antes de restaurar — ${new Date().toLocaleDateString('pt-BR')}`,
+      `Antes de restaurar — ${formatSaoPauloDate()}`,
     );
 
     const freshSheet = await this.getTrainingSheet(userId);
