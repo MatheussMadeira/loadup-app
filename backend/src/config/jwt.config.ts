@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 export const jwtConfig = (configService: ConfigService) => ({
   secret: configService.getOrThrow<string>('JWT_SECRET'),
   signOptions: {
-    expiresIn: configService.get<string>('JWT_EXPIRES_IN') || '24h',
+    // Access token curto: o cliente renova com o refresh token (ver TokenService).
+    expiresIn: configService.get<string>('JWT_EXPIRES_IN') || '1h',
   },
 });

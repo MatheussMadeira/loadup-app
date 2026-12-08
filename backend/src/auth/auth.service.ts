@@ -1,13 +1,13 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { UsersService } from '../users/users.service';
+import { TokenService, TokenSubject } from './tokens/token.service';
 
 @Injectable()
 export class AuthService {
   constructor(
-    private usersService: UsersService,
-    private jwtService: JwtService,
+    private readonly usersService: UsersService,
+    private readonly tokenService: TokenService,
   ) {}
 
   async register(name: string, email: string, password: string) {
@@ -27,15 +27,24 @@ export class AuthService {
     return this.createAuthResponse(user._id.toString(), user.name, user.email, user.createdAt);
   }
 
-  private createAuthResponse(id: string, name: string, email: string, createdAt: Date) {
-    const token = this.jwtService.sign({ sub: id, email, name });
-    return {
-      id,
-      name,
-      email,
-      token,
-      expiresIn: 86400,
-      createdAt,
-    };
+  /** Troca o refresh token por um par novo (ver TokenService.rotate). */
+  async refresh(refreshToken: string) {
+    return this.tokenService.rotate(refreshToken, async (userId): Promise<TokenSubject | null> => {
+      try {
+        const user = await this.usersService.findById(userId);
+        return { id: user._id.toString(), email: user.email, name: user.name };
+      } catch {
+        return null; // usuário apagado: a família de tokens é revogada
+      }
+    });
+  }
+
+  async logout(refreshToken: string) {
+    await this.tokenService.revoke(refreshToken);
+  }
+
+  private async createAuthResponse(id: string, name: string, email: string, createdAt: Date) {
+    const tokens = await this.tokenService.issueTokens({ id, email, name });
+    return { id, name, email, createdAt, ...tokens };
   }
 }

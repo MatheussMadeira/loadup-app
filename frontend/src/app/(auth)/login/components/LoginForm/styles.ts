@@ -1,5 +1,16 @@
 import styled from "styled-components";
 
+export const StyledNotice = styled.div`
+  font-family: var(--font-inter), sans-serif;
+  font-size: 13px;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-radius: 12px;
+  padding: 10px 16px;
+  text-align: center;
+`;
+
 export const StyledError = styled.div`
   font-family: var(--font-inter), sans-serif;
   font-size: 13px;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { strings } from "@/constants/strings";
 import { useLogin } from "@/hooks/useAuth";
@@ -14,6 +14,7 @@ import {
   StyledInput,
   StyledInputIcon,
   StyledInputRow,
+  StyledNotice,
   StyledSubmitButton,
 } from "./styles";
 
@@ -34,6 +35,13 @@ export default function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const login = useLogin();
+  const [expired, setExpired] = useState(false);
+
+  // Lido no efeito (e não com useSearchParams) para a página de login seguir
+  // estática, sem precisar de Suspense.
+  useEffect(() => {
+    setExpired(new URLSearchParams(window.location.search).get("expired") === "1");
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,6 +50,13 @@ export default function LoginForm() {
 
   return (
     <StyledForm onSubmit={handleSubmit}>
+      {expired && !login.error && (
+        <StyledNotice role="status">
+          Sua sessão expirou. Entre de novo: séries salvas no aparelho serão
+          enviadas em seguida.
+        </StyledNotice>
+      )}
+
       {login.error && (
         <StyledError>
           {login.error.message || strings.auth.errorGeneric}

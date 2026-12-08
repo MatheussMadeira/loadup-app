@@ -21,7 +21,7 @@ const dbName = `loadup_test_${randomBytes(6).toString('hex')}`;
 process.env.MONGODB_URI = `${baseUri.replace(/\/?$/, '/')}${dbName}`;
 
 process.env.JWT_SECRET = randomBytes(48).toString('base64url');
-process.env.JWT_EXPIRES_IN = '24h';
+process.env.JWT_EXPIRES_IN = '1h';
 process.env.CORS_ORIGINS = 'http://localhost:3001';
 
 const vapid = webpush.generateVAPIDKeys();

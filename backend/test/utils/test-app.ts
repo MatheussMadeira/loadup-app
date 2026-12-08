@@ -40,6 +40,7 @@ export interface TestUser {
   email: string;
   password: string;
   token: string;
+  refreshToken: string;
 }
 
 export async function registerUser(
@@ -56,7 +57,38 @@ export async function registerUser(
     .set('X-Forwarded-For', `198.51.100.${userSeq % 250}`)
     .send({ name: overrides.name ?? `User ${userSeq}`, email, password })
     .expect(201);
-  return { id: res.body.id, email, password, token: res.body.token };
+  return { id: res.body.id, email, password, token: res.body.token, refreshToken: res.body.refreshToken };
 }
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+const ALL_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+/** Cria a ficha com todos os dias de treino e um exercício em cada dia. */
+export async function createSheetWithExercise(ctx: TestContext, token: string) {
+  const days = Object.fromEntries(ALL_DAYS.map((d) => [d, { status: 'training' }]));
+  await ctx.http().post('/training-sheet').set(bearer(token)).send({ days }).expect(201);
+  for (const day of ALL_DAYS) {
+    await ctx
+      .http()
+      .post(`/training-sheet/days/${day}/exercises`)
+      .set(bearer(token))
+      .send({
+        name: 'Agachamento livre',
+        muscleGroup: 'Pernas',
+        series: [
+          { type: 'warm-up', repsMin: 8, repsMax: 10, restTime: 60 },
+          { type: 'working', repsMin: 4, repsMax: 6, restTime: 150 },
+          { type: 'working', repsMin: 4, repsMax: 6, restTime: 150 },
+        ],
+      })
+      .expect(201);
+  }
+}
+
+/** Ficha + sessão de hoje. Devolve o id da sessão. */
+export async function createTodaySession(ctx: TestContext, token: string): Promise<string> {
+  await createSheetWithExercise(ctx, token);
+  const res = await ctx.http().get('/training-sessions/today').set(bearer(token)).expect(200);
+  return res.body._id;
+}

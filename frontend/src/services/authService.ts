@@ -12,7 +12,18 @@ export const authService = {
   },
 
   storeToken(response: AuthResponse): void {
-    tokenStorage.set(response.token);
+    tokenStorage.setTokens({
+      token: response.token,
+      refreshToken: response.refreshToken,
+      expiresIn: response.expiresIn,
+    });
+  },
+
+  /** Revoga o refresh token no servidor. Melhor esforço: offline, só limpa local. */
+  async logout(): Promise<void> {
+    const refreshToken = tokenStorage.getRefresh();
+    if (!refreshToken) return;
+    await apiClient.post<void>("/auth/logout", { refreshToken }).catch(() => undefined);
   },
 
   storeName(response: AuthResponse): void {

@@ -1,70 +1,93 @@
+import {
+  API_BASE_URL,
+  ApiError,
+  NetworkError,
+  PROACTIVE_REFRESH_MS,
+  refreshSession,
+  safeJson,
+} from "./authSession";
 import { tokenStorage } from "./tokenStorage";
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+export { ApiError, NetworkError } from "./authSession";
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = tokenStorage.get();
+type AuthFailureHandler = () => void;
 
-  const headers = new Headers(init.headers);
-  headers.set("Content-Type", "application/json");
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
+/**
+ * Chamado quando a sessão acabou de verdade (o refresh foi recusado).
+ * Limpa só os tokens: a fila offline de séries (lib/recordQueue) fica no
+ * IndexedDB e é enviada assim que o mesmo usuário entrar de novo.
+ */
+const defaultAuthFailureHandler: AuthFailureHandler = () => {
+  tokenStorage.clear();
+  if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+    window.location.href = "/login?expired=1";
   }
+};
 
-  const response = await fetch(`${BASE_URL}${path}`, { ...init, headers });
+let authFailureHandler: AuthFailureHandler = defaultAuthFailureHandler;
 
-  if (response.status === 401 && !path.startsWith("/auth")) {
-    tokenStorage.clear();
-    window.location.href = "/login";
-    return Promise.reject(new Error("Sessão expirada"));
-  }
-
-  if (response.status === 204) {
-    return undefined as unknown as T;
-  }
-
-  const body: unknown = await response.json();
-
-  if (!response.ok) {
-    const message =
-      body !== null &&
-      typeof body === "object" &&
-      "message" in body &&
-      typeof (body as Record<string, unknown>).message === "string"
-        ? (body as { message: string }).message
-        : "Erro inesperado";
-    throw new Error(message);
-  }
-
-  return body as T;
+export function setAuthFailureHandler(handler: AuthFailureHandler | null): void {
+  authFailureHandler = handler ?? defaultAuthFailureHandler;
 }
 
-async function requestFile<T>(path: string, formData: FormData): Promise<T> {
-  const token = tokenStorage.get();
+function isAuthPath(path: string): boolean {
+  return path.startsWith("/auth/");
+}
 
-  const headers = new Headers();
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
+/**
+ * Renova antes de mandar a requisição se o access token vence em menos de
+ * PROACTIVE_REFRESH_MS. Falha de rede aqui não impede a requisição: ela segue
+ * com o token atual e o tratamento de 401 decide depois.
+ */
+async function refreshIfExpiring(): Promise<void> {
+  const expiresAt = tokenStorage.getExpiresAt();
+  if (!expiresAt || !tokenStorage.getRefresh()) return;
+  if (expiresAt - Date.now() > PROACTIVE_REFRESH_MS) return;
+  try {
+    const ok = await refreshSession();
+    if (!ok) authFailureHandler();
+  } catch {
+    // transitório: tenta com o token atual
   }
-  // Do NOT set Content-Type — browser sets it with the multipart boundary
+}
 
-  const response = await fetch(`${BASE_URL}${path}`, {
-    method: "POST",
-    headers,
-    body: formData,
-  });
+async function send(path: string, init: RequestInit, json: boolean): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (json) headers.set("Content-Type", "application/json");
+  const token = tokenStorage.get();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  try {
+    return await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+  } catch {
+    throw new NetworkError();
+  }
+}
 
-  if (response.status === 401 && !path.startsWith("/auth")) {
-    tokenStorage.clear();
-    window.location.href = "/login";
-    return Promise.reject(new Error("Sessão expirada"));
+async function request<T>(path: string, init: RequestInit, json = true): Promise<T> {
+  if (!isAuthPath(path)) await refreshIfExpiring();
+
+  let response = await send(path, init, json);
+
+  if (response.status === 401 && !isAuthPath(path)) {
+    // Uma tentativa de renovar e repetir. Se a renovação falhar por rede, o
+    // erro sobe como NetworkError e o usuário continua logado.
+    const refreshed = await refreshSession();
+    if (!refreshed) {
+      authFailureHandler();
+      throw new ApiError(401, "Sessão expirada");
+    }
+    response = await send(path, init, json);
+    if (response.status === 401) {
+      authFailureHandler();
+      throw new ApiError(401, "Sessão expirada");
+    }
   }
 
   if (response.status === 204) {
     return undefined as unknown as T;
   }
 
-  const body: unknown = await response.json();
+  const body = await safeJson(response);
 
   if (!response.ok) {
     const message =
@@ -74,7 +97,7 @@ async function requestFile<T>(path: string, formData: FormData): Promise<T> {
       typeof (body as Record<string, unknown>).message === "string"
         ? (body as { message: string }).message
         : "Erro inesperado";
-    throw new Error(message);
+    throw new ApiError(response.status, message);
   }
 
   return body as T;
@@ -97,7 +120,8 @@ export const apiClient = {
     return request<T>(path, { method: "DELETE" });
   },
 
+  // Sem Content-Type: o navegador define o multipart com o boundary.
   postFile<T>(path: string, formData: FormData): Promise<T> {
-    return requestFile<T>(path, formData);
+    return request<T>(path, { method: "POST", body: formData }, false);
   },
 };

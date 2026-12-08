@@ -2,6 +2,7 @@ import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs
 import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RegisterDto } from './dto/register.dto';
 
 const MINUTE = 60_000;
@@ -30,5 +31,19 @@ export class AuthController {
   )
   async login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto.email.toLowerCase(), loginDto.password);
+  }
+
+  /** Troca o refresh token por um par novo. 401: entrar de novo. 409: outra aba já renovou. */
+  @HttpCode(HttpStatus.OK)
+  @Post('refresh')
+  @RateLimit({ name: 'refresh:ip', limit: 60, windowMs: MINUTE, by: 'ip' })
+  async refresh(@Body() dto: RefreshTokenDto) {
+    return this.authService.refresh(dto.refreshToken);
+  }
+
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post('logout')
+  async logout(@Body() dto: RefreshTokenDto) {
+    await this.authService.logout(dto.refreshToken);
   }
 }

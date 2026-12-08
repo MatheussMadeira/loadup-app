@@ -1,0 +1,112 @@
+import * as jwt from 'jsonwebtoken';
+import { bearer, closeTestApp, createTestApp, registerUser, TestContext } from './utils/test-app';
+
+/**
+ * C3: access token curto + refresh token rotativo.
+ * Um treino em andamento nunca deve terminar em 401 por expiração do access.
+ */
+describe('C3 refresh token (e2e)', () => {
+  let ctx: TestContext;
+
+  beforeAll(async () => {
+    ctx = await createTestApp();
+  });
+
+  afterAll(async () => {
+    await closeTestApp(ctx);
+  });
+
+  const refresh = (refreshToken: unknown) =>
+    ctx.http().post('/auth/refresh').set('X-Forwarded-For', '192.0.2.10').send({ refreshToken });
+
+  it('login e register devolvem access token, refresh token e expiresIn coerente', async () => {
+    const user = await registerUser(ctx);
+    const res = await ctx
+      .http()
+      .post('/auth/login')
+      .set('X-Forwarded-For', '192.0.2.11')
+      .send({ email: user.email, password: user.password })
+      .expect(200);
+
+    expect(res.body.refreshToken).toEqual(expect.any(String));
+    expect(res.body.refreshToken.length).toBeGreaterThanOrEqual(40);
+    const decoded = jwt.decode(res.body.token) as { exp: number; iat: number };
+    expect(res.body.expiresIn).toBe(decoded.exp - decoded.iat);
+  });
+
+  it('o refresh token não é guardado em texto puro no banco', async () => {
+    const user = await registerUser(ctx);
+    const docs = await ctx.connection.collection('refreshtokens').find({}).toArray();
+    expect(docs.length).toBeGreaterThan(0);
+    const raw = JSON.stringify(docs);
+    expect(raw).not.toContain(user.refreshToken);
+  });
+
+  it('POST /auth/refresh troca o par e o access novo funciona', async () => {
+    const user = await registerUser(ctx);
+    const res = await refresh(user.refreshToken).expect(200);
+
+    expect(res.body.token).toEqual(expect.any(String));
+    expect(res.body.refreshToken).not.toBe(user.refreshToken);
+    expect(res.body.expiresIn).toBeGreaterThan(0);
+    await ctx.http().get('/training-sheet').set(bearer(res.body.token)).expect(404);
+  });
+
+  it('o refresh antigo é recusado depois da rotação (fora da janela de tolerância)', async () => {
+    const user = await registerUser(ctx);
+    const first = await refresh(user.refreshToken).expect(200);
+
+    // Simula o token antigo ter sido trocado há mais tempo que a tolerância.
+    await ctx
+      .connection.collection('refreshtokens')
+      .updateMany({ rotatedAt: { $ne: null } }, { $set: { rotatedAt: new Date(Date.now() - 60_000) } });
+
+    await refresh(user.refreshToken).expect(401);
+    // Reuso detectado: a família inteira é revogada, inclusive o token novo.
+    await refresh(first.body.refreshToken).expect(401);
+  });
+
+  it('dois refresh simultâneos com o mesmo token não derrubam a sessão', async () => {
+    const user = await registerUser(ctx);
+    const winner = await refresh(user.refreshToken).expect(200);
+    // O segundo pedido (outra aba, retry de rede) chega logo depois.
+    const late = await refresh(user.refreshToken);
+    expect(late.status).toBe(409);
+    // O token novo do primeiro continua válido.
+    await refresh(winner.body.refreshToken).expect(200);
+  });
+
+  it('refresh vencido é recusado', async () => {
+    const user = await registerUser(ctx);
+    await ctx
+      .connection.collection('refreshtokens')
+      .updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    await refresh(user.refreshToken).expect(401);
+  });
+
+  it.each([
+    ['ausente', undefined],
+    ['vazio', ''],
+    ['não-string', 123],
+    ['desconhecido', 'x'.repeat(64)],
+  ])('refresh %s volta 400 ou 401', async (_case, value) => {
+    const res = await refresh(value);
+    expect([400, 401]).toContain(res.status);
+  });
+
+  it('POST /auth/logout revoga o refresh token', async () => {
+    const user = await registerUser(ctx);
+    await ctx.http().post('/auth/logout').send({ refreshToken: user.refreshToken }).expect(204);
+    await refresh(user.refreshToken).expect(401);
+  });
+
+  it('access token vencido volta 401 (o cliente usa o refresh)', async () => {
+    const user = await registerUser(ctx);
+    const expired = jwt.sign(
+      { sub: user.id, email: user.email, iat: Math.floor(Date.now() / 1000) - 7200 },
+      process.env.JWT_SECRET!,
+      { expiresIn: '1h' },
+    );
+    await ctx.http().get('/training-sheet').set(bearer(expired)).expect(401);
+  });
+});
