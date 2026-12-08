@@ -35,6 +35,9 @@ export interface SessionCompletedEvent {
   records: SessionRecord[];
 }
 
+/** Até quanto tempo depois do início um treino de ontem ainda é "o de hoje". */
+const ONGOING_WINDOW_MS = 6 * 60 * 60 * 1000;
+
 @Injectable()
 export class TrainingSessionService {
   constructor(
@@ -425,8 +428,30 @@ export class TrainingSessionService {
     return { session: saved, repRangeAlerts };
   }
 
+  /**
+   * Treino que atravessa a meia-noite (I14): se há uma sessão de um dia
+   * anterior iniciada há menos de ONGOING_WINDOW_MS e ainda em andamento
+   * (ativa ou pausada), /today continua devolvendo ela. Sem isso, o primeiro
+   * refetch depois das 00h criava a sessão do dia seguinte, as séries
+   * restantes iam para ela e a de ontem ficava "active" para sempre. A sessão
+   * continua contando no dia em que começou.
+   */
+  private async findOngoingFromPreviousDay(userId: string, today: Date) {
+    return this.trainingSessionModel
+      .findOne({
+        userId: toObjectId(userId),
+        date: { $lt: today },
+        status: { $in: ['active', 'partial'] },
+        startedAt: { $gte: new Date(Date.now() - ONGOING_WINDOW_MS) },
+      })
+      .sort({ startedAt: -1 })
+      .exec();
+  }
+
   async getTodaySession(userId: string) {
     const date = getSaoPauloStartOfDayUtc(new Date());
+    const ongoing = await this.findOngoingFromPreviousDay(userId, date);
+    if (ongoing) return ongoing;
     let session = await this.trainingSessionModel
       .findOne({ userId: toObjectId(userId), date })
       .exec();
