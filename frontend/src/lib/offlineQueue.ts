@@ -1,0 +1,228 @@
+/**
+ * Fila offline de séries registradas (C4).
+ *
+ * Toda série entra aqui ANTES de ir para a rede, com um clientId gerado no
+ * aparelho. O backend ignora um clientId repetido (devolve 200 com
+ * `duplicate: true`), então reenviar é sempre seguro: resposta perdida, aba
+ * fechada no meio, retry após voltar o sinal.
+ *
+ * Regras do envio (drain):
+ * - sequencial, na ordem de registro, e uma execução por vez;
+ * - só itens do usuário logado;
+ * - sucesso (inclusive duplicado) remove o item;
+ * - erro permanente (4xx que não seja 401/408/429) remove o item e avisa:
+ *   reenviar não vai mudar o resultado (sessão apagada, payload inválido);
+ * - erro transitório (rede, 5xx, 401, 408, 429) para o envio e mantém o item
+ *   para a próxima tentativa. 401 aqui significa que o refresh já falhou e o
+ *   usuário vai para o login; a série fica guardada até ele voltar.
+ */
+
+export interface QueuedRecord<P = unknown> {
+  clientId: string;
+  sessionId: string;
+  userId: string;
+  payload: P;
+  createdAt: number;
+  attempts: number;
+}
+
+export interface QueueStorage<P> {
+  read(): Promise<QueuedRecord<P>[]>;
+  write(items: QueuedRecord<P>[]): Promise<void>;
+}
+
+export type SendRecord<P, R> = (item: QueuedRecord<P>) => Promise<R>;
+
+/** Série guardada no aparelho; será enviada depois. Não é falha do usuário. */
+export class RecordQueuedError extends Error {
+  constructor(readonly cause?: unknown) {
+    super("Série salva no aparelho; será enviada quando a conexão voltar.");
+    this.name = "RecordQueuedError";
+  }
+}
+
+/** O servidor recusou a série de vez; ela saiu da fila. */
+export class RecordRejectedError extends Error {
+  constructor(
+    readonly item: QueuedRecord,
+    readonly cause: unknown,
+  ) {
+    super(cause instanceof Error ? cause.message : "Série recusada pelo servidor");
+    this.name = "RecordRejectedError";
+  }
+}
+
+export interface DrainResult {
+  sent: number;
+  dropped: number;
+  remaining: number;
+}
+
+export interface OfflineQueueOptions<P, R> {
+  storage: QueueStorage<P>;
+  send: SendRecord<P, R>;
+  onDropped?: (item: QueuedRecord<P>, error: unknown) => void;
+  onSent?: (item: QueuedRecord<P>, result: R) => void;
+}
+
+const TRANSIENT_STATUSES = new Set([401, 408, 429]);
+
+export function isPermanentFailure(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status;
+  return (
+    typeof status === "number" &&
+    status >= 400 &&
+    status < 500 &&
+    !TRANSIENT_STATUSES.has(status)
+  );
+}
+
+interface Waiter<R> {
+  resolve: (value: R) => void;
+  reject: (error: unknown) => void;
+}
+
+export function createOfflineQueue<P, R>(options: OfflineQueueOptions<P, R>) {
+  const { storage, send, onDropped, onSent } = options;
+  const listeners = new Set<(items: QueuedRecord<P>[]) => void>();
+  const waiters = new Map<string, Waiter<R>>();
+
+  // Escritas serializadas: duas abas/chamadas não sobrescrevem uma à outra
+  // dentro desta instância (ler-modificar-gravar sempre em sequência).
+  let writeChain: Promise<unknown> = Promise.resolve();
+  function mutate(fn: (items: QueuedRecord<P>[]) => QueuedRecord<P>[]) {
+    const next = writeChain.then(async () => {
+      const items = fn(await storage.read());
+      await storage.write(items);
+      listeners.forEach((l) => l(items));
+      return items;
+    });
+    writeChain = next.catch(() => undefined);
+    return next;
+  }
+
+  async function list(userId?: string): Promise<QueuedRecord<P>[]> {
+    await writeChain;
+    const items = await storage.read();
+    return userId ? items.filter((i) => i.userId === userId) : items;
+  }
+
+  function enqueue(item: QueuedRecord<P>) {
+    return mutate((items) =>
+      items.some((i) => i.clientId === item.clientId) ? items : [...items, item],
+    );
+  }
+
+  function remove(clientId: string) {
+    return mutate((items) => items.filter((i) => i.clientId !== clientId));
+  }
+
+  let running: Promise<DrainResult> | null = null;
+  let rerun: string | null = null;
+
+  async function drainOnce(userId: string): Promise<DrainResult> {
+    let sent = 0;
+    let dropped = 0;
+    const pending = await list(userId);
+
+    for (const item of pending) {
+      try {
+        const result = await send(item);
+        await remove(item.clientId);
+        sent++;
+        onSent?.(item, result);
+        settle(item.clientId, (w) => w.resolve(result));
+      } catch (error) {
+        if (isPermanentFailure(error)) {
+          await remove(item.clientId);
+          dropped++;
+          onDropped?.(item, error);
+          settle(item.clientId, (w) =>
+            w.reject(new RecordRejectedError(item as QueuedRecord, error)),
+          );
+          continue;
+        }
+        await mutate((items) =>
+          items.map((i) =>
+            i.clientId === item.clientId ? { ...i, attempts: i.attempts + 1 } : i,
+          ),
+        );
+        // Transitório: o resto da fila espera a próxima tentativa.
+        for (const rest of pending.slice(pending.indexOf(item))) {
+          settle(rest.clientId, (w) => w.reject(new RecordQueuedError(error)));
+        }
+        break;
+      }
+    }
+
+    const remaining = (await list(userId)).length;
+    return { sent, dropped, remaining };
+  }
+
+  function settle(clientId: string, fn: (w: Waiter<R>) => void) {
+    const waiter = waiters.get(clientId);
+    if (!waiter) return;
+    waiters.delete(clientId);
+    fn(waiter);
+  }
+
+  /**
+   * Envia o que estiver pendente para o usuário. Se já houver um envio em
+   * curso, devolve o mesmo e agenda mais uma passada no fim, para pegar itens
+   * que entraram no meio.
+   */
+  function drain(userId: string): Promise<DrainResult> {
+    if (running) {
+      rerun = userId;
+      return running;
+    }
+    running = (async () => {
+      let result = await drainOnce(userId);
+      while (rerun) {
+        const next = rerun;
+        rerun = null;
+        const extra = await drainOnce(next);
+        result = {
+          sent: result.sent + extra.sent,
+          dropped: result.dropped + extra.dropped,
+          remaining: extra.remaining,
+        };
+      }
+      return result;
+    })().finally(() => {
+      running = null;
+      rerun = null;
+    });
+    return running;
+  }
+
+  /**
+   * Guarda a série e tenta enviar agora.
+   * - resolve com a resposta do servidor;
+   * - rejeita com RecordQueuedError se ficou guardada para depois;
+   * - rejeita com RecordRejectedError se o servidor recusou de vez.
+   */
+  async function submit(item: QueuedRecord<P>): Promise<R> {
+    await enqueue(item);
+    const result = new Promise<R>((resolve, reject) => {
+      waiters.set(item.clientId, { resolve, reject });
+    });
+    void drain(item.userId).then(() => {
+      // Nenhuma passada chegou nele (ex.: removido por outra aba): trata como
+      // guardado; o próximo drain resolve a situação.
+      settle(item.clientId, (w) => w.reject(new RecordQueuedError()));
+    }, (error) => {
+      settle(item.clientId, (w) => w.reject(new RecordQueuedError(error)));
+    });
+    return result;
+  }
+
+  function subscribe(listener: (items: QueuedRecord<P>[]) => void): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
+  return { enqueue, remove, list, drain, submit, subscribe };
+}
+
+export type OfflineQueue<P, R> = ReturnType<typeof createOfflineQueue<P, R>>;

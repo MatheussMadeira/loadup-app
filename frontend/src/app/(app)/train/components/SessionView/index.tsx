@@ -313,7 +313,8 @@ export default function SessionView({
             router.push("/session/completed");
           }
         },
-        onError: () => toast.error("Erro ao concluir treino. Tente novamente."),
+        onError: (error) =>
+          toast.error(error.message || "Erro ao concluir treino. Tente novamente."),
       },
     );
   }, [completeSession, router]);

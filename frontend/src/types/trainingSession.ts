@@ -20,6 +20,8 @@ export interface LoggedSet {
   weight: number;
   repsCompleted: number;
   restTime: number;
+  /** Id gerado no aparelho (fila offline); o backend usa para deduplicar. */
+  clientId?: string;
 }
 
 export interface TrainingSession {
@@ -44,12 +46,15 @@ export interface AddRecordPayload {
   weight: number;
   repsCompleted: number;
   restTime: number;
+  clientId?: string;
 }
 
 export interface AddRecordResponse {
   session: TrainingSession;
   repRangeAlert: RepRangeAlert | null;
   plateauAlert: PlateauAlert | null;
+  /** true quando o clientId já tinha sido gravado (reenvio da fila). */
+  duplicate?: boolean;
 }
 
 export interface CompleteSessionResponse {

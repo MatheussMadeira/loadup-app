@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { queryClient as globalQueryClient } from "@/lib/queryClient";
 import { clearPersistedQueryCache } from "@/lib/queryPersister";
+import { recordQueue } from "@/lib/recordQueue";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { authService } from "@/services/authService";
 import { LoginPayload, RegisterPayload } from "@/types";
@@ -39,7 +40,18 @@ export function useRegister(options?: { onSuccess?: () => void }) {
 export function useLogout() {
   const router = useRouter();
 
-  return function logout() {
+  return async function logout() {
+    // Antes de sair, uma última tentativa de mandar séries guardadas no
+    // aparelho (com limite, para o botão não travar sem rede). O que não for
+    // enviado continua na fila e sai no próximo login desse usuário.
+    const userId = tokenStorage.getUserId();
+    if (userId) {
+      await Promise.race([
+        recordQueue.drain(userId).catch(() => undefined),
+        new Promise((r) => setTimeout(r, 4000)),
+      ]);
+    }
+    await authService.logout();
     tokenStorage.clear();
     globalQueryClient.clear();
     // O cache tambem vive em disco agora — limpar so a memoria deixaria os

@@ -5,6 +5,10 @@ export type SessionRecordDocument = SessionRecord & Document;
 
 @Schema()
 export class SessionRecord {
+  /** Id gerado no cliente; garante que o reenvio da mesma série não duplica. */
+  @Prop({ required: false })
+  clientId?: string;
+
   @Prop({ required: true })
   exerciseName: string;
 

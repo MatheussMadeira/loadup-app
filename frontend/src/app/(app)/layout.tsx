@@ -9,6 +9,7 @@ import RestTimerWidget from "@/components/RestTimerWidget";
 import WorkoutTimerWidget from "@/components/WorkoutTimerWidget";
 import { RestAlertsProvider } from "@/app/(app)/train/context/RestAlertsContext";
 import { RestTimerProvider } from "@/context/RestTimerContext";
+import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { Toaster } from "sonner";
 
@@ -43,6 +44,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <StyledContent id="app-scroll" ref={scrollRef}>
             {children}
           </StyledContent>
+          <OfflineSyncBadge />
           <RestTimerWidget />
           <WorkoutTimerWidget />
           <BottomNavBar />
@@ -63,6 +65,37 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     </RestAlertsProvider>
   );
 }
+
+/** Envia a fila offline de séries e mostra quantas ainda faltam (C4). */
+function OfflineSyncBadge() {
+  const pending = useOfflineSync();
+  if (pending === 0) return null;
+  return (
+    <StyledSyncBadge role="status" aria-live="polite">
+      {pending === 1
+        ? "1 série aguardando envio"
+        : `${pending} séries aguardando envio`}
+    </StyledSyncBadge>
+  );
+}
+
+const StyledSyncBadge = styled.div`
+  position: fixed;
+  top: calc(var(--safe-top) + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+  font-family: var(--font-inter), sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  pointer-events: none;
+  white-space: nowrap;
+`;
 
 // App shell: a altura e travada no viewport e o unico elemento que rola e o
 // StyledContent. Isso e o que impede o documento de rolar no iOS — que era a

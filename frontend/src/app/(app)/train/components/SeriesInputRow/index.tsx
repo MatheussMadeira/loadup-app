@@ -13,7 +13,8 @@ import { toast } from "sonner";
 
 import { strings } from "@/constants/strings";
 import { useProgressionChart } from "@/hooks/useProgression";
-import { useAddRecord, useUpdateRecord } from "@/hooks/useSession";
+import { newClientId, useAddRecord, useUpdateRecord } from "@/hooks/useSession";
+import { RecordQueuedError } from "@/lib/offlineQueue";
 import { resolveDisplayValue } from "@/lib/resolveDisplayValue";
 import { trainingSheetService } from "@/services/trainingSheetService";
 import {
@@ -221,6 +222,10 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(
       };
 
       if (isEditing && loggedSet) {
+        if (loggedSet._id.startsWith("optimistic-")) {
+          toast.info("Essa série ainda está sendo enviada. Edite quando ela sincronizar.");
+          return Promise.resolve(false);
+        }
         return new Promise((resolve) => {
           updateRecord.mutate(
             {
@@ -246,42 +251,47 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(
         });
       }
 
-      // Registro novo: o `onMutate` do useAddRecord ja grava a serie no cache
-      // otimisticamente, entao a UI pode seguir imediatamente e a ida ao
-      // servidor termina em background. Antes esta Promise so resolvia no
-      // onSuccess, o que fazia o usuario pagar o round-trip em *toda* serie —
-      // caro numa academia com sinal ruim, e sem nenhum ganho, porque o dado
-      // ja estava no cache.
-      //
-      // Nao ha retry automatico de proposito: o endpoint faz `records.push()`
-      // no backend, entao ele nao e idempotente e um retry depois de resposta
-      // perdida criaria uma serie duplicada.
+      // Registro novo: a serie vai para a fila offline (IndexedDB) com um
+      // clientId e aparece no cache na hora (`onMutate`), entao a UI segue sem
+      // esperar o round-trip. O envio termina em background; se a rede cair,
+      // a fila reenvia depois e o backend descarta repetidos pelo clientId.
       //
       // `pendingRecordRef` guarda essa mesma resposta separadamente, pra quem
       // precisa saber se veio um alerta de platô (SessionView) poder esperar
       // só por isso, sem reintroduzir a espera de round-trip aqui.
       const pending = new Promise<AddRecordResponse | null>((resolveRecord) => {
-        addRecord.mutate(payload, {
-          onSuccess: (data) => {
-            persistSeriesSuggestions({
-              weight: safeWeight,
-              reps: safeReps,
-              restTime: safeRest,
-            });
-            resolveRecord(data);
+        addRecord.mutate(
+          { ...payload, clientId: newClientId() },
+          {
+            onSuccess: (data) => {
+              persistSeriesSuggestions({
+                weight: safeWeight,
+                reps: safeReps,
+                restTime: safeRest,
+              });
+              resolveRecord(data);
+            },
+            onError: (error) => {
+              if (error instanceof RecordQueuedError) {
+                toast.info(
+                  "Sem conexão: série salva no aparelho. Ela será enviada quando o sinal voltar.",
+                  { id: "record-queued", duration: 5000 },
+                );
+              } else {
+                // O servidor recusou de vez e o useAddRecord ja tirou a serie
+                // do cache; avisa qual precisa refazer, ja que o usuario
+                // seguiu em frente enquanto isso.
+                toast.error(
+                  `Série ${seriesIndex + 1} de ${exercise.name} não foi salva` +
+                    `${error.message ? ` (${error.message})` : ""}. ` +
+                    `Refaça o registro pelo menu de edição do treino.`,
+                  { duration: 8000 },
+                );
+              }
+              resolveRecord(null);
+            },
           },
-          onError: () => {
-            // O useAddRecord ja reverteu o cache; aqui so garantimos que o
-            // usuario saiba qual serie precisa refazer, já que ele seguiu em
-            // frente enquanto isso.
-            toast.error(
-              `Série ${seriesIndex + 1} de ${exercise.name} não foi salva. ` +
-                `Refaça o registro pelo menu de edição do treino.`,
-              { duration: 8000 },
-            );
-            resolveRecord(null);
-          },
-        });
+        );
       });
       pendingRecordRef.current = pending;
 

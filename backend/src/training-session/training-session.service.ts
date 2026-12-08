@@ -148,10 +148,17 @@ export class TrainingSessionService {
     return null;
   }
 
+  /**
+   * Registra uma série. Com clientId, é idempotente: o $push só acontece se
+   * nenhum record da sessão tiver esse clientId (um único updateOne, então
+   * reenvios simultâneos também não duplicam). Um reenvio devolve a sessão
+   * como está, com duplicate: true e sem recalcular alertas.
+   */
   async addRecordToSession(
     userId: string,
     sessionId: string,
     payload: {
+      clientId?: string;
       exerciseName: string;
       seriesType: 'warm-up' | 'adjustment' | 'working';
       seriesOrder: number;
@@ -163,20 +170,41 @@ export class TrainingSessionService {
     session: TrainingSessionDocument;
     repRangeAlert: RepRangeAlert | null;
     plateauAlert: PlateauAlertItemDto | null;
+    duplicate: boolean;
   }> {
     const session = await this.getTrainingSession(userId, sessionId);
     if (session.status === 'skipped') {
       throw new ConflictException('Cannot record sets for a skipped session');
     }
-    session.records.push({
+
+    const record = {
+      ...(payload.clientId && { clientId: payload.clientId }),
       exerciseName: payload.exerciseName,
       seriesType: payload.seriesType,
       seriesOrder: payload.seriesOrder,
       weight: payload.weight,
       repsCompleted: payload.repsCompleted,
       restTime: payload.restTime,
-    });
-    const saved = await session.save();
+    };
+
+    const filter: Record<string, unknown> = {
+      _id: session._id,
+      userId: toObjectId(userId),
+      status: { $ne: 'skipped' },
+    };
+    if (payload.clientId) filter['records.clientId'] = { $ne: payload.clientId };
+
+    const result = await this.trainingSessionModel
+      .updateOne(filter, { $push: { records: record } }, { runValidators: true })
+      .exec();
+    const saved = await this.getTrainingSession(userId, sessionId);
+
+    if (result.modifiedCount === 0) {
+      if (saved.status === 'skipped') {
+        throw new ConflictException('Cannot record sets for a skipped session');
+      }
+      return { session: saved, repRangeAlert: null, plateauAlert: null, duplicate: true };
+    }
 
     const repRangeAlert = payload.seriesType === 'working'
       ? await this.checkRepRangeAlert(userId, saved, payload.exerciseName)
@@ -186,7 +214,7 @@ export class TrainingSessionService {
       ? await this.plateauService.checkExerciseOnRecord(userId, payload.exerciseName)
       : null;
 
-    return { session: saved, repRangeAlert, plateauAlert };
+    return { session: saved, repRangeAlert, plateauAlert, duplicate: false };
   }
 
   async updateSessionRecord(

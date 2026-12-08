@@ -8,8 +8,10 @@ import {
   Param,
   Patch,
   Post,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../common/guards/jwt.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CreateTrainingSessionDto } from './dto/create-training-session.dto';
@@ -30,18 +32,18 @@ export class TrainingSessionController {
     return this.trainingSessionService.createTrainingSession(userId, createDto.date);
   }
 
+  /** 201 para série nova; 200 com duplicate: true quando o clientId já existia. */
   @Post(':sessionId/records')
   async addRecord(
     @CurrentUser('id') userId: string,
     @Param('sessionId') sessionId: string,
     @Body() recordDto: RecordSetDto,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    const { session, repRangeAlert, plateauAlert } = await this.trainingSessionService.addRecordToSession(
-      userId,
-      sessionId,
-      recordDto,
-    );
-    return { session, repRangeAlert, plateauAlert };
+    const { session, repRangeAlert, plateauAlert, duplicate } =
+      await this.trainingSessionService.addRecordToSession(userId, sessionId, recordDto);
+    if (duplicate) res.status(HttpStatus.OK);
+    return { session, repRangeAlert, plateauAlert, duplicate };
   }
 
   @Get('today')

@@ -2,6 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { RecordQueuedError } from "@/lib/offlineQueue";
+import { newClientId, QueuedSet, recordQueue } from "@/lib/recordQueue";
+import { tokenStorage } from "@/lib/tokenStorage";
 import { sessionService } from "@/services/sessionService";
 import {
   AddRecordPayload,
@@ -11,12 +14,43 @@ import {
   UpdateRecordPayload,
 } from "@/types";
 
-const TODAY_KEY = ["training-sessions", "today"] as const;
+export const TODAY_KEY = ["training-sessions", "today"] as const;
+
+function queuedToLoggedSet(item: QueuedSet): LoggedSet {
+  return {
+    ...item.payload,
+    _id: `optimistic-${item.clientId}`,
+    clientId: item.clientId,
+  };
+}
+
+/**
+ * Sessão de hoje com as séries ainda na fila offline por cima. Sem isso, um
+ * refetch (foco, reconexão) apagaria da tela as séries que o servidor ainda
+ * não recebeu.
+ */
+async function fetchTodayWithPending(): Promise<TrainingSession> {
+  return mergePending(await sessionService.getTodaySession());
+}
+
+async function mergePending(session: TrainingSession): Promise<TrainingSession> {
+  const userId = tokenStorage.getUserId();
+  if (!userId) return session;
+  const pending = (await recordQueue.list(userId)).filter(
+    (i) => i.sessionId === session._id,
+  );
+  if (!pending.length) return session;
+  const known = new Set(
+    (session.records ?? []).map((r) => r.clientId).filter(Boolean),
+  );
+  const extra = pending.filter((i) => !known.has(i.clientId)).map(queuedToLoggedSet);
+  return { ...session, records: [...(session.records ?? []), ...extra] };
+}
 
 export function useTodaySession() {
   return useQuery({
     queryKey: TODAY_KEY,
-    queryFn: () => sessionService.getTodaySession(),
+    queryFn: fetchTodayWithPending,
   });
 }
 
@@ -29,7 +63,7 @@ export function useTodaySession() {
 export function useTodaySessionCache() {
   return useQuery({
     queryKey: TODAY_KEY,
-    queryFn: () => sessionService.getTodaySession(),
+    queryFn: fetchTodayWithPending,
     enabled: false,
   });
 }
@@ -42,17 +76,34 @@ export function useCreateSession() {
   });
 }
 
+/**
+ * Registro de série com fila offline (C4): a série é gravada no aparelho com
+ * um clientId e então enviada. Se a rede falhar ela fica na tela e na fila
+ * (erro RecordQueuedError) e o useOfflineSync reenvia depois; o backend
+ * deduplica pelo clientId. Só uma recusa definitiva do servidor desfaz a série.
+ */
 export function useAddRecord(sessionId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: AddRecordPayload) =>
-      sessionService.addRecord(sessionId, payload),
+    mutationFn: ({ clientId, ...payload }: AddRecordPayload & { clientId: string }) => {
+      const userId = tokenStorage.getUserId();
+      if (!userId) return Promise.reject(new Error("Sessão expirada"));
+      return recordQueue.submit({
+        clientId,
+        sessionId,
+        userId,
+        payload,
+        createdAt: Date.now(),
+        attempts: 0,
+      });
+    },
     onMutate: async (payload) => {
       await qc.cancelQueries({ queryKey: TODAY_KEY });
       const prev = qc.getQueryData<TrainingSession>(TODAY_KEY);
       if (prev) {
         const optimisticRecord: LoggedSet = {
-          _id: `optimistic-${Date.now()}`,
+          _id: `optimistic-${payload.clientId}`,
+          clientId: payload.clientId,
           exerciseName: payload.exerciseName,
           seriesType: payload.seriesType,
           seriesOrder: payload.seriesOrder,
@@ -67,16 +118,30 @@ export function useAddRecord(sessionId: string) {
       }
       return { prev };
     },
-    onError: (_err, _payload, context) => {
-      if (context?.prev) {
-        qc.setQueryData(TODAY_KEY, context.prev);
-      }
+    onError: (err, payload, context) => {
+      if (err instanceof RecordQueuedError) return;
+      if (!context?.prev) return;
+      // Remove só esta série: outras podem ter entrado depois do snapshot.
+      qc.setQueryData<TrainingSession>(TODAY_KEY, (current) =>
+        current
+          ? {
+              ...current,
+              records: (current.records ?? []).filter(
+                (r) => r.clientId !== payload.clientId,
+              ),
+            }
+          : current,
+      );
     },
-    onSuccess: (data) => {
-      qc.setQueryData(TODAY_KEY, data.session);
+    onSuccess: async (data) => {
+      // A resposta traz a sessão do servidor; séries que ainda estão na fila
+      // continuam visíveis por cima dela.
+      qc.setQueryData(TODAY_KEY, await mergePending(data.session));
     },
   });
 }
+
+export { newClientId };
 
 export function useUpdateRecord(sessionId: string) {
   const qc = useQueryClient();
@@ -105,11 +170,29 @@ export function useDeleteRecord(sessionId: string) {
   });
 }
 
+/** Séries desta sessão que continuam no aparelho depois de tentar enviar. */
+async function flushSessionRecords(sessionId: string): Promise<number> {
+  const userId = tokenStorage.getUserId();
+  if (!userId) return 0;
+  await recordQueue.drain(userId);
+  const left = await recordQueue.list(userId);
+  return left.filter((i) => i.sessionId === sessionId).length;
+}
+
 export function useCompleteSession(sessionId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: CompleteSessionPayload) =>
-      sessionService.completeSession(sessionId, payload),
+    mutationFn: async (payload: CompleteSessionPayload) => {
+      // Concluir com séries ainda no aparelho fecharia a sessão sem elas.
+      const pending = await flushSessionRecords(sessionId);
+      if (pending > 0) {
+        throw new Error(
+          `${pending} série(s) ainda não foram enviadas. ` +
+            "Conecte-se à internet para concluir o treino.",
+        );
+      }
+      return sessionService.completeSession(sessionId, payload);
+    },
     onSuccess: (data) => {
       qc.setQueryData(TODAY_KEY, data.session);
     },
