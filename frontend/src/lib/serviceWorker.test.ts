@@ -310,7 +310,7 @@ describe("service worker: estáticos, instalação e atualização (I21)", () =>
 
     const pages = sw.caches.stores.get("loadup-pages-v2")!;
     expect(pages.entries.size).toBe(PRECACHED.length);
-    const statics = sw.caches.stores.get("loadup-static")!;
+    const statics = sw.caches.stores.get("loadup-static-r1")!;
     expect([...statics.entries.keys()].sort()).toEqual([
       `${ORIGIN}/_next/static/chunks/main-abc.js`,
       `${ORIGIN}/_next/static/css/app-1.css`,
@@ -342,15 +342,16 @@ describe("service worker: estáticos, instalação e atualização (I21)", () =>
     expect(sw.self.skipWaiting).toHaveBeenCalledTimes(1);
   });
 
-  it("ativação apaga as páginas de versões antigas e mantém os estáticos", async () => {
+  it("ativação apaga as páginas de versões antigas e os estáticos de antes da fase R", async () => {
     const sw = loadWorker({ version: "v2" });
     await sw.caches.open("loadup-pages-v1");
     await sw.caches.open("loadup-pages-v2");
     await sw.caches.open("loadup-static");
+    await sw.caches.open("loadup-static-r1");
 
     await sw.lifecycle("activate");
 
-    expect((await sw.caches.keys()).sort()).toEqual(["loadup-pages-v2", "loadup-static"]);
+    expect((await sw.caches.keys()).sort()).toEqual(["loadup-pages-v2", "loadup-static-r1"]);
     expect(sw.self.clients.claim).toHaveBeenCalled();
   });
 });
