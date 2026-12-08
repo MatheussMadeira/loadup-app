@@ -17,7 +17,7 @@ export const StyledHeader = styled.header`
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px 4px;
+  padding: 4px 12px 4px;
 `;
 
 export const StyledBackBtn = styled.button`

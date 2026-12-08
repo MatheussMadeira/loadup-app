@@ -22,8 +22,6 @@ import {
   StyledToggle,
   StyledToggleThumb,
   StyledTodayBadge,
-  StyledTodayLabel,
-  StyledTypeBadge,
 } from "./styles";
 
 interface DayCardProps {
@@ -78,7 +76,6 @@ export default function DayCard({
         ) : (
           <StyledAbbrCol>
             <StyledAbbrPill $isToday={isToday}>{DAY_SHORT[day.dayOfWeek]}</StyledAbbrPill>
-            {isToday && <StyledTodayLabel>{strings.trainingPlan.todayLabel}</StyledTodayLabel>}
           </StyledAbbrCol>
         )}
 
@@ -105,8 +102,10 @@ export default function DayCard({
 
         {!editing && (
           <StyledControls>
+            {/* Treino/descanso: o switch diz o estado; a linha de baixo do card repete em texto. */}
             <StyledToggle
               type="button"
+              role="switch"
               onClick={() => onToggle(day.dayOfWeek, day.status)}
               disabled={isUpdating}
               aria-checked={isTraining}
@@ -114,9 +113,6 @@ export default function DayCard({
             >
               <StyledToggleThumb $on={isTraining} />
             </StyledToggle>
-            <StyledTypeBadge $training={isTraining}>
-              {isTraining ? strings.trainingPlan.dayTraining : strings.trainingPlan.dayRest}
-            </StyledTypeBadge>
             {isTraining && (
               <StyledChevronBtn
                 onClick={() => onNavigate(day.dayOfWeek)}

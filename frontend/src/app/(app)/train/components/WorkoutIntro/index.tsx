@@ -83,7 +83,8 @@ export default function WorkoutIntro({ dayOfWeek, sheetDay, onBack, onStart, tit
 const StyledScreen = styled.div`
   max-width: 560px;
   margin: 0 auto;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px calc(env(safe-area-inset-bottom, 0px) + 112px);
+  /* O topo seguro já vem do layout. */
+  padding: 2px 20px calc(env(safe-area-inset-bottom, 0px) + 112px);
   display: flex;
   flex-direction: column;
   gap: 16px;

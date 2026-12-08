@@ -1,7 +1,7 @@
 import styled from "styled-components";
 
 export const StyledHeader = styled.header`
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px 12px;
+  padding: 4px 20px 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;

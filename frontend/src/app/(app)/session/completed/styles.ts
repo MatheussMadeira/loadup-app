@@ -17,6 +17,9 @@ const drift = keyframes`
 
 export const Page = styled.main`
   position: relative;
+  /* O layout já dá o topo seguro + 10 px; a tela sobe por baixo dele para o
+     brilho chegar até a borda, e o conteúdo devolve esse espaço. */
+  margin-top: calc(-1 * (var(--safe-top) + 10px));
   min-height: 100dvh;
   overflow: hidden;
   background: var(--lu-bg);
@@ -43,7 +46,7 @@ export const Content = styled.div`
   max-width: 560px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: calc(env(safe-area-inset-top, 0px) + 40px) 20px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  padding: calc(var(--safe-top) + 40px) 20px calc(env(safe-area-inset-bottom, 0px) + 24px);
   display: flex;
   flex-direction: column;
   gap: 16px;

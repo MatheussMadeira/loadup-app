@@ -258,7 +258,7 @@ const PageWrapper = styled.div`
   min-height: 100%;
   max-width: 560px;
   margin: 0 auto;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px 32px;
+  padding: 4px 20px 32px;
   display: flex;
   flex-direction: column;
   gap: 16px;

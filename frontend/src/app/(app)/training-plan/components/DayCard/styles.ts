@@ -112,6 +112,7 @@ export const StyledNameRow = styled.div`
 `;
 
 export const StyledDayName = styled.span`
+  white-space: nowrap;
   font-family: var(--lu-font-display);
   font-size: 22px;
   font-weight: 800;
