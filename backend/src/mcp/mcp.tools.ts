@@ -1,0 +1,386 @@
+import { HttpException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validate, ValidationError } from 'class-validator';
+import { MEASURE_TYPES } from '../common/exercise/measure-type';
+import { toPlain } from '../common/interceptors/transform.interceptor';
+import { SERIES_TYPES } from '../common/series/series-type';
+import { ListCatalogQueryDto } from '../exercise-catalog/dto/catalog.dto';
+import { DateQueryDto, ListRangeQueryDto, WeekQueryDto } from '../program/dto/program.dto';
+import { TrainingDomainService } from '../training-domain/training-domain.service';
+import { workoutLabel } from '../workouts/workout.schema';
+import {
+  CreateWorkoutDto,
+  UpdateWorkoutDto,
+  UpdateWorkoutExerciseDto,
+  WorkoutExerciseDto,
+} from '../workouts/dto/workout.dto';
+import { TRAINING_METHODOLOGY } from './methodology';
+
+/**
+ * Ferramentas do servidor MCP (fase 3). Cada uma valida a entrada com os
+ * mesmos DTOs das rotas REST e chama a TrainingDomainService: a regra de
+ * negócio fica num lugar só. Independente do transporte (ver mcp.server.ts).
+ */
+
+type JsonSchema = Record<string, unknown>;
+
+export interface ToolAnnotations {
+  title: string;
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  idempotentHint: boolean;
+  openWorldHint: false;
+}
+
+export interface McpTool {
+  name: string;
+  description: string;
+  inputSchema: JsonSchema;
+  annotations: ToolAnnotations;
+  run(domain: TrainingDomainService, userId: string, args: Record<string, unknown>): Promise<unknown>;
+}
+
+export interface ToolResult {
+  content: Array<{ type: 'text'; text: string }>;
+  isError?: boolean;
+}
+
+/** Erro de entrada da ferramenta (vira isError, não erro de protocolo). */
+export class ToolInputError extends Error {}
+
+// ---- Schemas
+
+const id = (description: string): JsonSchema => ({ type: 'string', pattern: '^[a-fA-F0-9]{24}$', description });
+const day = (description: string): JsonSchema => ({ type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description });
+
+const SET_SCHEMA: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  description: 'Uma série. Precisa de reps (ou repsMin/repsMax), durationSec ou distanceM.',
+  properties: {
+    type: { type: 'string', enum: [...SERIES_TYPES], description: 'Tipo da série; padrão work.' },
+    reps: { type: 'integer', minimum: 1, maximum: 200, description: 'Reps fixas (o mesmo que repsMin = repsMax).' },
+    repsMin: { type: 'integer', minimum: 1, maximum: 200 },
+    repsMax: { type: 'integer', minimum: 1, maximum: 200, description: 'Topo da faixa; ≥ repsMin.' },
+    load: { type: 'number', minimum: 0, maximum: 500, description: 'Carga sugerida em kg (em bodyweight_reps, a carga extra; 0 = só o corpo).' },
+    rir: { type: 'integer', minimum: 0, maximum: 10, description: 'RIR alvo.' },
+    restSec: { type: 'integer', minimum: 1, maximum: 3600, description: 'Descanso depois da série, em segundos.' },
+    durationSec: { type: 'integer', minimum: 1, maximum: 3600, description: 'Série por tempo.' },
+    distanceM: { type: 'number', minimum: 1, maximum: 50000, description: 'Série por distância.' },
+    perSide: { type: 'boolean', description: 'Unilateral: a série é feita de cada lado.' },
+  },
+};
+
+const EXERCISE_PROPS: Record<string, JsonSchema> = {
+  exercise: { type: 'string', minLength: 1, maxLength: 80, description: 'Nome do exercício. Procura no catálogo e nos personalizados (sem acento); se não existir, cria um personalizado.' },
+  exerciseId: id('Ou o id do exercício (list_exercises).'),
+  muscleGroup: { type: 'string', minLength: 1, maxLength: 40, description: 'Grupo muscular; padrão: o do catálogo.' },
+  sets: { type: 'array', minItems: 1, maxItems: 20, items: SET_SCHEMA },
+  groupId: { type: 'string', minLength: 1, maxLength: 20, description: 'Exercícios com o mesmo groupId formam um circuito/superset.' },
+  rounds: { type: 'integer', minimum: 1, maximum: 20, description: 'Voltas do circuito.' },
+  restBetweenRoundsSec: { type: 'integer', minimum: 0, maximum: 3600, description: 'Descanso entre as voltas do circuito.' },
+  measureType: { type: 'string', enum: [...MEASURE_TYPES], description: 'Como é medido; padrão: deduzido das séries (load_reps na dúvida).' },
+  perSide: { type: 'boolean', description: 'Exercício unilateral.' },
+  isMain: { type: 'boolean', description: 'Exercício principal: sobe 1 incremento no começo de cada ciclo.' },
+  increment: { type: 'number', minimum: 0.25, maximum: 50, description: 'Incremento de progressão (kg, reps, m ou s conforme a medida).' },
+  tip: { type: 'string', maxLength: 300 },
+  videoUrl: { type: 'string', maxLength: 500 },
+};
+
+const EXERCISE_SCHEMA: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['sets'],
+  properties: EXERCISE_PROPS,
+};
+
+const object = (properties: Record<string, JsonSchema>, required: string[] = []): JsonSchema => ({
+  type: 'object',
+  additionalProperties: false,
+  properties,
+  ...(required.length && { required }),
+});
+
+// ---- Validação com os DTOs
+
+function messages(errors: ValidationError[], prefix = ''): string[] {
+  return errors.flatMap((e) => {
+    const path = prefix ? `${prefix}.${e.property}` : e.property;
+    return [...Object.values(e.constraints ?? {}).map((m) => `${path}: ${m}`), ...messages(e.children ?? [], path)];
+  });
+}
+
+async function check<T extends object>(cls: new () => T, value: Record<string, unknown>): Promise<T> {
+  const instance = plainToInstance(cls, value);
+  const errors = await validate(instance, { whitelist: true, forbidNonWhitelisted: true });
+  if (errors.length) throw new ToolInputError(`Entrada inválida: ${messages(errors).join('; ')}`);
+  return instance;
+}
+
+function requireId(args: Record<string, unknown>, key: string): string {
+  const value = args[key];
+  if (typeof value !== 'string' || !value.trim()) throw new ToolInputError(`${key} é obrigatório`);
+  return value.trim();
+}
+
+const without = (args: Record<string, unknown>, ...keys: string[]) =>
+  Object.fromEntries(Object.entries(args).filter(([k]) => !keys.includes(k)));
+
+const read = (title: string): ToolAnnotations => ({ title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+const write = (title: string, destructive = false, idempotent = false): ToolAnnotations => ({
+  title,
+  readOnlyHint: false,
+  destructiveHint: destructive,
+  idempotentHint: idempotent,
+  openWorldHint: false,
+});
+
+/** Resumo de treino para listas (o completo vem em get_workout). */
+function workoutSummary(w: { _id: unknown; name: string; label?: string; notes?: string; exercises: Array<{ _id: string; name: string; series: unknown[]; groupId?: string }> }) {
+  return {
+    _id: w._id,
+    name: w.name,
+    label: workoutLabel(w),
+    notes: w.notes,
+    exercises: w.exercises.map((e) => ({ _id: e._id, name: e.name, sets: e.series.length, ...(e.groupId && { groupId: e.groupId }) })),
+  };
+}
+
+const optional = async <T>(promise: Promise<T>): Promise<T | null> => {
+  try {
+    return await promise;
+  } catch (err) {
+    if (err instanceof HttpException && err.getStatus() === 404) return null;
+    throw err;
+  }
+};
+
+export const MCP_TOOLS: McpTool[] = [
+  {
+    name: 'get_training_plan',
+    description:
+      'Metodologia do atleta (princípios, organização da semana, periodização, progressão, monitoramento) e o plano atual: programa, ciclo e semana de hoje, fila de treinos e o resumo de cada treino. Leia antes de montar ou ajustar treinos.',
+    inputSchema: object({}),
+    annotations: read('Plano e metodologia'),
+    async run(domain, userId) {
+      const [queue, workouts] = await Promise.all([optional(domain.getQueue(userId)), domain.listWorkouts(userId)]);
+      return {
+        methodology: TRAINING_METHODOLOGY,
+        programMode: queue ? 'programa (fila de treinos sem dia fixo)' : 'ficha semanal (modo programa desligado)',
+        program: queue,
+        workouts: workouts.map(workoutSummary),
+      };
+    },
+  },
+  {
+    name: 'list_exercises',
+    description: 'Busca exercícios no catálogo e nos personalizados do usuário (sem diferenciar acento e maiúsculas). Use o id em get_progress/get_suggestion ou em add_exercise_to_workout.',
+    inputSchema: object({ query: { type: 'string', maxLength: 80, description: 'Trecho do nome.' }, limit: { type: 'integer', minimum: 1, maximum: 200 } }),
+    annotations: read('Buscar exercícios'),
+    async run(domain, userId, args) {
+      const dto = await check(ListCatalogQueryDto, { q: args.query, limit: args.limit });
+      return domain.listExercises(userId, dto.q, dto.limit ?? 50);
+    },
+  },
+  {
+    name: 'list_workouts',
+    description: 'Lista os treinos do usuário (nome, rótulo, notas e exercícios resumidos). Para séries, cargas e ids internos use get_workout.',
+    inputSchema: object({}),
+    annotations: read('Listar treinos'),
+    async run(domain, userId) {
+      return (await domain.listWorkouts(userId)).map(workoutSummary);
+    },
+  },
+  {
+    name: 'get_workout',
+    description: 'Um treino completo: exercícios (com o _id interno usado nas outras ferramentas), séries, faixas de reps, RIR, descanso, cargas sugeridas, circuitos e tipo de medida.',
+    inputSchema: object({ workoutId: id('Id do treino.') }, ['workoutId']),
+    annotations: read('Ver treino'),
+    run: (domain, userId, args) => domain.getWorkout(userId, requireId(args, 'workoutId')),
+  },
+  {
+    name: 'create_workout',
+    description: 'Cria um treino com nome livre e rótulo curto opcional (ex.: "A"). Exercícios pelo nome ou id; nomes fora do catálogo viram exercícios personalizados. Não entra na fila do programa sozinho.',
+    inputSchema: object(
+      {
+        name: { type: 'string', minLength: 1, maxLength: 60 },
+        label: { type: 'string', minLength: 1, maxLength: 4, description: 'Rótulo curto; padrão: deduzido do nome.' },
+        notes: { type: 'string', maxLength: 500 },
+        exercises: { type: 'array', maxItems: 30, items: EXERCISE_SCHEMA },
+      },
+      ['name'],
+    ),
+    annotations: write('Criar treino'),
+    async run(domain, userId, args) {
+      return domain.createWorkout(userId, await check(CreateWorkoutDto, args));
+    },
+  },
+  {
+    name: 'update_workout',
+    description:
+      'Altera nome, rótulo, notas ou a ordem dos exercícios de um treino. Enviar `exercises` SUBSTITUI a lista inteira (os exercícios ganham ids novos e as cargas sugeridas recomeçam): para mexer num exercício só, prefira update_workout_exercise. Confirme com o usuário antes de substituir.',
+    inputSchema: object(
+      {
+        workoutId: id('Id do treino.'),
+        name: { type: 'string', minLength: 1, maxLength: 60 },
+        label: { type: 'string', minLength: 1, maxLength: 4 },
+        notes: { type: 'string', maxLength: 500 },
+        exercises: { type: 'array', maxItems: 30, items: EXERCISE_SCHEMA, description: 'Substitui todos os exercícios.' },
+        exerciseOrder: { type: 'array', maxItems: 30, items: { type: 'string' }, description: 'Os _id de todos os exercícios, na ordem nova.' },
+      },
+      ['workoutId'],
+    ),
+    annotations: write('Alterar treino', true),
+    async run(domain, userId, args) {
+      return domain.updateWorkout(userId, requireId(args, 'workoutId'), await check(UpdateWorkoutDto, without(args, 'workoutId')));
+    },
+  },
+  {
+    name: 'add_exercise_to_workout',
+    description: 'Acrescenta um exercício no fim do treino, com as séries (tipo, reps ou faixa, carga, RIR, descanso, tempo, distância, por lado), o tipo de medida e, se for o caso, o circuito.',
+    inputSchema: { ...EXERCISE_SCHEMA, properties: { workoutId: id('Id do treino.'), ...EXERCISE_PROPS }, required: ['workoutId', 'sets'] },
+    annotations: write('Adicionar exercício'),
+    async run(domain, userId, args) {
+      return domain.addExerciseToWorkout(userId, requireId(args, 'workoutId'), await check(WorkoutExerciseDto, without(args, 'workoutId')));
+    },
+  },
+  {
+    name: 'update_workout_exercise',
+    description: 'Altera um exercício do treino (pelo _id interno de get_workout): séries (substitui as séries dele), grupo muscular, circuito, voltas, descanso entre voltas, medida, lado, principal, incremento ou dica. Só os campos enviados mudam.',
+    inputSchema: object(
+      {
+        workoutId: id('Id do treino.'),
+        exerciseId: { type: 'string', description: '_id do exercício dentro do treino (get_workout).' },
+        sets: { type: 'array', minItems: 1, maxItems: 20, items: SET_SCHEMA },
+        muscleGroup: EXERCISE_PROPS.muscleGroup,
+        groupId: { type: 'string', maxLength: 20, description: '"" tira do circuito.' },
+        rounds: EXERCISE_PROPS.rounds,
+        restBetweenRoundsSec: EXERCISE_PROPS.restBetweenRoundsSec,
+        measureType: EXERCISE_PROPS.measureType,
+        perSide: EXERCISE_PROPS.perSide,
+        isMain: EXERCISE_PROPS.isMain,
+        increment: EXERCISE_PROPS.increment,
+        tip: { type: 'string', maxLength: 300, description: '"" apaga a dica.' },
+      },
+      ['workoutId', 'exerciseId'],
+    ),
+    annotations: write('Alterar exercício do treino', false, true),
+    async run(domain, userId, args) {
+      return domain.updateWorkoutExercise(
+        userId,
+        requireId(args, 'workoutId'),
+        requireId(args, 'exerciseId'),
+        await check(UpdateWorkoutExerciseDto, without(args, 'workoutId', 'exerciseId')),
+      );
+    },
+  },
+  {
+    name: 'remove_workout_exercise',
+    description: 'Tira um exercício do treino (pelo _id interno). Apaga as séries planejadas e as cargas sugeridas dele. Confirme com o usuário antes.',
+    inputSchema: object({ workoutId: id('Id do treino.'), exerciseId: { type: 'string', description: '_id do exercício dentro do treino.' } }, ['workoutId', 'exerciseId']),
+    annotations: write('Remover exercício do treino', true, true),
+    run: (domain, userId, args) => domain.removeWorkoutExercise(userId, requireId(args, 'workoutId'), requireId(args, 'exerciseId')),
+  },
+  {
+    name: 'delete_workout',
+    description: 'Apaga um treino. O histórico das sessões feitas continua. Recusa se o treino estiver no programa. Confirme com o usuário antes.',
+    inputSchema: object({ workoutId: id('Id do treino.') }, ['workoutId']),
+    annotations: write('Apagar treino', true, true),
+    run: (domain, userId, args) => domain.deleteWorkout(userId, requireId(args, 'workoutId')),
+  },
+  {
+    name: 'get_history',
+    description: 'Sessões feitas num intervalo (padrão: últimos 30 dias, máximo 366): séries, cargas, reps, RIR, volume, notas de esforço/sono/boxe e dias de boxe.',
+    inputSchema: object({ from: day('Início (YYYY-MM-DD, dia de SP).'), to: day('Fim (YYYY-MM-DD); padrão hoje.') }),
+    annotations: read('Histórico'),
+    async run(domain, userId, args) {
+      const dto = await check(ListRangeQueryDto, args);
+      return domain.getHistory(userId, { from: dto.from, to: dto.to });
+    },
+  },
+  {
+    name: 'get_progress',
+    description: 'Evolução de um exercício (id de list_exercises) por sessão: melhor série de trabalho, e1RM, volume, semanas de deload e rótulo do ciclo, além do recorde.',
+    inputSchema: object({ exerciseId: id('Id do exercício (catálogo ou personalizado).') }, ['exerciseId']),
+    annotations: read('Progresso do exercício'),
+    run: (domain, userId, args) => domain.getProgress(userId, requireId(args, 'exerciseId')),
+  },
+  {
+    name: 'get_weekly_sets_by_muscle',
+    description: 'Séries por grupo muscular na semana (seg–dom) de um dia: contam work, failure e drop. Alvo 10–12 por grande grupo.',
+    inputSchema: object({ week: day('Qualquer dia da semana (YYYY-MM-DD); padrão esta semana.') }),
+    annotations: read('Volume semanal por músculo'),
+    async run(domain, userId, args) {
+      return domain.getWeeklySetsByMuscle(userId, (await check(WeekQueryDto, args)).week);
+    },
+  },
+  {
+    name: 'get_queue',
+    description: 'Fila do programa: cada treino com o estado (done, next, blocked, optional, pending). "blocked" é aviso da regra de descanso (ex.: "Liberado quinta · 48 h depois do A"), não trava.',
+    inputSchema: object({}),
+    annotations: read('Fila de treinos'),
+    run: (domain, userId) => domain.getQueue(userId),
+  },
+  {
+    name: 'get_current_cycle',
+    description: 'Ciclo e semana do programa num dia (fuso de São Paulo): RIR alvo, deload, dias até o deload e se é começo de ciclo (+1 incremento nos principais).',
+    inputSchema: object({ date: day('Dia (YYYY-MM-DD); padrão hoje.') }),
+    annotations: read('Ciclo atual'),
+    async run(domain, userId, args) {
+      return domain.getCurrentCycle(userId, (await check(DateQueryDto, args)).date);
+    },
+  },
+  {
+    name: 'get_week_summary',
+    description: 'Resumo da semana (seg–dom, SP) de um dia: treinos por dia, dias de boxe, dias livres e a meta semanal.',
+    inputSchema: object({ date: day('Qualquer dia da semana (YYYY-MM-DD); padrão hoje.') }),
+    annotations: read('Resumo da semana'),
+    async run(domain, userId, args) {
+      return domain.getWeekSummary(userId, (await check(DateQueryDto, args)).date);
+    },
+  },
+  {
+    name: 'get_suggestion',
+    description: 'Sugestão de carga de um exercício (id de list_exercises): a última série de trabalho e a próxima meta, ex. "Última vez: 24 kg × 6 · subir para 26", com o motivo.',
+    inputSchema: object({ exerciseId: id('Id do exercício.') }, ['exerciseId']),
+    annotations: read('Sugestão de carga'),
+    run: (domain, userId, args) => domain.getSuggestion(userId, requireId(args, 'exerciseId')),
+  },
+  {
+    name: 'get_cut_recommendation',
+    description: 'Regra de corte pelas notas de boxe: 2 notas ≤ 5 seguidas → cortar os circuitos; se continuar → também os acessórios. Diz quais exercícios de quais treinos.',
+    inputSchema: object({}),
+    annotations: read('Recomendação de corte'),
+    run: (domain, userId) => domain.getCutRecommendation(userId),
+  },
+];
+
+/** Executa a ferramenta e formata o resultado do MCP. Erros de negócio e de entrada viram isError. */
+export async function callTool(
+  domain: TrainingDomainService,
+  userId: string,
+  name: string,
+  args: unknown,
+): Promise<ToolResult | null> {
+  const tool = MCP_TOOLS.find((t) => t.name === name);
+  if (!tool) return null;
+  const input = args && typeof args === 'object' && !Array.isArray(args) ? (args as Record<string, unknown>) : {};
+  try {
+    const result = await tool.run(domain, userId, input);
+    return { content: [{ type: 'text', text: JSON.stringify(toPlain(result)) }] };
+  } catch (err) {
+    if (err instanceof ToolInputError) return { content: [{ type: 'text', text: err.message }], isError: true };
+    if (err instanceof HttpException) {
+      const body = err.getResponse();
+      const message = typeof body === 'object' && body && 'message' in body ? (body as { message: unknown }).message : err.message;
+      const code = typeof body === 'object' && body && 'code' in body ? (body as { code: unknown }).code : undefined;
+      const text = `${code ? `${code}: ` : ''}${Array.isArray(message) ? message.join('; ') : String(message)}`;
+      return { content: [{ type: 'text', text }], isError: true };
+    }
+    throw err;
+  }
+}
+
+export function listTools() {
+  return MCP_TOOLS.map(({ name, description, inputSchema, annotations }) => ({ name, title: annotations.title, description, inputSchema, annotations }));
+}

@@ -68,6 +68,8 @@ export class TokenService {
   async rotate(
     refreshToken: string,
     loadSubject: (userId: string) => Promise<TokenSubject | null>,
+    /** Só aceita tokens deste cliente (o OAuth do MCP passa 'mcp:<clientId>'; o app, 'app'). */
+    expectedClient = 'app',
   ): Promise<TokenPair> {
     const now = new Date();
     const tokenHash = this.hash(refreshToken);
@@ -76,13 +78,13 @@ export class TokenService {
     // mesmo token, só uma passa daqui.
     const current = await this.refreshTokenModel
       .findOneAndUpdate(
-        { tokenHash, rotatedAt: null, revokedAt: null, expiresAt: { $gt: now } },
+        { tokenHash, client: expectedClient, rotatedAt: null, revokedAt: null, expiresAt: { $gt: now } },
         { $set: { rotatedAt: now } },
         { new: true },
       )
       .exec();
 
-    const source = current ?? (await this.withinGrace(tokenHash, now));
+    const source = current ?? (await this.withinGrace(tokenHash, now, expectedClient));
     if (!source) throw new UnauthorizedException('Sessão expirada. Entre de novo.');
 
     const subject = await loadSubject(source.userId.toString());
@@ -95,9 +97,11 @@ export class TokenService {
     return pair;
   }
 
-  /** Logout: revoga a família do token. Token desconhecido é ignorado. */
-  async revoke(refreshToken: string): Promise<void> {
-    const doc = await this.refreshTokenModel.findOne({ tokenHash: this.hash(refreshToken) }).exec();
+  /** Logout: revoga a família do token. Token desconhecido (ou de outro cliente) é ignorado. */
+  async revoke(refreshToken: string, client?: string): Promise<void> {
+    const doc = await this.refreshTokenModel
+      .findOne({ tokenHash: this.hash(refreshToken), ...(client && { client }) })
+      .exec();
     if (doc) await this.revokeFamily(doc.familyId, new Date());
   }
 
@@ -106,7 +110,13 @@ export class TokenService {
     familyId: string,
     client: string,
   ): Promise<{ pair: TokenPair; id: Types.ObjectId }> {
-    const token = this.jwtService.sign({ sub: subject.id, email: subject.email, name: subject.name });
+    // Token do conector MCP leva o cliente: a API REST recusa (JwtStrategy) e o /mcp só aceita esses.
+    const token = this.jwtService.sign({
+      sub: subject.id,
+      email: subject.email,
+      name: subject.name,
+      ...(client !== 'app' && { client }),
+    });
     const { exp, iat } = this.jwtService.decode(token) as { exp: number; iat: number };
 
     const refreshToken = randomBytes(48).toString('base64url');
@@ -132,8 +142,9 @@ export class TokenService {
    *   (ou a troca ainda está em andamento): 409.
    * - Trocado há mais tempo: vazamento, revoga a família.
    */
-  private async withinGrace(tokenHash: string, now: Date): Promise<RefreshTokenDocument | null> {
-    const existing = await this.refreshTokenModel.findOne({ tokenHash }).exec();
+  private async withinGrace(tokenHash: string, now: Date, client: string): Promise<RefreshTokenDocument | null> {
+    // Token de outro cliente nem conta como reuso: só não serve aqui.
+    const existing = await this.refreshTokenModel.findOne({ tokenHash, client }).exec();
     if (!existing || existing.revokedAt || existing.expiresAt <= now) return null;
     if (!existing.rotatedAt || now.getTime() - existing.rotatedAt.getTime() > ROTATION_GRACE_MS) {
       await this.revokeFamily(existing.familyId, now);

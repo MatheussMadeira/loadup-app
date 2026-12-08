@@ -20,6 +20,7 @@ import { HealthController } from './health/health.controller';
 import { WorkoutsModule } from './workouts/workouts.module';
 import { ProgramModule } from './program/program.module';
 import { TrainingDomainModule } from './training-domain/training-domain.module';
+import { McpModule } from './mcp/mcp.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { TrainingDomainModule } from './training-domain/training-domain.module';
     WorkoutsModule,
     ProgramModule,
     TrainingDomainModule,
+    McpModule,
   ],
   controllers: [HealthController],
 })

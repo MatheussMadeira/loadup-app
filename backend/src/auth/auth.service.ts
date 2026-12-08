@@ -40,7 +40,7 @@ export class AuthService {
   }
 
   async logout(refreshToken: string) {
-    await this.tokenService.revoke(refreshToken);
+    await this.tokenService.revoke(refreshToken, 'app');
   }
 
   private async createAuthResponse(id: string, name: string, email: string, createdAt: Date) {

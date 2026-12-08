@@ -4,7 +4,7 @@ import { map } from 'rxjs/operators';
 import { Types } from 'mongoose';
 import { convertToSaoPauloISOString } from '../utils/timezone.util';
 
-function toPlain(payload: unknown): unknown {
+export function toPlain(payload: unknown): unknown {
   if (payload === null || payload === undefined) return payload;
   if (payload instanceof Date) return convertToSaoPauloISOString(payload);
   if (payload instanceof Types.ObjectId) return payload.toHexString();
