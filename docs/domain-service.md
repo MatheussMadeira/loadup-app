@@ -48,6 +48,17 @@ Ao chamar a camada direto, o mesmo objeto está em `exception.getResponse()` e o
 - Ao chamar a camada direto, as datas vêm como `Date`.
 - Campos `day` já trazem o `YYYY-MM-DD` de SP, prontos para exibir.
 
+### Tipos de série (fase 2e)
+
+`'warmup' | 'adaptation' | 'work' | 'drop' | 'failure'`. Na transição, a API **aceita** também os nomes antigos (`warm-up` → `warmup`, `adjustment` → `adaptation`, `working` → `work`) e grava sempre o novo. Dados ainda não migrados podem **vir** com o nome antigo até o script `npm run migrate:2e` rodar: compare pelos helpers de [series-type.ts](../backend/src/common/series/series-type.ts), nunca por string.
+
+- Análise de carga (platô, progresso, sugestão, alerta de faixa, deload): `work` e `failure`.
+- Volume semanal por músculo: `work`, `failure` e `drop`.
+
+### Tipo de medida (fase 2e)
+
+`measureType: 'load_reps' | 'bodyweight_reps' | 'time' | 'distance'` no exercício do treino. Sem o campo (dados antigos), vale o deduzido das séries: só tempo → `time`, só distância → `distance`, senão `load_reps`. Peso do corpo nunca é deduzido: só o seed ou uma edição marcam. `bodyweight_reps` aceita carga extra opcional (`load`).
+
 ### Tipos usados nas respostas
 
 **`ExerciseView`**: exercício do catálogo ou personalizado.
@@ -70,7 +81,8 @@ Ao chamar a camada direto, o mesmo objeto está em `exception.getResponse()` e o
 {
   _id: ObjectId;
   userId: ObjectId;
-  name: string;
+  name: string;                     // nome livre
+  label?: string;                   // rótulo curto (até 4): "A", "Sup"; dados antigos sem ele → deduzido do nome
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -83,10 +95,15 @@ Ao chamar a camada direto, o mesmo objeto está em `exception.getResponse()` e o
     database: boolean;              // true = veio do catálogo
     groupId?: string;               // circuito/superset
     rounds?: number;                // voltas do circuito
+    restBetweenRoundsSec?: number;  // descanso entre voltas
+    measureType?: 'load_reps' | 'bodyweight_reps' | 'time' | 'distance';
+    perSide?: boolean;              // unilateral
+    isMain?: boolean;               // principal: +1 incremento no começo de cada ciclo
+    increment?: number;             // incremento de progressão; sem ele, o padrão
     tip?: string;
     videoUrl?: string;
     series: Array<{
-      type: 'warm-up' | 'adjustment' | 'working';
+      type: SeriesType;             // ver Tipos de série
       order: number;                // 1..n
       repsMin?: number;
       repsMax?: number;
@@ -108,7 +125,7 @@ Ao chamar a camada direto, o mesmo objeto está em `exception.getResponse()` e o
 
 ```ts
 {
-  type?: 'warm-up' | 'adjustment' | 'working';  // padrão 'working'
+  type?: SeriesType;                 // padrão 'work'; nomes antigos aceitos
   reps?: number;                     // 1–200; o mesmo que repsMin = repsMax
   repsMin?: number;
   repsMax?: number;                  // faixa; repsMax ≥ repsMin
@@ -135,8 +152,17 @@ Cada série precisa de repetições, tempo ou distância.
   rounds?: number;          // 1–20
   tip?: string;             // até 300
   videoUrl?: string;        // até 500
+  restBetweenRoundsSec?: number;   // 0–3600
+  measureType?: 'load_reps' | 'bodyweight_reps' | 'time' | 'distance';  // padrão: deduzido das séries
+  perSide?: boolean;        // padrão: true se alguma série tem perSide
+  isMain?: boolean;
+  increment?: number;       // 0,25–50 (kg, reps, m ou s, conforme a medida)
 }
 ```
+
+**Incremento padrão** (quando o exercício não tem `increment`): halter/kettlebell 2 kg, barra e máquinas 2,5 kg, peso do corpo +1 rep, distância +5 m, tempo +5 s.
+
+**Principais** do treino: os marcados `isMain`; sem nenhum marcado, o primeiro exercício `load_reps` fora de circuito.
 
 DTO: `WorkoutExerciseDto` ([workout.dto.ts](../backend/src/workouts/dto/workout.dto.ts)).
 
@@ -207,11 +233,12 @@ Devolve todos os treinos do usuário, em ordem de nome.
 |---|---|---|
 | `WORKOUT_NOT_FOUND` | 404 | id inexistente, malformado ou de outro usuário |
 
-### `createWorkout(userId, { name, notes?, exercises? }): Promise<Workout>`
+### `createWorkout(userId, { name, label?, notes?, exercises? }): Promise<Workout>`
 
 | parâmetro | tipo | |
 |---|---|---|
-| `name` | string, 1–60 | único por usuário (exato, depois de `trim`) |
+| `name` | string, 1–60 | livre; único por usuário (exato, depois de `trim`) |
+| `label` | string, 1–4 | padrão: deduzido do nome (a última palavra se tiver até 3 caracteres, "Treino A" → "A"; senão a primeira letra) |
 | `notes` | string, até 500 | |
 | `exercises` | `WorkoutExerciseInput[]`, até 30 | |
 
@@ -225,13 +252,14 @@ Devolve todos os treinos do usuário, em ordem de nome.
 | `INVALID_SET` | 400 | série sem repetições, tempo nem distância |
 | `EXERCISE_NOT_FOUND` | 404 | `exerciseId` inexistente ou de outro usuário |
 
-### `updateWorkout(userId, workoutId, { name?, notes?, exercises?, exerciseOrder? }): Promise<Workout>`
+### `updateWorkout(userId, workoutId, { name?, label?, notes?, exercises?, exerciseOrder? }): Promise<Workout>`
 
-Só os campos enviados mudam.
+Só os campos enviados mudam. Renomear não muda o rótulo.
 
 | parâmetro | tipo | |
 |---|---|---|
 | `name` | string, 1–60 | |
+| `label` | string, 1–4 | |
 | `notes` | string, até 500 | |
 | `exercises` | `WorkoutExerciseInput[]`, até 30 | **substitui a lista inteira** (os exercícios ganham ids novos e as sugestões de carga começam do zero) |
 | `exerciseOrder` | string[] | os `_id` de **todos** os exercícios do treino, na ordem nova |
@@ -272,7 +300,7 @@ Acrescenta o exercício no fim do treino. `exercise._id` é o id dele dentro do 
 | `WORKOUT_FULL` | 400 | o treino já tem 30 exercícios |
 | `EXERCISE_REQUIRED`, `INVALID_SET`, `EXERCISE_NOT_FOUND` | | como em `createWorkout` |
 
-### `updateWorkoutExercise(userId, workoutId, exerciseId, { sets?, muscleGroup?, groupId?, rounds?, tip? }): Promise<Workout>`
+### `updateWorkoutExercise(userId, workoutId, exerciseId, { sets?, muscleGroup?, groupId?, rounds?, tip?, restBetweenRoundsSec?, measureType?, perSide?, isMain?, increment? }): Promise<Workout>`
 
 `exerciseId` é o `_id` do exercício dentro do treino. Só os campos enviados mudam.
 
@@ -363,19 +391,26 @@ O intervalo pode ter no máximo 366 dias.
 
 ### `getProgress(userId, exerciseId): Promise<Progress>`
 
-Mostra a evolução de um exercício (do catálogo ou personalizado), por sessão. A série conta se tiver o mesmo `exerciseId`, ou, nas antigas sem id, o mesmo nome.
+Mostra a evolução de um exercício (do catálogo ou personalizado), por sessão. A série conta se tiver o mesmo `exerciseId`, ou, nas antigas sem id, o mesmo nome. Melhor série, recorde, e1RM, volume, tempo e distância usam só séries de trabalho (`work` e `failure`).
+
+**e1RM:** Epley ajustado pelo RIR, `carga × (1 + (reps + RIR) / 30)`, só quando reps + RIR ≤ 12. Sem RIR anotado, Epley simples com reps ≤ 10. Fora disso, `null`.
 
 ```ts
 {
   exercise: ExerciseView;
   totalSessions: number;
   personalRecord: { weight: number; reps: number; date: Date } | null;
+  bestE1rm: { e1rm: number; date: Date } | null;
   sessions: Array<{                             // mais antiga primeiro
     sessionId: ObjectId; date: Date; day: string;
     workoutName: string | null;
-    deload: boolean;
-    sets: number;
-    bestSet: { weight: number; reps: number } | null;   // mais carga; no empate, mais reps
+    deload: boolean;                            // semana de deload
+    cycle: number | null; week: number | null;
+    cycleLabel: string | null;                  // "ciclo 2 · semana 4 · deload"; null fora do programa
+    sets: number;                               // todas as séries do exercício
+    workSets: number;                           // work + failure
+    bestSet: { weight: number; reps: number; rirActual?: number } | null;   // mais carga; no empate, mais reps
+    e1rm: number | null;                        // maior e1RM da sessão
     volume: number;                             // Σ kg × reps das séries de trabalho
     maxDurationSec?: number;                    // séries por tempo
     totalDistanceM?: number;                    // séries por distância
@@ -390,6 +425,150 @@ Mostra a evolução de um exercício (do catálogo ou personalizado), por sessã
 |---|---|---|
 | `EXERCISE_NOT_FOUND` | 404 | id inexistente, malformado ou personalizado de outro usuário |
 
+### `getWeeklySetsByMuscle(userId, week?): Promise<WeeklySets>`
+
+Séries por grupo muscular na semana (segunda a domingo, SP) do dia `week` (padrão: hoje). Contam `work`, `failure` e `drop` de sessões não puladas. Série unilateral registrada por lado (`side`) vale meia de cada lado. Grupo: o do catálogo pelo `exerciseId`; senão o do exercício no treino da sessão; senão o do catálogo pelo nome; senão `"Outros"`.
+
+```ts
+{
+  weekStart: string; weekEnd: string;           // YYYY-MM-DD
+  target: { min: 10; max: 12 };
+  muscles: Array<{ muscleGroup: string; sets: number; status: 'below' | 'within' | 'above' }>;  // mais séries primeiro
+}
+```
+
+- **REST:** `GET /progress/weekly-sets?week=YYYY-MM-DD`. DTO: `WeekQueryDto`.
+- **Erros:** só os genéricos (`VALIDATION_ERROR` para data malformada).
+
+### `getSuggestion(userId, exerciseId): Promise<Suggestion>`
+
+A última série de trabalho do exercício (do catálogo ou personalizado) e a próxima meta: "Última vez: 24 kg × 6 · subir para 26". O exercício é procurado nos treinos do programa (na ordem da fila), depois nos outros treinos. Dele vêm a faixa de reps, o incremento, a medida e se é principal.
+
+**Regra**, nesta ordem:
+
+1. Semana de deload agora → `deload`: mesma carga (menos séries).
+2. Começo de ciclo depois do primeiro, exercício principal, última vez num ciclo anterior → `cycle_increase`: +1 incremento.
+3. Última vez foi deload → `keep`.
+4. Todas as séries de trabalho da última sessão chegaram ao topo da faixa, com RIR feito ≥ RIR alvo da semana (ou sem RIR anotado) → `increase`: +1 incremento.
+5. Senão → `keep`. Tempo e distância não têm faixa: ficam em `keep`, salvo o caso 2.
+
+Peso do corpo sobe 1 rep (a carga extra fica). Distância e tempo sobem o incremento deles.
+
+```ts
+{
+  exercise: { _id: ObjectId; name: string };
+  workout: { workoutId: ObjectId; name: string; label: string; exerciseId: string } | null;
+  measureType: 'load_reps' | 'bodyweight_reps' | 'time' | 'distance';
+  isMain: boolean;
+  lastSession: { sessionId: ObjectId; date: Date; day: string } | null;
+  action: 'increase' | 'keep' | 'deload' | 'cycle_increase' | 'no_history';
+  last: { weight; reps; rirActual; durationSec; distanceM } | null;   // a série de trabalho mais pesada da última sessão
+  next: { weight; reps; durationSec; distanceM } | null;
+  increment: number; unit: 'kg' | 'rep' | 'm' | 's';
+  reason: string;
+  text: string | null;                          // pronto para mostrar; null sem histórico
+}
+```
+
+- **REST:** `GET /suggestions/:exerciseId`.
+- **Erros:** `EXERCISE_NOT_FOUND` (404).
+
+---
+
+## Programa (fase 2e)
+
+Leitura do modo programa, também na camada. Todas usam o fuso de São Paulo.
+
+### `getQueue(userId): Promise<Queue>`
+
+Cada treino do programa com o estado. A regra de descanso é **aviso forte, não trava**: começar antes pede confirmação na tela.
+
+```ts
+{
+  ...CycleInfo;                                 // ver getCurrentCycle
+  queue: Array<{
+    workoutId: string; name: string; label: string;
+    optional: boolean;
+    state: 'done' | 'next' | 'blocked' | 'optional' | 'pending';
+    doneThisWeek: boolean;                      // feito na semana seg–dom atual
+    lastDoneAt: Date | null;
+    blockedUntil: Date | null;                  // regra de descanso pendente
+    reason: string | null;                      // "Liberado quinta · 48 h depois do A"
+  }>;
+}
+```
+
+O próximo da fila fica `next` mesmo com regra pendente (vem com `blockedUntil`). Para os outros, a prioridade é: feito na semana, bloqueado, opcional, pendente.
+
+- **REST:** `GET /program/queue`.
+- **Erros:** `PROGRAM_NOT_ACTIVE` (404).
+
+### `getNextInQueue(userId): Promise<{ workout, blockedUntil, reason }>`
+
+O próximo da fila (com `label` e o volume da semana aplicado) e, se a regra de descanso pede espera, até quando e por quê. Sem fila: `workout: null`.
+
+- **REST:** `GET /program/queue/next`.
+- **Erros:** `PROGRAM_NOT_ACTIVE` (404).
+
+### `getCurrentCycle(userId, date?): Promise<CycleInfo>`
+
+```ts
+{
+  cycle: number; week: number; cycleWeeks: number; started: boolean;
+  rirMin: number | null; rirMax: number | null;
+  volumeMultiplier: number; deload: boolean;
+  deloadWeek: number | null;                    // semana de deload do ciclo
+  daysUntilDeload: number | null;               // 0 = estamos nele; null = sem deload
+  incrementMain: boolean;                       // semana 1 de um ciclo depois do primeiro
+  weekStart: string;                            // 1º dia da semana do programa (as semanas contam do início)
+  label: string;                                // "ciclo 2 · semana 3 · RIR 1–2"
+}
+```
+
+No deload ficam `ceil(séries de trabalho × 0,6)` séries, com a mesma carga.
+
+- **REST:** `GET /program/cycle?date=YYYY-MM-DD`. DTO: `DateQueryDto`.
+- **Erros:** `PROGRAM_NOT_ACTIVE` (404).
+
+### `getCutRecommendation(userId): Promise<Cut>`
+
+Conta as notas de boxe ≤ 5 seguidas, das mais recentes para trás. Com 2, recomenda cortar os circuitos; com 3 ou mais, também os acessórios (o que não é principal nem circuito). Vale para qualquer treino do programa.
+
+```ts
+{
+  action: 'cut_circuit' | 'cut_accessories' | null;
+  lowStreak: number;
+  targets: Array<{ workoutId: string; name: string; label: string; circuitExerciseIds: string[]; accessoryExerciseIds: string[] }>;
+  message: string | null;                       // "2 notas de boxe ≤ 5 seguidas: corte os circuitos (C)"
+}
+```
+
+O aviso `boxing_low_ratings` de `getNext` convive com esta função até a fase R.
+
+- **REST:** `GET /program/cut-recommendation`. Funciona sem programa (sem `targets`).
+
+### `getWeekSummary(userId, date?): Promise<Week>`
+
+A semana (seg–dom, SP) do dia pedido. Funciona sem programa (meta 3).
+
+```ts
+{
+  weekStart: string; weekEnd: string;
+  target: number;                               // Program.weeklySessionTarget, padrão 3
+  done: number; remaining: number;              // sessões concluídas; quanto falta para a meta
+  boxingDays: number; freeDays: number;
+  days: Array<{
+    day: string; weekday: 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sáb' | 'dom';
+    today: boolean; future: boolean;
+    sessions: Array<{ sessionId: string; workoutId: string | null; name: string | null; label: string | null; status: string }>;
+    boxing: boolean;
+    free: boolean;                              // sem treino nem boxe
+  }>;
+}
+```
+
+- **REST:** `GET /program/week?date=YYYY-MM-DD`. DTO: `DateQueryDto`.
+
 ---
 
 ## Fora da camada (por enquanto)
@@ -399,7 +578,7 @@ O modo programa está em `ProgramService` ([program.service.ts](../backend/src/p
 | função | REST | códigos próprios |
 |---|---|---|
 | `getProgram` | `GET /program` → `{ program: Program \| null }` | |
-| `upsertProgram` | `PUT /program` | `INVALID_PROGRAM` (400), `WORKOUT_NOT_FOUND` (404) |
+| `upsertProgram` | `PUT /program` (fila e opcionais: até 20 treinos cada; `restRules` por pares ou grupos, ou nenhuma; `weeklySessionTarget` 1–14, padrão 3) | `INVALID_PROGRAM` (400), `WORKOUT_NOT_FOUND` (404) |
 | `setActive` | `PATCH /program/active` | `PROGRAM_NOT_FOUND` (404) |
 | `getNext` | `GET /program/next` | `PROGRAM_NOT_ACTIVE` (404) |
 | `startSession` | `POST /program/sessions` | `PROGRAM_NOT_ACTIVE` (404), `WORKOUT_NOT_IN_PROGRAM` (400), `WORKOUT_NOT_FOUND` (404), `INVALID_DATE` (400), `ALREADY_TRAINED_TODAY` (409), `SESSION_IN_PROGRESS` (409) |
@@ -412,4 +591,6 @@ O modo programa está em `ProgramService` ([program.service.ts](../backend/src/p
 | `already_trained_today` | |
 | `boxing_today` | |
 | `min_gap` | `otherWorkoutId`, `otherWorkoutName`, `hoursSince`, `minHours` |
-| `boxing_low_ratings` | `level` (1 = cortar o circuito do C; 2 = também os acessórios), `count` |
+| `boxing_low_ratings` | `level` (1 = cortar o circuito; 2 = também os acessórios), `count`; a mensagem cita os rótulos dos treinos com circuito |
+
+`getNext` devolve também `label` (rótulo) em cada `options[]`.
