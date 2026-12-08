@@ -149,6 +149,19 @@ function loadWorker(opts: { focused?: boolean; version?: string; active?: boolea
   return { push, lifecycle, request, navigate, registration, close, caches, network, fetch, self };
 }
 
+const PRECACHED = [
+  "/",
+  "/login",
+  "/home",
+  "/train",
+  "/progress",
+  "/history",
+  "/friends",
+  "/training-plan",
+  "/program",
+  "/session/completed",
+];
+
 const nonceIn = (text: string) => /nonce="([^"]+)"/.exec(text)?.[1];
 const nonceInCsp = (csp: string | null) => /'nonce-([^']+)'/.exec(csp ?? "")?.[1];
 
@@ -287,7 +300,7 @@ describe("service worker: estáticos, instalação e atualização (I21)", () =>
 
   it("instalação guarda as rotas principais e os chunks citados no HTML", async () => {
     const sw = loadWorker({ active: false });
-    for (const route of ["/", "/login", "/home", "/train", "/progress", "/history", "/friends", "/training-plan"]) {
+    for (const route of PRECACHED) {
       sw.network.set(route, () => page(`n${route}`, '<link rel="stylesheet" href="/_next/static/css/app-1.css">'));
     }
     sw.network.set("/_next/static/chunks/main-abc.js", () => siteResponse("js"));
@@ -296,7 +309,7 @@ describe("service worker: estáticos, instalação e atualização (I21)", () =>
     await sw.lifecycle("install");
 
     const pages = sw.caches.stores.get("loadup-pages-v2")!;
-    expect(pages.entries.size).toBe(8);
+    expect(pages.entries.size).toBe(PRECACHED.length);
     const statics = sw.caches.stores.get("loadup-static")!;
     expect([...statics.entries.keys()].sort()).toEqual([
       `${ORIGIN}/_next/static/chunks/main-abc.js`,
@@ -304,6 +317,19 @@ describe("service worker: estáticos, instalação e atualização (I21)", () =>
     ]);
     // primeira instalação assume logo
     expect(sw.self.skipWaiting).toHaveBeenCalled();
+  });
+
+  it("rede cai no meio do treino: home, treino, programa e conclusão abrem do cache da instalação", async () => {
+    const sw = loadWorker({ active: false });
+    for (const route of PRECACHED) sw.network.set(route, () => page(`n${route}`));
+    await sw.lifecycle("install");
+    sw.network.clear(); // modo avião
+
+    for (const route of ["/home", "/train", "/program", "/session/completed"]) {
+      const res = (await sw.navigate(route))!;
+      expect(res.status).toBe(200);
+      expect(nonceIn(await res.text())).toBe(`n${route}`);
+    }
   });
 
   it("atualização (já há worker ativo) espera o usuário; SKIP_WAITING ativa", async () => {
