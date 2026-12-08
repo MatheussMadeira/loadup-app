@@ -171,4 +171,80 @@ describe('Fase 2e (e2e)', () => {
       await loner.get('/program/queue').expect(404);
     });
   });
+
+  describe('itens 8 e 9: progresso, volume semanal e sugestão', () => {
+    const sessions = () => ctx.connection.collection('trainingsessions');
+    const rec = (exerciseName: string, exerciseId: unknown, seriesType: string, seriesOrder: number, extra: object) => ({
+      clientId: `${exerciseName}-${seriesType}-${seriesOrder}-${Math.random()}`,
+      exerciseName,
+      exerciseId,
+      seriesType,
+      seriesOrder,
+      restTime: 90,
+      ...extra,
+    });
+
+    it('progresso conta só work + failure, com e1RM e rótulo do ciclo; volume semanal por músculo; sugestão', async () => {
+      const user = await registerUser(ctx);
+      const a = api(user);
+      const created = await a
+        .post('/workouts', {
+          name: 'Treino A',
+          exercises: [
+            { exercise: 'Agachamento livre', isMain: true, sets: [{ type: 'warmup', reps: 10 }, ...Array(3).fill({ repsMin: 4, repsMax: 6, load: 100 })] },
+            { exercise: 'Búlgaro', muscleGroup: 'Perna', perSide: true, sets: [{ reps: 8 }] },
+          ],
+        })
+        .expect(201);
+      await a.put('/program', { startDate: daysAgoKey(0), rotation: [created.body._id] }).expect(200);
+      const squatId = created.body.exercises[0].exerciseId;
+      const oid = new Types.ObjectId(squatId);
+
+      await sessions().insertOne({
+        userId: new Types.ObjectId(user.id),
+        date: getSaoPauloStartOfDayUtc(new Date()),
+        dayOfWeek: 'monday',
+        status: 'completed',
+        completedAt: new Date(),
+        workoutId: new Types.ObjectId(created.body._id),
+        workoutName: 'Treino A',
+        program: { cycle: 1, week: 1, rirMin: 3, rirMax: 3, volumeMultiplier: 1, deload: false },
+        activeSeconds: 0,
+        records: [
+          rec('Agachamento livre', oid, 'warmup', 1, { weight: 140, repsCompleted: 2 }),
+          rec('Agachamento livre', oid, 'work', 2, { weight: 100, repsCompleted: 6, rirActual: 3 }),
+          rec('Agachamento livre', oid, 'failure', 3, { weight: 100, repsCompleted: 6 }),
+          rec('Agachamento livre', oid, 'drop', 4, { weight: 80, repsCompleted: 6 }),
+          rec('Agachamento livre', oid, 'work', 4, { weight: 100, repsCompleted: 6, rirActual: 4 }),
+          rec('Búlgaro', null, 'work', 1, { weight: 20, repsCompleted: 8, side: 'left' }),
+          rec('Búlgaro', null, 'work', 1, { weight: 20, repsCompleted: 8, side: 'right' }),
+          rec('Búlgaro', null, 'adaptation', 2, { weight: 10, repsCompleted: 8 }),
+        ],
+      });
+
+      const progress = await a.get(`/progress/${squatId}`).expect(200);
+      const point = progress.body.sessions[0];
+      expect(point).toMatchObject({ workSets: 3, bestSet: { weight: 100, reps: 6 }, cycleLabel: 'ciclo 1 · semana 1', deload: false, e1rm: 133.3 }) // maior e1RM: 100 × (1 + (6 + 4)/30);
+      expect(progress.body.personalRecord).toMatchObject({ weight: 100, reps: 6 });
+
+      const weekly = await a.get('/progress/weekly-sets').expect(200);
+      expect(weekly.body.target).toEqual({ min: 10, max: 12 });
+      const byGroup = Object.fromEntries(weekly.body.muscles.map((m: { muscleGroup: string; sets: number }) => [m.muscleGroup, m.sets]));
+      expect(byGroup.Perna).toBe(5); // 3 trabalho + 1 drop do agachamento (catálogo, pelo id) + 1 búlgaro (sem id, pelo nome; 2 lados = 1)
+      expect(weekly.body.muscles[0].status).toBe('below');
+      await a.get('/progress/weekly-sets?week=ontem').expect(400);
+
+      const suggestion = await a.get(`/suggestions/${squatId}`).expect(200);
+      expect(suggestion.body).toMatchObject({
+        action: 'increase',
+        measureType: 'load_reps',
+        isMain: true,
+        increment: 2.5,
+        text: 'Última vez: 100 kg × 6 · subir para 102,5',
+        workout: { label: 'A' },
+      });
+      const other = api(await registerUser(ctx));
+      expect((await other.get(`/suggestions/${squatId}`).expect(200)).body).toMatchObject({ action: 'no_history', text: null });
+    });
+  });
 });

@@ -72,6 +72,26 @@ export class ExerciseCatalogService implements OnApplicationBootstrap {
     return toView(doc);
   }
 
+  /**
+   * Grupo muscular de vários exercícios de uma vez (volume semanal): pelos
+   * ids e pelos nomes normalizados, no catálogo e nos personalizados dele.
+   */
+  async muscleGroupIndex(userId: string, ids: Types.ObjectId[], normalizedNames: string[]) {
+    const docs = await this.model
+      .find({
+        ownerId: { $in: [null, toObjectId(userId)] },
+        $or: [{ _id: { $in: ids } }, { normalizedName: { $in: normalizedNames } }],
+      })
+      .select('_id normalizedName muscleGroup ownerId')
+      .lean<Array<{ _id: Types.ObjectId; normalizedName: string; muscleGroup: string; ownerId: Types.ObjectId | null }>>()
+      .exec();
+    const byId = new Map(docs.map((d) => [String(d._id), d.muscleGroup]));
+    const byName = new Map<string, string>();
+    // Catálogo vence o personalizado com o mesmo nome.
+    for (const d of [...docs].sort((a, b) => (a.ownerId ? 0 : 1) - (b.ownerId ? 0 : 1))) byName.set(d.normalizedName, d.muscleGroup);
+    return { byId, byName };
+  }
+
   /** Procura pelo nome (catálogo, depois personalizado do usuário). */
   async findByName(userId: string, name: string): Promise<ExerciseView | null> {
     const normalizedName = normalizeExerciseName(name);

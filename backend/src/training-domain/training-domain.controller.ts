@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } f
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt.guard';
 import { CreateCustomExerciseDto, ListCatalogQueryDto } from '../exercise-catalog/dto/catalog.dto';
-import { ListRangeQueryDto } from '../program/dto/program.dto';
+import { ListRangeQueryDto, WeekQueryDto } from '../program/dto/program.dto';
 import {
   CreateWorkoutDto,
   UpdateWorkoutDto,
@@ -112,6 +112,12 @@ export class HistoryController {
   @Get('history')
   history(@CurrentUser('id') userId: string, @Query() query: ListRangeQueryDto) {
     return this.domain.getHistory(userId, query);
+  }
+
+  /** Fase 2e: séries por grupo muscular na semana (seg–dom) do dia `week` (padrão hoje). Antes de progress/:exerciseId. */
+  @Get('progress/weekly-sets')
+  weeklySets(@CurrentUser('id') userId: string, @Query() query: WeekQueryDto) {
+    return this.domain.getWeeklySetsByMuscle(userId, query.week);
   }
 
   @Get('progress/:exerciseId')

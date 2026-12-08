@@ -5,6 +5,7 @@ import { ProgressionService } from './progression.service';
 import { HistoryService } from './history.service';
 import { ExerciseCatalogModule } from '../exercise-catalog/exercise-catalog.module';
 import { Activity, ActivitySchema } from '../program/activity.schema';
+import { Workout, WorkoutSchema } from '../workouts/workout.schema';
 import {
   TrainingSession,
   TrainingSessionSchema,
@@ -21,6 +22,7 @@ import {
       { name: TrainingSession.name, schema: TrainingSessionSchema },
       { name: TrainingSheet.name, schema: TrainingSheetSchema },
       { name: Activity.name, schema: ActivitySchema },
+      { name: Workout.name, schema: WorkoutSchema },
     ]),
   ],
   controllers: [ProgressionController],

@@ -10,6 +10,7 @@ import {
   UpsertProgramDto,
 } from './dto/program.dto';
 import { ProgramService } from './program.service';
+import { SuggestionService } from './suggestion.service';
 
 @Controller('program')
 @UseGuards(JwtAuthGuard)
@@ -89,5 +90,17 @@ export class ActivitiesController {
   @Delete(':activityId')
   remove(@CurrentUser('id') userId: string, @Param('activityId') activityId: string) {
     return this.program.deleteActivity(userId, activityId);
+  }
+}
+
+@Controller('suggestions')
+@UseGuards(JwtAuthGuard)
+export class SuggestionsController {
+  constructor(private readonly suggestions: SuggestionService) {}
+
+  /** Fase 2e: "Última vez: 24 kg × 6 · subir para 26" (exerciseId do catálogo ou personalizado). */
+  @Get(':exerciseId')
+  get(@CurrentUser('id') userId: string, @Param('exerciseId') exerciseId: string) {
+    return this.suggestions.getSuggestion(userId, exerciseId);
   }
 }

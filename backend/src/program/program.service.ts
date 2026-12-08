@@ -334,7 +334,7 @@ export class ProgramService {
     };
   }
 
-  private cycleFor(program: ProgramDocument, now: Date): CycleInfo & { label: string } {
+  cycleFor(program: ProgramDocument, now: Date): CycleInfo & { label: string } {
     const context = this.contextFor(program, now);
     const info = cycleInfo({
       ...context,

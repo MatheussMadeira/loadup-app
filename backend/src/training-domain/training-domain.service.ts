@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ExerciseCatalogService, CustomExerciseInput } from '../exercise-catalog/exercise-catalog.service';
 import { HistoryService } from '../progression/history.service';
+import { ProgramService } from '../program/program.service';
+import { SuggestionService } from '../program/suggestion.service';
 import {
   WorkoutExerciseInput,
   WorkoutExerciseUpdate,
@@ -20,6 +22,8 @@ export class TrainingDomainService {
     private readonly catalog: ExerciseCatalogService,
     private readonly workouts: WorkoutsService,
     private readonly history: HistoryService,
+    private readonly program: ProgramService,
+    private readonly suggestions: SuggestionService,
   ) {}
 
   listExercises(userId: string, query?: string, limit?: number) {
@@ -82,5 +86,35 @@ export class TrainingDomainService {
 
   getProgress(userId: string, exerciseId: string) {
     return this.history.getProgress(userId, exerciseId);
+  }
+
+  getWeeklySetsByMuscle(userId: string, week?: string) {
+    return this.history.getWeeklySetsByMuscle(userId, week);
+  }
+
+  // ---- Fase 2e: programa
+
+  getQueue(userId: string, now?: Date) {
+    return this.program.getQueue(userId, now);
+  }
+
+  getNextInQueue(userId: string, now?: Date) {
+    return this.program.getNextInQueue(userId, now);
+  }
+
+  getCurrentCycle(userId: string, date?: string) {
+    return this.program.getCurrentCycle(userId, date);
+  }
+
+  getCutRecommendation(userId: string) {
+    return this.program.getCutRecommendation(userId);
+  }
+
+  getWeekSummary(userId: string, date?: string) {
+    return this.program.getWeekSummary(userId, date);
+  }
+
+  getSuggestion(userId: string, exerciseId: string) {
+    return this.suggestions.getSuggestion(userId, exerciseId);
   }
 }

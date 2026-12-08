@@ -17,7 +17,17 @@ import {
   TrainingSession,
   TrainingSessionDocument,
 } from '../training-session/schemas/training-session.schema';
-import { isWorkSet, normalizeSeriesType } from '../common/series/series-type';
+import { countsForWeeklyVolume, isWorkSet, normalizeSeriesType } from '../common/series/series-type';
+import { normalizeExerciseName } from '../common/utils/exercise-name.util';
+import { Workout, WorkoutDocument } from '../workouts/workout.schema';
+import { saoPauloWeekStart } from './week-streak';
+import {
+  estimateE1rm,
+  sessionCycleLabel,
+  WEEKLY_SETS_TARGET,
+  weeklySetsStatus,
+  weeklySetWeight,
+} from './progress.logic';
 
 const DEFAULT_RANGE_DAYS = 30;
 const MAX_RANGE_DAYS = 366;
@@ -53,6 +63,8 @@ export class HistoryService {
     private readonly sessionModel: Model<TrainingSessionDocument>,
     @InjectModel(Activity.name)
     private readonly activityModel: Model<ActivityDocument>,
+    @InjectModel(Workout.name)
+    private readonly workoutModel: Model<WorkoutDocument>,
     private readonly catalog: ExerciseCatalogService,
   ) {}
 
@@ -142,10 +154,11 @@ export class HistoryService {
   }
 
   /**
-   * getProgress: por sessão, a melhor série (mais carga; no empate, mais
-   * reps), o volume (kg × reps) e, nas séries de tempo/distância, o maior
-   * tempo e a distância total. Casa pelo exerciseId e, para registros sem
-   * id, pelo nome.
+   * getProgress: por sessão, a melhor série de trabalho (work e failure; mais
+   * carga, no empate mais reps), o maior e1RM (Epley ajustado pelo RIR), o
+   * volume (kg × reps das séries de trabalho), a semana de deload marcada e o
+   * rótulo do ciclo. Séries de tempo/distância: o maior tempo e a distância
+   * total. Casa pelo exerciseId e, para registros sem id, pelo nome.
    */
   async getProgress(userId: string, exerciseId: string) {
     const exercise = await this.catalog.getExercise(userId, exerciseId);
@@ -168,23 +181,30 @@ export class HistoryService {
       .exec();
 
     let personalRecord: { weight: number; reps: number; date: Date } | null = null;
+    let bestE1rm: { e1rm: number; date: Date } | null = null;
     const points = sessions
       .map((session) => {
         const records = ((session.records ?? []) as LeanRecord[]).filter((r) => isSameExercise(r, ref));
         if (!records.length) return null;
-        let best: { weight: number; reps: number } | null = null;
+        let best: { weight: number; reps: number; rirActual?: number } | null = null;
+        let e1rm: number | null = null;
         let volume = 0;
+        let workSets = 0;
         let maxDurationSec: number | null = null;
         let totalDistanceM: number | null = null;
         for (const r of records) {
-          if (typeof r.weight === 'number' && typeof r.repsCompleted === 'number') {
-            if (isWorkSet(r.seriesType)) volume += r.weight * r.repsCompleted;
+          const work = isWorkSet(r.seriesType);
+          if (work) workSets += 1;
+          if (work && typeof r.weight === 'number' && typeof r.repsCompleted === 'number') {
+            volume += r.weight * r.repsCompleted;
             if (!best || r.weight > best.weight || (r.weight === best.weight && r.repsCompleted > best.reps)) {
-              best = { weight: r.weight, reps: r.repsCompleted };
+              best = { weight: r.weight, reps: r.repsCompleted, ...(r.rirActual !== undefined && { rirActual: r.rirActual }) };
             }
+            const estimate = estimateE1rm(r.weight, r.repsCompleted, r.rirActual);
+            if (estimate !== null && (e1rm === null || estimate > e1rm)) e1rm = estimate;
           }
-          if (typeof r.durationSec === 'number') maxDurationSec = Math.max(maxDurationSec ?? 0, r.durationSec);
-          if (typeof r.distanceM === 'number') totalDistanceM = (totalDistanceM ?? 0) + r.distanceM;
+          if (work && typeof r.durationSec === 'number') maxDurationSec = Math.max(maxDurationSec ?? 0, r.durationSec);
+          if (work && typeof r.distanceM === 'number') totalDistanceM = (totalDistanceM ?? 0) + r.distanceM;
         }
         if (
           best &&
@@ -192,16 +212,22 @@ export class HistoryService {
             best.weight > personalRecord.weight ||
             (best.weight === personalRecord.weight && best.reps > personalRecord.reps))
         ) {
-          personalRecord = { ...best, date: session.date };
+          personalRecord = { weight: best.weight, reps: best.reps, date: session.date };
         }
+        if (e1rm !== null && (!bestE1rm || e1rm > bestE1rm.e1rm)) bestE1rm = { e1rm, date: session.date };
         return {
           sessionId: session._id,
           date: session.date,
           day: saoPauloDayKey(session.date),
           workoutName: session.workoutName ?? null,
           deload: session.program?.deload ?? false,
+          cycle: session.program?.cycle ?? null,
+          week: session.program?.week ?? null,
+          cycleLabel: sessionCycleLabel(session.program),
           sets: records.length,
+          workSets,
           bestSet: best,
+          e1rm,
           volume,
           ...(maxDurationSec !== null && { maxDurationSec }),
           ...(totalDistanceM !== null && { totalDistanceM }),
@@ -213,7 +239,64 @@ export class HistoryService {
       exercise,
       totalSessions: points.length,
       personalRecord,
+      bestE1rm,
       sessions: points,
+    };
+  }
+
+  /**
+   * getWeeklySetsByMuscle: séries por grupo muscular na semana (seg–dom, SP)
+   * do dia pedido. Contam work, failure e drop; unilateral registrada por
+   * lado vale meia de cada lado. Grupo: o do catálogo pelo exerciseId, senão o
+   * do exercício no treino da sessão, senão o do catálogo pelo nome, senão
+   * "Outros". Alvo 10–12.
+   */
+  async getWeeklySetsByMuscle(userId: string, week?: string) {
+    const day = week ? parseSaoPauloDay(week, 'week') : getSaoPauloStartOfDayUtc(new Date());
+    const start = parseSaoPauloDay(new Date(saoPauloWeekStart(day)).toISOString().slice(0, 10), 'week');
+    const end = addSaoPauloDays(start, 6);
+    const sessions = await this.sessionModel
+      .find({ userId: toObjectId(userId), date: { $gte: start, $lte: end }, status: { $ne: 'skipped' } })
+      .select('records workoutId')
+      .lean()
+      .exec();
+    const records = sessions.flatMap((s) =>
+      ((s.records ?? []) as LeanRecord[])
+        .filter((r) => countsForWeeklyVolume(r.seriesType))
+        .map((r) => ({ record: r, workoutId: s.workoutId ? String(s.workoutId) : null })),
+    );
+    const workoutIds = [...new Set(records.map((r) => r.workoutId).filter((id): id is string => !!id))];
+    const [workouts, index] = await Promise.all([
+      workoutIds.length
+        ? this.workoutModel.find({ _id: { $in: workoutIds.map(toObjectId) }, userId: toObjectId(userId) }).select('exercises.name exercises.muscleGroup').lean().exec()
+        : Promise.resolve([]),
+      this.catalog.muscleGroupIndex(
+        userId,
+        records.map((r) => r.record.exerciseId).filter((id): id is Types.ObjectId => !!id),
+        [...new Set(records.map((r) => normalizeExerciseName(r.record.exerciseName)))],
+      ),
+    ]);
+    const fromWorkout = new Map(
+      workouts.map((w) => [String(w._id), new Map(w.exercises.map((e) => [normalizeExerciseName(e.name), e.muscleGroup]))]),
+    );
+    const totals = new Map<string, number>();
+    for (const { record, workoutId } of records) {
+      const name = normalizeExerciseName(record.exerciseName);
+      const group =
+        (record.exerciseId && index.byId.get(String(record.exerciseId))) ||
+        (workoutId && fromWorkout.get(workoutId)?.get(name)) ||
+        index.byName.get(name) ||
+        'Outros';
+      totals.set(group, (totals.get(group) ?? 0) + weeklySetWeight(record));
+    }
+    const muscles = [...totals.entries()]
+      .map(([muscleGroup, sets]) => ({ muscleGroup, sets, status: weeklySetsStatus(sets) }))
+      .sort((a, b) => b.sets - a.sets || a.muscleGroup.localeCompare(b.muscleGroup));
+    return {
+      weekStart: saoPauloDayKey(start),
+      weekEnd: saoPauloDayKey(end),
+      target: WEEKLY_SETS_TARGET,
+      muscles,
     };
   }
 }

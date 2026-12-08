@@ -178,3 +178,12 @@ export class DateQueryDto {
   @Matches(DATE_ONLY, { message: 'date deve ser YYYY-MM-DD' })
   date?: string;
 }
+
+export class WeekQueryDto {
+  /** Qualquer dia da semana desejada (YYYY-MM-DD, SP); sem data = esta semana. */
+  @IsOptional()
+  @raw()
+  @IsString()
+  @Matches(DATE_ONLY, { message: 'week deve ser YYYY-MM-DD' })
+  week?: string;
+}
