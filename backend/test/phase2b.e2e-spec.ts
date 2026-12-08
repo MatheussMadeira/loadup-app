@@ -43,7 +43,7 @@ describe('Fase 2b (e2e)', () => {
   const workoutA = {
     name: 'A',
     exercises: [
-      { exercise: 'Agachamento livre', sets: [{ type: 'warm-up', reps: 8 }, ...Array(4).fill({ repsMin: 4, repsMax: 6, rir: 2, restSec: 150, load: 100 })] },
+      { exercise: 'Agachamento livre', sets: [{ type: 'warmup', reps: 8 }, ...Array(4).fill({ repsMin: 4, repsMax: 6, rir: 2, restSec: 150, load: 100 })] },
       { exercise: 'Pallof press', muscleGroup: 'Core', sets: Array(3).fill({ reps: 10, perSide: true }) },
       { exercise: 'Pescoço isométrico', muscleGroup: 'Pescoço', sets: Array(2).fill({ durationSec: 20 }) },
     ],
@@ -122,7 +122,7 @@ describe('Fase 2b (e2e)', () => {
       expect(agachamento).toMatchObject({ name: 'Agachamento Livre', database: true, order: 1 });
       expect(agachamento.series).toHaveLength(5);
       expect(agachamento.series[1]).toMatchObject({
-        type: 'working',
+        type: 'work',
         order: 2,
         repsMin: 4,
         repsMax: 6,
@@ -146,7 +146,7 @@ describe('Fase 2b (e2e)', () => {
     it('valida séries e nomes', async () => {
       const user = await registerUser(ctx);
       const a = api(user);
-      await a.post('/workouts', { name: 'X', exercises: [{ exercise: 'Remada', sets: [{ type: 'working' }] }] }).expect(400);
+      await a.post('/workouts', { name: 'X', exercises: [{ exercise: 'Remada', sets: [{ type: 'work' }] }] }).expect(400);
       await a.post('/workouts', { name: 'X', exercises: [{ exercise: 'Remada', sets: [{ repsMin: 8, repsMax: 6 }] }] }).expect(400);
       await a.post('/workouts', { name: 'X', exercises: [{ sets: [{ reps: 8 }] }] }).expect(400);
       await a.post('/workouts', { name: 'X', exercises: [{ exercise: 'Remada', sets: [] }] }).expect(400);
@@ -245,7 +245,7 @@ describe('Fase 2b (e2e)', () => {
       const w4 = (await week4.a.get('/program/next').expect(200)).body;
       expect(w4).toMatchObject({ week: 4, deload: true, volumeMultiplier: 0.6, label: 'ciclo 1 · semana 4 · deload' });
       const [agachamento, pallof, pescoco] = w4.next.exercises;
-      expect(agachamento.series.map((s: any) => s.type)).toEqual(['warm-up', 'working', 'working', 'working']);
+      expect(agachamento.series.map((s: any) => s.type)).toEqual(['warmup', 'work', 'work', 'work']);
       expect(agachamento).toMatchObject({ plannedWorkingSets: 3, originalWorkingSets: 4 });
       expect(pallof.series).toHaveLength(2);
       expect(pescoco.series).toHaveLength(2);
@@ -303,7 +303,7 @@ describe('Fase 2b (e2e)', () => {
         .post(`/training-sessions/${s2.body.session._id}/records`, {
           clientId: randomUUID(),
           exerciseName: 'Supino Reto Barra',
-          seriesType: 'working',
+          seriesType: 'work',
           seriesOrder: 1,
           weight: 60,
           repsCompleted: 8,
@@ -352,7 +352,7 @@ describe('Fase 2b (e2e)', () => {
           .post(`/training-sessions/${sessionId}/records`, {
             clientId: randomUUID(),
             exerciseName: 'Agachamento Livre',
-            seriesType: 'working',
+            seriesType: 'work',
             seriesOrder: order,
             weight: 110,
             repsCompleted: reps,
@@ -404,7 +404,7 @@ describe('Fase 2b (e2e)', () => {
         a
           .post(`/training-sessions/${body.session._id}/records`, {
             clientId: randomUUID(),
-            seriesType: 'working',
+            seriesType: 'work',
             restTime: 60,
             ...rec,
           })
@@ -424,7 +424,7 @@ describe('Fase 2b (e2e)', () => {
         ['Agachamento Livre', 2, 900],
         ['Pescoço isométrico', 1, 0],
       ]);
-      expect(session.exercises[1].sets[0]).toEqual({ type: 'working', order: 1, durationSec: 20, restTime: 60 });
+      expect(session.exercises[1].sets[0]).toEqual({ type: 'work', order: 1, durationSec: 20, restTime: 60 });
       expect(history.activities).toEqual([expect.objectContaining({ type: 'boxing', day: daysAgoKey(1) })]);
 
       const wide = (await a.get(`/history?from=${daysAgoKey(60)}`).expect(200)).body;
@@ -441,7 +441,7 @@ describe('Fase 2b (e2e)', () => {
       const supino = (await a.get('/catalog/exercises?q=supino reto barra').expect(200)).body[0];
       const id = new Types.ObjectId(supino._id);
       const day = (n: number) => addSaoPauloDays(getSaoPauloStartOfDayUtc(new Date()), -n);
-      const rec = (extra: object) => ({ _id: new Types.ObjectId(), seriesType: 'working', seriesOrder: 1, restTime: 90, ...extra });
+      const rec = (extra: object) => ({ _id: new Types.ObjectId(), seriesType: 'work', seriesOrder: 1, restTime: 90, ...extra });
       await sessions().insertMany([
         {
           userId: new Types.ObjectId(user.id),

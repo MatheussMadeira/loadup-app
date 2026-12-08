@@ -21,6 +21,7 @@ import { toObjectId } from '../common/utils/object-id.util';
 import { escapeRegex } from '../common/utils/regex.util';
 import { exerciseRef, ExerciseRef, isSameExercise } from '../common/utils/exercise-match.util';
 import { ExerciseCatalogService } from '../exercise-catalog/exercise-catalog.service';
+import { isSameSeriesType, isWorkSet, normalizeSeriesType, sameTypeValues } from '../common/series/series-type';
 
 type SetLike = { weight: number; repsCompleted: number };
 
@@ -118,7 +119,7 @@ export class ProgressionService {
         .forEach((record) => {
           matched.push({
             sessionDate: formatISO(session.date),
-            seriesType: record.seriesType,
+            seriesType: normalizeSeriesType(record.seriesType) ?? record.seriesType,
             weight: record.weight,
             repsCompleted: record.repsCompleted,
           });
@@ -268,7 +269,7 @@ export class ProgressionService {
         records: {
           $elemMatch: {
             ...this.recordMatch(ref, exerciseName),
-            ...(seriesType ? { seriesType } : {}),
+            ...(seriesType ? { seriesType: { $in: sameTypeValues(seriesType) } } : {}),
           },
         },
       })
@@ -280,7 +281,7 @@ export class ProgressionService {
         session.records
           .filter((record) => {
             const matchesName = isSameExercise(record, ref);
-            const matchesType = seriesType ? record.seriesType === seriesType : true;
+            const matchesType = seriesType ? isSameSeriesType(record.seriesType, seriesType) : true;
             return matchesName && matchesType;
           })
           .filter(isLoadSet)
@@ -344,7 +345,7 @@ export class ProgressionService {
     sessions.forEach((session) => {
       session.records.forEach((record) => {
         const key = record.exerciseName.toLowerCase();
-        if (!exerciseMap.has(key) || record.seriesType !== 'working' || !isLoadSet(record)) return;
+        if (!exerciseMap.has(key) || !isWorkSet(record.seriesType) || !isLoadSet(record)) return;
         const name = exerciseMap.get(key) ?? record.exerciseName;
         const entry = byExercise.get(name) ?? {
           name,

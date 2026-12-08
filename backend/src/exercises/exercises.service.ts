@@ -7,6 +7,7 @@ import {
 } from '../training-sheet/schemas/training-sheet.schema';
 import { toObjectId } from '../common/utils/object-id.util';
 import { ExerciseCatalogService } from '../exercise-catalog/exercise-catalog.service';
+import { AnySeriesType } from '../common/series/series-type';
 
 /** Campos de uma série a gravar; null/undefined removem o campo. */
 interface SeriesWrite {
@@ -42,7 +43,7 @@ export class ExercisesService {
     payload: {
       name: string;
       muscleGroup: string;
-      series: { type: 'warm-up' | 'adjustment' | 'working'; repsMin: number; repsMax: number; restTime?: number }[];
+      series: { type: AnySeriesType; repsMin: number; repsMax: number; restTime?: number }[];
       videoUrl?: string;
       tip?: string;
     },
@@ -101,7 +102,7 @@ export class ExercisesService {
     payload: {
       name?: string;
       muscleGroup?: string;
-      series?: { type: 'warm-up' | 'adjustment' | 'working'; repsMin: number; repsMax: number; restTime?: number }[];
+      series?: { type: AnySeriesType; repsMin: number; repsMax: number; restTime?: number }[];
       videoUrl?: string;
       tip?: string;
     },

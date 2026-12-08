@@ -35,7 +35,7 @@ describe('Validação e segurança (e2e)', () => {
   const validRecord = (overrides: Record<string, unknown> = {}) => ({
     clientId: randomUUID(),
     exerciseName: 'Agachamento livre',
-    seriesType: 'working',
+    seriesType: 'work',
     seriesOrder: 2,
     weight: 100,
     repsCompleted: 5,
@@ -198,7 +198,7 @@ describe('Validação e segurança (e2e)', () => {
         repsCompleted: 6,
         restTime: 200,
         exerciseName: 'Outro nome',
-        seriesType: 'warm-up',
+        seriesType: 'warmup',
         seriesOrder: 9,
       }).expect(200);
       const rec = res.body.records.find((r: { _id: string }) => r._id === recordId);
@@ -207,7 +207,7 @@ describe('Validação e segurança (e2e)', () => {
         repsCompleted: 6,
         restTime: 200,
         exerciseName: 'Agachamento livre',
-        seriesType: 'working',
+        seriesType: 'work',
         seriesOrder: 3,
       });
     });
@@ -244,7 +244,7 @@ describe('Validação e segurança (e2e)', () => {
           .send({
             name: `Remada ${restTime}`,
             muscleGroup: 'Costas',
-            series: [{ type: 'working', repsMin: 8, repsMax: 10, restTime }],
+            series: [{ type: 'work', repsMin: 8, repsMax: 10, restTime }],
           });
       await add(3600).expect(201);
       await add(3601).expect(400);

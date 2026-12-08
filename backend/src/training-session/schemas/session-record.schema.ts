@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
+import { ANY_SERIES_TYPES, AnySeriesType } from '../../common/series/series-type';
 
 export type SessionRecordDocument = SessionRecord & Document;
 
@@ -12,8 +13,9 @@ export class SessionRecord {
   @Prop({ required: true })
   exerciseName: string;
 
-  @Prop({ required: true, enum: ['warm-up', 'adjustment', 'working'] })
-  seriesType: 'warm-up' | 'adjustment' | 'working';
+  /** Nome novo (fase 2e) ou antigo, até a migração. Compare com isWorkSet & cia. */
+  @Prop({ type: String, required: true, enum: ANY_SERIES_TYPES })
+  seriesType: AnySeriesType;
 
   @Prop({ required: true })
   seriesOrder: number;

@@ -12,6 +12,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { ANY_SERIES_TYPES, AnySeriesType, NormalizeSeriesType } from '../../common/series/series-type';
 
 export class RecordSetDto {
   /**
@@ -32,8 +33,9 @@ export class RecordSetDto {
   @MaxLength(120)
   exerciseName: string;
 
-  @IsIn(['warm-up', 'adjustment', 'working'])
-  seriesType: 'warm-up' | 'adjustment' | 'working';
+  @NormalizeSeriesType()
+  @IsIn(ANY_SERIES_TYPES)
+  seriesType: AnySeriesType;
 
   @IsInt()
   @Min(1)
@@ -139,7 +141,7 @@ export class UpdateRecordDto {
 
   /** Legado, ignorado. */
   @IsOptional()
-  @IsIn(['warm-up', 'adjustment', 'working'])
+  @IsIn(ANY_SERIES_TYPES)
   seriesType?: string;
 
   /** Legado, ignorado. */

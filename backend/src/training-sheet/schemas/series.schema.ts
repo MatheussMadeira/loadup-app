@@ -1,12 +1,14 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
+import { ANY_SERIES_TYPES, AnySeriesType } from '../../common/series/series-type';
 
 export type SeriesDocument = Series & Document;
 
 @Schema({ _id: false })
 export class Series {
-  @Prop({ required: true, enum: ['warm-up', 'adjustment', 'working'] })
-  type: 'warm-up' | 'adjustment' | 'working';
+  /** Nome novo (fase 2e) ou antigo, até a migração. Compare com isWorkSet & cia. */
+  @Prop({ type: String, required: true, enum: ANY_SERIES_TYPES })
+  type: AnySeriesType;
 
   @Prop({ required: false, min: 1, max: 200 })
   repsMin?: number;

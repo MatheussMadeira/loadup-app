@@ -31,7 +31,7 @@ describe('melhorias M (e2e)', () => {
 
   const http = () => ctx.http();
   const sessions = () => ctx.connection.collection('trainingsessions');
-  const series = (repsMin: number, repsMax: number) => ({ type: 'working', repsMin, repsMax, restTime: 90 });
+  const series = (repsMin: number, repsMax: number) => ({ type: 'work', repsMin, repsMax, restTime: 90 });
   const addExercise = (body: object) =>
     http().post('/training-sheet/days/monday/exercises').set(bearer(user.token)).send(body);
 
@@ -131,7 +131,7 @@ describe('melhorias M (e2e)', () => {
       expect(res.body.days[0].exercises[0]).toMatchObject({
         name: 'Agachamento livre',
         muscleGroup: 'Pernas',
-        series: expect.arrayContaining([expect.objectContaining({ type: 'working', repsMin: 4, repsMax: 6 })]),
+        series: expect.arrayContaining([expect.objectContaining({ type: 'work', repsMin: 4, repsMax: 6 })]),
       });
     });
   });

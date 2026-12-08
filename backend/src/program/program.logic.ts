@@ -1,6 +1,7 @@
 import { saoPauloDayKey } from '../common/utils/timezone.util';
 import type { Exercise } from '../training-sheet/schemas/exercise.schema';
 import type { Series } from '../training-sheet/schemas/series.schema';
+import { isWorkSet } from '../common/series/series-type';
 
 /** Semana do ciclo como a API devolve (rirMin/rirMax null = sem alvo, ex. deload). */
 export interface WeekPlan {
@@ -63,14 +64,14 @@ export function nextInRotation(rotation: string[], lastDone: string | null): str
  */
 export function scaleExercises(exercises: Exercise[], multiplier: number) {
   return exercises.map((exercise) => {
-    const workingTotal = exercise.series.filter((s) => s.type === 'working').length;
+    const workingTotal = exercise.series.filter((s) => isWorkSet(s.type)).length;
     if (multiplier >= 1) {
       return { ...exercise, plannedWorkingSets: workingTotal, originalWorkingSets: workingTotal };
     }
     const keep = Math.ceil(workingTotal * multiplier);
     let seen = 0;
     const series = exercise.series.filter((s: Series) => {
-      if (s.type !== 'working') return true;
+      if (!isWorkSet(s.type)) return true;
       seen += 1;
       return seen <= keep;
     });

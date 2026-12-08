@@ -12,6 +12,7 @@ import { PlateauAlertItemDto, ExercisePlateauStatusDto } from './dto/plateau-ale
 import { toObjectId } from '../common/utils/object-id.util';
 import { exerciseKey, exerciseRef, isSameExercise } from '../common/utils/exercise-match.util';
 import { Types } from 'mongoose';
+import { isWorkSet, WORK_SET_VALUES } from '../common/series/series-type';
 
 /** "c<ciclo>w<semana>" de uma sessão de deload do programa; senão undefined. */
 export function deloadWeekOf(session: { program?: { deload?: boolean; cycle?: number; week?: number } | null }) {
@@ -89,7 +90,7 @@ export class PlateauService {
           ...(exerciseId ? [{ 'records.exerciseId': exerciseId }] : []),
           { 'records.exerciseName': exerciseName },
         ],
-        'records.seriesType': 'working',
+        'records.seriesType': { $in: WORK_SET_VALUES },
       })
       .sort({ date: -1 })
       .limit(30)
@@ -99,7 +100,7 @@ export class PlateauService {
     const snapshots: SessionSnapshot[] = [];
     for (const session of sessions) {
       for (const record of session.records ?? []) {
-        if (record.seriesType !== 'working' || !isSameExercise(record, ref)) continue;
+        if (!isWorkSet(record.seriesType) || !isSameExercise(record, ref)) continue;
         if (!isLoadSet(record)) continue;
         snapshots.push({
           // Um ponto por sessão do mesmo exercício, com o nome desta vez.
@@ -169,7 +170,7 @@ export class PlateauService {
     const snapshots: SessionSnapshot[] = [];
     for (const session of sessions) {
       for (const record of session.records ?? []) {
-        if (record.seriesType !== 'working' || !isLoadSet(record)) continue;
+        if (!isWorkSet(record.seriesType) || !isLoadSet(record)) continue;
         snapshots.push({
           key: exerciseKey(record),
           exerciseName: record.exerciseName,

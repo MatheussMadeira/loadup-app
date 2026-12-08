@@ -14,10 +14,11 @@ import { Exercise } from '../training-sheet/schemas/exercise.schema';
 import { Series } from '../training-sheet/schemas/series.schema';
 import { Program, ProgramDocument } from '../program/program.schema';
 import { Workout, WorkoutDocument } from './workout.schema';
+import { AnySeriesType, normalizeSeriesType } from '../common/series/series-type';
 
 /** Série no formato do brief (ver WorkoutSetDto). */
 export interface WorkoutSetInput {
-  type?: 'warm-up' | 'adjustment' | 'working';
+  type?: AnySeriesType;
   reps?: number;
   repsMin?: number;
   repsMax?: number;
@@ -334,7 +335,7 @@ function buildSeries(set: WorkoutSetInput, order: number): Series {
   if (repsMin === undefined && set.durationSec === undefined && set.distanceM === undefined) {
     throw new BadRequestException({ message: `Série ${order}: informe repetições, tempo ou distância`, code: 'INVALID_SET' });
   }
-  const series: Series = { type: set.type ?? 'working', order, perSide: set.perSide ?? false };
+  const series: Series = { type: normalizeSeriesType(set.type) ?? 'work', order, perSide: set.perSide ?? false };
   if (repsMin !== undefined) {
     series.repsMin = repsMin;
     series.repsMax = repsMax;

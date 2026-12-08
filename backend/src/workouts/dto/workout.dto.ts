@@ -17,6 +17,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { IsAtLeastRepsMin } from '../../common/validation/reps-range';
+import { ANY_SERIES_TYPES, AnySeriesType, NormalizeSeriesType } from '../../common/series/series-type';
 
 const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 
@@ -27,8 +28,9 @@ const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.t
  */
 export class WorkoutSetDto {
   @IsOptional()
-  @IsIn(['warm-up', 'adjustment', 'working'])
-  type?: 'warm-up' | 'adjustment' | 'working';
+  @NormalizeSeriesType()
+  @IsIn(ANY_SERIES_TYPES)
+  type?: AnySeriesType;
 
   @IsOptional()
   @IsInt()

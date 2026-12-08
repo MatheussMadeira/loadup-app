@@ -10,7 +10,7 @@ import {
   TestUser,
 } from './utils/test-app';
 
-type SeriesType = 'warm-up' | 'adjustment' | 'working';
+type SeriesType = 'warmup' | 'adaptation' | 'work';
 
 /** Lote 7: I18, I19, M4, M6. */
 describe('progressão e platô (e2e)', () => {
@@ -58,7 +58,7 @@ describe('progressão e platô (e2e)', () => {
 
   describe('I18: platô por sessão', () => {
     it('uma sessão com 4 séries iguais não gera alerta', async () => {
-      await sessionOn(2, [1, 2, 3, 4].map(() => rec('working', 100, 5)));
+      await sessionOn(2, [1, 2, 3, 4].map(() => rec('work', 100, 5)));
 
       await ctx.app.get(PlateauService).runDetectionForUser(user.id);
 
@@ -71,7 +71,7 @@ describe('progressão e platô (e2e)', () => {
 
     it('4 sessões com a mesma melhor série geram alerta com sessionCount 4', async () => {
       for (const n of [2, 4, 6, 8]) {
-        await sessionOn(n, [rec('warm-up', 40, 10), rec('working', 100, 5), rec('working', 100, 5)]);
+        await sessionOn(n, [rec('warmup', 40, 10), rec('work', 100, 5), rec('work', 100, 5)]);
       }
 
       await ctx.app.get(PlateauService).runDetectionForUser(user.id);
@@ -84,8 +84,8 @@ describe('progressão e platô (e2e)', () => {
 
   describe('M4: tendência por tipo e por sessão', () => {
     it('não compara aquecimento com trabalho nem séries do mesmo treino', async () => {
-      await sessionOn(2, [rec('warm-up', 40, 10), rec('working', 100, 5), rec('working', 100, 4)]);
-      await sessionOn(4, [rec('warm-up', 40, 10), rec('working', 100, 6), rec('working', 95, 6)]);
+      await sessionOn(2, [rec('warmup', 40, 10), rec('work', 100, 5), rec('work', 100, 4)]);
+      await sessionOn(4, [rec('warmup', 40, 10), rec('work', 100, 6), rec('work', 95, 6)]);
 
       const res = await get(`/progression/exercise/${encodeURIComponent(SQUAT)}`).expect(200);
       const trends = res.body.records.map(
@@ -95,21 +95,21 @@ describe('progressão e platô (e2e)', () => {
 
       // mais recente primeiro; cada série contra a melhor do mesmo tipo da sessão anterior (100x5)
       expect(trends).toEqual([
-        'working 95x6 decline',
-        'working 100x6 improvement',
-        'warm-up 40x10 maintained',
-        'working 100x4 null',
-        'working 100x5 null',
-        'warm-up 40x10 null',
+        'work 95x6 decline',
+        'work 100x6 improvement',
+        'warmup 40x10 maintained',
+        'work 100x4 null',
+        'work 100x5 null',
+        'warmup 40x10 null',
       ]);
     });
   });
 
   describe('M6: limit do gráfico conta só as sessões do exercício', () => {
     it('exercício antigo aparece mesmo com muitas sessões de outro exercício depois', async () => {
-      await sessionOn(1, [rec('working', 100, 5)]);
+      await sessionOn(1, [rec('work', 100, 5)]);
       for (let n = 2; n <= 30; n++) {
-        await sessionOn(n, [rec('working', 50, 10, 'Supino reto')]);
+        await sessionOn(n, [rec('work', 50, 10, 'Supino reto')]);
       }
 
       const res = await get(`/progression/chart/${encodeURIComponent(SQUAT)}?limit=5`).expect(200);
@@ -118,8 +118,8 @@ describe('progressão e platô (e2e)', () => {
     });
 
     it('limit e seriesType filtram na consulta', async () => {
-      for (const n of [1, 2, 3]) await sessionOn(n, [rec('working', 90 + n, 5)]);
-      await sessionOn(4, [rec('warm-up', 40, 10)]);
+      for (const n of [1, 2, 3]) await sessionOn(n, [rec('work', 90 + n, 5)]);
+      await sessionOn(4, [rec('warmup', 40, 10)]);
 
       const res = await get(
         `/progression/chart/${encodeURIComponent(SQUAT)}?seriesType=working&limit=2`,
@@ -128,7 +128,7 @@ describe('progressão e platô (e2e)', () => {
     });
 
     it('nome com caixa e espaços diferentes também entra', async () => {
-      await sessionOn(1, [rec('working', 100, 5, '  agachamento LIVRE ')]);
+      await sessionOn(1, [rec('work', 100, 5, '  agachamento LIVRE ')]);
       await get(`/progression/chart/${encodeURIComponent(SQUAT)}`).expect(200);
     });
 
@@ -140,9 +140,9 @@ describe('progressão e platô (e2e)', () => {
   describe('I19: progressão por grupo muscular', () => {
     it('conta sessões distintas, soma só trabalho e usa a sessão mais recente', async () => {
       // inseridas fora de ordem de propósito
-      await sessionOn(9, [rec('warm-up', 40, 10), rec('working', 110, 5), rec('working', 105, 5)]);
-      await sessionOn(2, [rec('warm-up', 40, 10), rec('working', 100, 5), rec('working', 100, 5)]);
-      await sessionOn(5, [rec('adjustment', 120, 1), rec('working', 102.5, 5)]);
+      await sessionOn(9, [rec('warmup', 40, 10), rec('work', 110, 5), rec('work', 105, 5)]);
+      await sessionOn(2, [rec('warmup', 40, 10), rec('work', 100, 5), rec('work', 100, 5)]);
+      await sessionOn(5, [rec('adaptation', 120, 1), rec('work', 102.5, 5)]);
 
       const res = await get('/progression/body-part/Pernas').expect(200);
       const squat = res.body.exercises.find((e: { name: string }) => e.name === SQUAT);

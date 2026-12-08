@@ -17,6 +17,7 @@ import {
   TrainingSession,
   TrainingSessionDocument,
 } from '../training-session/schemas/training-session.schema';
+import { isWorkSet, normalizeSeriesType } from '../common/series/series-type';
 
 const DEFAULT_RANGE_DAYS = 30;
 const MAX_RANGE_DAYS = 366;
@@ -26,7 +27,7 @@ type LeanRecord = SessionRecord & { _id?: Types.ObjectId };
 /** Série como o histórico devolve: só os campos que existem nela. */
 function setView(r: LeanRecord) {
   return {
-    type: r.seriesType,
+    type: normalizeSeriesType(r.seriesType) ?? r.seriesType,
     order: r.seriesOrder,
     ...(r.weight !== undefined && r.weight !== null && { weight: r.weight }),
     ...(r.repsCompleted !== undefined && r.repsCompleted !== null && { reps: r.repsCompleted }),
@@ -177,7 +178,7 @@ export class HistoryService {
         let totalDistanceM: number | null = null;
         for (const r of records) {
           if (typeof r.weight === 'number' && typeof r.repsCompleted === 'number') {
-            if (r.seriesType === 'working') volume += r.weight * r.repsCompleted;
+            if (isWorkSet(r.seriesType)) volume += r.weight * r.repsCompleted;
             if (!best || r.weight > best.weight || (r.weight === best.weight && r.repsCompleted > best.reps)) {
               best = { weight: r.weight, reps: r.repsCompleted };
             }

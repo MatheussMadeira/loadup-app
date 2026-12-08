@@ -1,10 +1,12 @@
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { IsAtLeastRepsMin } from '../../common/validation/reps-range';
+import { ANY_SERIES_TYPES, AnySeriesType, NormalizeSeriesType } from '../../common/series/series-type';
 
 /** Série de um exercício da ficha (criar e editar usam a mesma). */
 export class ExerciseSeriesDto {
-  @IsIn(['warm-up', 'adjustment', 'working'])
-  type: 'warm-up' | 'adjustment' | 'working';
+  @NormalizeSeriesType()
+  @IsIn(ANY_SERIES_TYPES)
+  type: AnySeriesType;
 
   @IsInt()
   @Min(1)

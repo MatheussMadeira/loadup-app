@@ -24,6 +24,7 @@ import { isLoadSet } from './schemas/session-record.schema';
 import { Workout, WorkoutDocument } from '../workouts/workout.schema';
 import type { SessionProgramContext, SessionRatings } from './schemas/training-session.schema';
 import { NotificationService } from '../notification/notification.service';
+import { AnySeriesType, isWorkSet, normalizeSeriesType } from '../common/series/series-type';
 
 export type RepRangeAlertType = 'exceeded' | 'below_min';
 
@@ -145,13 +146,13 @@ export class TrainingSessionService {
     if (!exercise) return null;
 
     const workingSeries: Array<{ order: number; repsMin: number; repsMax: number }> = exercise.series
-      .filter((s: any) => s.type === 'working')
+      .filter((s: any) => isWorkSet(s.type))
       .map((s: any) => ({ order: s.order, ...this.normalizeSeries(s) }));
 
     if (workingSeries.length === 0) return null;
 
     const sessionWorkingRecords = (session.records as any[]).filter(
-      (r: any) => r.exerciseName === exerciseName && r.seriesType === 'working',
+      (r: any) => r.exerciseName === exerciseName && isWorkSet(r.seriesType),
     );
 
     // Fire as soon as a consistent signal shows up in 2 working series (or in
@@ -196,7 +197,7 @@ export class TrainingSessionService {
     payload: {
       clientId?: string;
       exerciseName: string;
-      seriesType: 'warm-up' | 'adjustment' | 'working';
+      seriesType: AnySeriesType;
       seriesOrder: number;
       weight?: number;
       repsCompleted?: number;
@@ -223,7 +224,7 @@ export class TrainingSessionService {
       exerciseName: payload.exerciseName,
       // Fase 2: o id vem do nome (catálogo ou personalizado); null se não casar.
       exerciseId: await this.exerciseCatalog.resolveId(userId, payload.exerciseName),
-      seriesType: payload.seriesType,
+      seriesType: normalizeSeriesType(payload.seriesType) ?? payload.seriesType,
       seriesOrder: payload.seriesOrder,
       ...optional('weight'),
       ...optional('repsCompleted'),
@@ -253,7 +254,7 @@ export class TrainingSessionService {
     }
 
     // Alertas de faixa e de platô só fazem sentido para carga e repetições.
-    const analyzable = payload.seriesType === 'working' && isLoadSet(payload);
+    const analyzable = isWorkSet(payload.seriesType) && isLoadSet(payload);
     const repRangeAlert = analyzable
       ? await this.checkRepRangeAlert(userId, saved, payload.exerciseName)
       : null;
@@ -350,16 +351,16 @@ export class TrainingSessionService {
 
     for (const exercise of planned) {
       const workingSeries: Array<{ order: number; repsMin: number; repsMax: number }> = exercise.series
-        .filter((s: any) => s.type === 'working')
+        .filter((s: any) => isWorkSet(s.type))
         .map((s: any) => ({ order: s.order, ...this.normalizeSeries(s) }));
 
       if (workingSeries.length === 0) continue;
 
       const currentRecords = (session.records as any[]).filter(
-        (r: any) => r.exerciseName === exercise.name && r.seriesType === 'working',
+        (r: any) => r.exerciseName === exercise.name && isWorkSet(r.seriesType),
       );
       const prevRecords = ((prevSession.records as any[]) ?? []).filter(
-        (r: any) => r.exerciseName === exercise.name && r.seriesType === 'working',
+        (r: any) => r.exerciseName === exercise.name && isWorkSet(r.seriesType),
       );
 
       if (currentRecords.length < workingSeries.length || prevRecords.length < workingSeries.length) {

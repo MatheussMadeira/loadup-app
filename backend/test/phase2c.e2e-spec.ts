@@ -272,4 +272,26 @@ describe('Fase 2c, API (e2e)', () => {
       expect([403, 404]).toContain(res.status);
     });
   });
+
+  describe('2e: tipos de série na transição', () => {
+    it('aceita o nome antigo e o novo, e grava sempre o novo', async () => {
+      const user = await registerUser(ctx);
+      const sessionId = await createTodaySession(ctx, user.token);
+      const post = (seriesType: string, order: number) =>
+        ctx
+          .http()
+          .post(`/training-sessions/${sessionId}/records`)
+          .set(bearer(user.token))
+          .send({ exerciseName: 'Supino', seriesType, seriesOrder: order, restTime: 60, weight: 60, repsCompleted: 8 });
+      await post('working', 1).expect(201);
+      await post('failure', 2).expect(201);
+      const last = await post('warm-up', 3).expect(201);
+      expect(last.body.session.records.map((r: { seriesType: string }) => r.seriesType)).toEqual([
+        'work',
+        'failure',
+        'warmup',
+      ]);
+      await post('qualquer', 4).expect(400);
+    });
+  });
 });
