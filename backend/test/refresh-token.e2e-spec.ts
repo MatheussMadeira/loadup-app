@@ -1,3 +1,4 @@
+import { RateLimitStore } from '../src/common/rate-limit/rate-limit.store';
 import { createHash } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { bearer, closeTestApp, createTestApp, registerUser, TestContext } from './utils/test-app';
@@ -97,6 +98,32 @@ describe('C3 refresh token (e2e)', () => {
 
       const [a, b] = await Promise.all([refresh(user.refreshToken), refresh(user.refreshToken)]);
       expect([a.status, b.status].sort()).toEqual([200, 409]);
+    });
+
+    it('só uma retentativa por token: a segunda, mesmo depois de a primeira terminar, recebe 409', async () => {
+      const user = await registerUser(ctx);
+      await refresh(user.refreshToken).expect(200);
+      const first = await refresh(user.refreshToken).expect(200);
+      await refresh(user.refreshToken).expect(409);
+      // O par entregue à primeira retentativa continua valendo.
+      await refresh(first.body.refreshToken).expect(200);
+    });
+
+    it('retentativas simultâneas, várias rodadas: sempre só uma recebe par novo', async () => {
+      // O rate limit de /auth (10 cadastros/min por IP) não é o assunto aqui.
+      const resetRateLimit = () =>
+        (ctx.app.get(RateLimitStore) as unknown as { windows: Map<string, unknown> }).windows.clear();
+      for (let round = 0; round < 20; round++) {
+        resetRateLimit();
+        const user = await registerUser(ctx);
+        await refresh(user.refreshToken).expect(200);
+        const results = await Promise.all([1, 2, 3].map(() => refresh(user.refreshToken)));
+        const statuses = results.map((r) => r.status).sort();
+        expect(statuses).toEqual([200, 409, 409]);
+        const winner = results.find((r) => r.status === 200)!;
+        await refresh(winner.body.refreshToken).expect(200);
+      }
+      resetRateLimit();
     });
 
     it('reuso depois da janela revoga a família, inclusive os pares da retentativa', async () => {

@@ -42,6 +42,14 @@ export class RefreshToken {
   @Prop({ type: Types.ObjectId, default: null })
   replacedById: Types.ObjectId | null;
 
+  /**
+   * Quando a única retentativa permitida na janela foi usada. Marcado de
+   * forma atômica: das retentativas simultâneas, só uma passa; as outras
+   * recebem 409.
+   */
+  @Prop({ type: Date, default: null })
+  graceRetriedAt: Date | null;
+
   createdAt: Date;
 }
 
