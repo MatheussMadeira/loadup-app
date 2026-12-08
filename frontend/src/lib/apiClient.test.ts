@@ -141,6 +141,33 @@ describe("apiClient + refresh", () => {
     expect(onAuthFailure).not.toHaveBeenCalled();
   });
 
+  it("409 no refresh sem par novo: repete com os tokens salvos e não desloga", async () => {
+    let refreshCalls = 0;
+    const fetchFn = stubFetch((url) => {
+      if (url.endsWith("/auth/refresh")) {
+        refreshCalls++;
+        return json(409, {});
+      }
+      // Primeira tentativa 401; a repetição (outra requisição já renovou no servidor) passa.
+      return calls(fetchFn, "/x") === 1 ? json(401, {}) : json(200, { ok: 2 });
+    });
+
+    await expect(apiClient.get("/x")).resolves.toEqual({ ok: 2 });
+    expect(refreshCalls).toBe(1);
+    expect(onAuthFailure).not.toHaveBeenCalled();
+    expect(tokenStorage.getRefresh()).toBe("refresh-1");
+  });
+
+  it("409 no refresh e a repetição ainda 401: falha só a requisição, sem deslogar", async () => {
+    stubFetch((url) => (url.endsWith("/auth/refresh") ? json(409, {}) : json(401, {})));
+
+    const error = await apiClient.get("/x").catch((e) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(401);
+    expect(onAuthFailure).not.toHaveBeenCalled();
+    expect(tokenStorage.getRefresh()).toBe("refresh-1");
+  });
+
   it("renova antes de enviar quando o access token está para vencer", async () => {
     tokenStorage.setTokens({
       token: jwt({ sub: "u1", exp: nowSec() + 10 }),

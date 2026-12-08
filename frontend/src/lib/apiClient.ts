@@ -3,6 +3,7 @@ import {
   ApiError,
   fetchWithWakeRetry,
   PROACTIVE_REFRESH_MS,
+  RefreshConflictError,
   refreshSession,
   safeJson,
 } from "./authSession";
@@ -78,13 +79,24 @@ async function request<T>(path: string, init: RequestInit, options: RequestOptio
   if (response.status === 401 && !isAuthPath(path)) {
     // Uma tentativa de renovar e repetir. Se a renovação falhar por rede, o
     // erro sobe como NetworkError e o usuário continua logado.
-    const refreshed = await refreshSession();
+    let refreshed: boolean;
+    let conflict = false;
+    try {
+      refreshed = await refreshSession();
+    } catch (error) {
+      // 409: outra requisição renovou. Repete com o que estiver salvo, sem
+      // deslogar; se ainda der 401, falha só esta requisição.
+      if (!(error instanceof RefreshConflictError)) throw error;
+      refreshed = true;
+      conflict = true;
+    }
     if (!refreshed) {
       authFailureHandler();
       throw new ApiError(401, "Sessão expirada");
     }
     response = await send(path, init, json, retry);
     if (response.status === 401) {
+      if (conflict) throw new ApiError(401, new RefreshConflictError().message);
       authFailureHandler();
       throw new ApiError(401, "Sessão expirada");
     }
