@@ -299,7 +299,7 @@ describe('Fase 2c, API (e2e)', () => {
     it('grava o lado e o horário do aparelho; horário futuro vira agora', async () => {
       const user = await registerUser(ctx);
       const sessionId = await createTodaySession(ctx, user.token);
-      const at = new Date(Date.now() - 10 * 60_000).toISOString();
+      const at = new Date(Math.floor((Date.now() - 10 * 60_000) / 1000) * 1000).toISOString();
       const post = (extra: Record<string, unknown>, order: number) =>
         ctx
           .http()
