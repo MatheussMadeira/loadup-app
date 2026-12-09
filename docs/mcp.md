@@ -81,6 +81,10 @@ Regras:
 | `get_punchup_session` | sessão completa: blocos, rounds, combos, versão curta e os modelos usados | leitura |
 | `list_round_templates` | modelos de round (base e do usuário) | leitura |
 | `get_punchup_glossary` | golpes, defesas, exercícios (ids, vídeos, termo de busca) e golpes além do 6 | leitura |
+| `list_punchup_library` | biblioteca da P4: combos por nível, drills de footwork, defesas com contra, temas de round e a cadência por nível | leitura |
+| `upsert_punchup_library_item` | adiciona (sem id) ou edita (com id) um combo, drill ou defesa | escrita, idempotente |
+| `set_punchup_library_item_active` | desativa ou reativa um item (o app para de sortear; nada é apagado) | escrita, idempotente |
+| `set_punchup_cadence` | cadência padrão das chamadas num nível (2–8 s; null volta ao padrão) | escrita, idempotente |
 | `get_punchup_history` | sessões feitas (feedback, dor, XP) e dias de boxe (academia com detalhes) | leitura |
 | `get_punchup_progress` | nível, XP, prova, trilha, conquistas e a semana de boxe | leitura |
 | `upsert_round_template` | cria ou substitui um modelo de round (mesmo id substitui o do conteúdo base) | **destrutiva** (pede confirmação), idempotente |
@@ -90,7 +94,7 @@ Regras:
 | `set_glossary_video` | vídeo de um item do glossário: só https em youtube.com / youtu.be; `""` tira | escrita, idempotente |
 | `set_extra_punch` | golpe além do 6 (7–20): nome e descrição; sem nome remove (recusa se está em combo) | escrita, idempotente |
 
-Erros próprios do PunchUp: `PUNCHUP_SESSION_NOT_FOUND`, `INVALID_PUNCHUP_SESSION` (aquecimento fora do primeiro bloco, desaquecimento fora do último, modelo inexistente, combo com golpe desconhecido, versão curta incoerente), `INVALID_ROUND_TEMPLATE`, `INVALID_TEMPLATE_ID`, `ROUND_TEMPLATE_IN_USE`, `INVALID_VIDEO_URL`, `GLOSSARY_ITEM_NOT_FOUND`, `PUNCH_IN_USE`.
+Erros próprios do PunchUp: `PUNCHUP_SESSION_NOT_FOUND`, `INVALID_PUNCHUP_SESSION` (aquecimento fora do primeiro bloco, desaquecimento fora do último, modelo inexistente, combo com golpe desconhecido, versão curta incoerente), `INVALID_ROUND_TEMPLATE`, `INVALID_TEMPLATE_ID`, `ROUND_TEMPLATE_IN_USE`, `INVALID_VIDEO_URL`, `GLOSSARY_ITEM_NOT_FOUND`, `PUNCH_IN_USE`, `INVALID_LIBRARY_ITEM`, `LIBRARY_ITEM_NOT_FOUND`, `INVALID_CADENCE`. `set_glossary_video` também aceita ids da biblioteca.
 
 **Erros:**
 

@@ -36,6 +36,11 @@ Cada fonte vem com link. Onde só consegui ler o resumo, o índice ou uma citaç
 | F18 | Revisão sistemática com meta-análise sobre HIIT em esportes de combate (2020): [PubMed](https://pubmed.ncbi.nlm.nih.gov/31904713/) | O HIIT mantém e melhora a aptidão física de atletas de combate. |
 | F19 | Estudo com boxeadores profissionais (aquecimento padronizado): [PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC10858063) | 3 rounds de 3 min de shadow com 1 min de descanso como aquecimento padrão antes da sessão. |
 | F20 | Plano do dono e do treinador: [`Boxe_em_casa.html`](../Boxe_em_casa.html) | Base do Intermediário 1 (sem mudanças), da versão leve, da regra de progressão e dos sinais de alerta. |
+| F21 | Numeração dos golpes em sites de academia: [FightCamp, *The Punch Number System 1–6*](https://blog.joinfightcamp.com/training/the-punch-number-system-1-6-explained/), [Straight2Boxing, *Punch Numbering System*](https://straight2boxing.com/2018/01/17/punch-numbering-system-in-boxing), [FightCamp, combos de 3 golpes](https://blog.joinfightcamp.com/training/boxing-101-3-punch-combos/) | 1 jab, 2 direto, 3 e 4 cruzados, 5 e 6 uppercuts (ímpar = mão da frente) e o "b" para golpe no corpo (Straight2Boxing). Combos de 2 e 3 golpes como base do Iniciante. São blogs de academia, não federação: o treinador confirma. |
+| F22 | Jeffreys, *Warm-up revisited: the RAMP method of optimizing performance preparation*: [registro, Univ. de South Wales](https://pure.southwales.ac.uk/en/publications/warm-up-revisited-the-ramp-method-of-optimizing-performance-prepa/); resumo das fases em [Science for Sport](https://www.scienceforsport.com/warm-ups/) | Aquecimento em fases: elevar (corda), ativar e mobilizar (lista de mobilidade), potencializar (shadow leve). Li só o registro e resumos; o ano aparece como 2006 ou 2007 conforme a fonte. |
+| F23 | Drills de footwork: [Boxing News, *Three essential footwork drills for boxing*](https://boxingnewsonline.net/features/three-essential-footwork-drills-for-boxing/), [ExpertBoxing, *Basic boxing footwork drills*](https://expertboxing.com/basic-boxing-footwork-drills); o manual da England Boxing (F3) lista base, guarda e footwork entre os fundamentos | Entrar e sair, passo lateral sem cruzar os pés, pivô, ângulos e corte de ringue como drills com nome. |
+| F24 | Esquiva e contra-ataque: [ExpertBoxing, *How to slip punches*](https://expertboxing.com/how-to-slip-punches), [Dynamic Striking, *Slip and rip* com Teddy Atlas](https://dynamicstriking.com/blogs/news/slip-and-rip-with-teddy-atlas), [Wikipedia, *Counterpunch*](https://en.wikipedia.org/wiki/Counterpunch_(boxing)) | Cada defesa termina em golpe: esquiva por fora e direto ou cruzado, esquiva por dentro e resposta curta, pêndulo e cruzado, abaixar e golpe no corpo; esquivar a cabeça e bloquear o corpo. |
+| F25 | Tempo de reação em boxeadores: [PubMed 25385452, *What boxing-related stimuli reveal about response behaviour*](https://pubmed.ncbi.nlm.nih.gov/25385452/); revisão de tempo de reação em esportes de combate ([PMC, *Scientific Reports*](https://www.nature.com/articles/s41598-024-53652-6.pdf)) | Mais experiência = resposta mais rápida, e a mão dominante reage antes. Sustenta a cadência mais lenta no Iniciante e mais rápida no Avançado. Os números de cadência (2–5 s) são decisão de produto. Li só os resumos. |
 
 **O que as fontes não fixam e decidimos aqui:** número exato de rounds por nível, XP, limites e conquistas. São escolhas de produto, coerentes com as fontes, e o treinador pode mudar.
 
@@ -203,33 +208,33 @@ Nomes próprios do app. Boxeadores aparecem só como texto de homenagem, sem ima
 
 ## 9. Sessões por nível
 
-As durações são estimadas a partir dos dados: rounds e descansos exatos, 2 s por repetição no circuito, troca de 10 s entre itens e de 30 s entre blocos.
+As durações são estimadas a partir dos dados: rounds e descansos exatos, 2 s por repetição no circuito, troca de 10 s entre itens e de 30 s entre blocos. Atualizadas na P4: a mobilidade e os alongamentos explícitos somam 1 a 2 min por sessão; o trabalho e o XP não mudam.
 
 | Sessão | Título | Rounds de shadow | Completa | Curta | Trabalho | XP |
 |---|---|---|---|---|---|---|
-| Iniciante 1 | Guarda e jab | 4 × 2:00 | 41 min | 26 min | 18 min | 114 |
-| Iniciante 2 | O direto | 4 × 2:00 | 41 | 26 | 18 | 114 |
-| Iniciante 3 | O cruzado | 5 × 2:00 | 44 | 26 | 20 | 118 |
-| Iniciante 4 | Defesa básica | 5 × 2:00 | 44 | 26 | 20 | 118 |
-| Iniciante 5 | Uppercuts | 5 × 2:00 / 0:45 | 43 | 25 | 20 | 118 |
-| Iniciante 6 | Juntando tudo | 5 × 2:00 / 0:45 | 43 | 25 | 20 | 118 |
-| **Prova Iniciante** | Todos os temas | 5 × 2:00 / 0:45 | 43 | 25 | 20 | 118 (+100) |
-| Intermediário 1 | **Boxe em casa** (plano base) | 6 × 3:00 | 67 | 28 | 39 | 178 |
-| Intermediário 2 | Ataque ao corpo | 6 × 3:00 | 65 | 28 | 36 | 172 |
-| Intermediário 3 | Ângulos | 6 × 3:00 | 67 | 28 | 39 | 178 |
-| Intermediário 4 | Contra-ataque | 7 × 3:00 | 69 | 28 | 39 | 178 |
-| Intermediário 5 | Ritmo | 7 × 3:00 | 71 | 28 | 42 | 184 |
-| Intermediário 6 | Descanso curto | 7 × 3:00 / 0:45 | 67 | 27 | 39 | 178 |
-| Intermediário 7 | Rounds de campeonato | 8 × 3:00 / 0:45 | 73 | 27 | 45 | 190 |
-| **Prova Intermediário** | 8 rounds + circuito completo | 8 × 3:00 / 0:45 | 73 | 27 | 45 | 190 (+100) |
-| Avançado 1 | Densidade | 8 × 3:00, explosão de 30 s | 72 | 28 | 41 | 202 |
-| Avançado 2 | Trocas | 8 × 3:00, alternando | 72 | 28 | 41 | 202 |
-| Avançado 3 | Três explosões | 8 × 3:00, 3 × 10 s | 72 | 28 | 41 | 202 |
-| Avançado 4 | Sprint | 7 × 3:00 + sprint 30 s × 6, Tabata na corda | 76 | 28 | 44 | 206 |
-| Avançado 5 | Pressão | 8 × 3:00, 3 × 10 s, fecha em pressão | 73 | 28 | 41 | 200 |
-| Avançado 6 | Descanso de 45 s | 8 × 3:00 / 0:45 | 71 | 27 | 41 | 200 |
-| Avançado 7 | Ensaio da prova | 8 × 3:00 / 0:45 | 71 | 27 | 41 | 200 |
-| **Prova Avançado** | 9 rounds com 3 explosões | 9 × 3:00 / 0:45 | 75 | 27 | 44 | 206 (+100) |
+| Iniciante 1 | Guarda e jab | 4 × 2:00 | 42 min | 27 min | 18 min | 114 |
+| Iniciante 2 | O direto | 4 × 2:00 | 42 | 27 | 18 | 114 |
+| Iniciante 3 | O cruzado | 5 × 2:00 | 45 | 27 | 20 | 118 |
+| Iniciante 4 | Defesa básica | 5 × 2:00 | 45 | 27 | 20 | 118 |
+| Iniciante 5 | Uppercuts | 5 × 2:00 / 0:45 | 44 | 26 | 20 | 118 |
+| Iniciante 6 | Juntando tudo | 5 × 2:00 / 0:45 | 44 | 26 | 20 | 118 |
+| **Prova Iniciante** | Todos os temas | 5 × 2:00 / 0:45 | 44 | 26 | 20 | 118 (+100) |
+| Intermediário 1 | **Boxe em casa** (plano base) | 6 × 3:00 | 69 | 29 | 39 | 178 |
+| Intermediário 2 | Ataque ao corpo | 6 × 3:00 | 66 | 29 | 36 | 172 |
+| Intermediário 3 | Ângulos | 6 × 3:00 | 69 | 29 | 39 | 178 |
+| Intermediário 4 | Contra-ataque | 7 × 3:00 | 70 | 29 | 39 | 178 |
+| Intermediário 5 | Ritmo | 7 × 3:00 | 73 | 29 | 42 | 184 |
+| Intermediário 6 | Descanso curto | 7 × 3:00 / 0:45 | 69 | 28 | 39 | 178 |
+| Intermediário 7 | Rounds de campeonato | 8 × 3:00 / 0:45 | 75 | 28 | 45 | 190 |
+| **Prova Intermediário** | 8 rounds + circuito completo | 8 × 3:00 / 0:45 | 75 | 28 | 45 | 190 (+100) |
+| Avançado 1 | Densidade | 8 × 3:00, explosão de 30 s | 73 | 29 | 41 | 202 |
+| Avançado 2 | Trocas | 8 × 3:00, alternando | 73 | 29 | 41 | 202 |
+| Avançado 3 | Três explosões | 8 × 3:00, 3 × 10 s | 73 | 29 | 41 | 202 |
+| Avançado 4 | Sprint | 7 × 3:00 + sprint 30 s × 6, Tabata na corda | 77 | 29 | 44 | 206 |
+| Avançado 5 | Pressão | 8 × 3:00, 3 × 10 s, fecha em pressão | 74 | 29 | 41 | 200 |
+| Avançado 6 | Descanso de 45 s | 8 × 3:00 / 0:45 | 72 | 28 | 41 | 200 |
+| Avançado 7 | Ensaio da prova | 8 × 3:00 / 0:45 | 72 | 28 | 41 | 200 |
+| **Prova Avançado** | 9 rounds com 3 explosões | 9 × 3:00 / 0:45 | 76 | 28 | 44 | 206 (+100) |
 
 > O plano estima o Boxe em casa em ≈ 59 min, com o circuito de 3 voltas em 8 min. Pelos tempos de cada item, mais 2 min de descanso entre voltas, o circuito leva ~12 min, e a sessão, ~67 min.
 
@@ -251,7 +256,7 @@ Os dados estão em `glossary.ts`.
   | 6 | uppercut de trás |
 
   O sufixo `b` nos combos marca golpe no corpo (ex.: `1-2-3b`). Além do 6, quem define é o treinador (ferramenta `set_extra_punch` do MCP); um número só entra nos combos depois de definido. Na guarda canhota, os diagramas espelham.
-- **Defesas:** slip, roll, bloqueio, pivô, passo lateral e sair em ângulo. Nos combos, aparecem por nome: `slip-2`, `roll-3-2`, `1-2-pivot`.
+- **Defesas:** desde a P4, notação curta: `sl` (esquiva para a esquerda), `sr` (esquiva para a direita), `d` (abaixar), `roll` (pêndulo), `block` (bloqueio); e as saídas `pivot`, `step` e `angle`. `slip` (sem direção) continua valendo nas sessões antigas. Exemplos: `sl-2`, `roll-3-2`, `1-2-pivot`. Direções na guarda destra; na canhota, o app espelha.
 - **Exercícios:** aquecimento, corda, circuito e desaquecimento, com variações para quem tem halter.
 - **Vídeos:** `videoUrl` fica vazio de propósito, com o espaço reservado no app. Cada item tem um termo de busca sugerido (`videoSearch`). Os links chegam aos poucos pela ferramenta MCP `set_glossary_video(itemId, url)`, que só aceita https em youtube.com e youtu.be (url vazia tira o vídeo).
 
@@ -266,3 +271,40 @@ O treinador revisa depois; mudanças dele chegam pelo MCP.
 5. **XP da academia e meta semanal de boxe 3:** aprovados. A meta soma academia + PunchUp.
 6. **Circuito:** mantido.
 7. **Acréscimos:** o PunchUp substitui um boxe perdido (seção 6) e os três avisos do app (seção 6, "Avisos no app").
+
+## 12. Biblioteca e motor de chamadas (fase P4)
+
+Pedido de 2026-12-09, depois do teste no celular. Os dados estão em `backend/src/punchup/content/library.ts`, `mobility.ts` e `round-templates.ts`; o sorteio é feito no app (`frontend/src/lib/punchup/calls.ts`).
+
+### Aquecimento e desaquecimento explícitos
+
+A "Mobilidade" virou uma lista (F22, fase de mobilizar), cada item com repetições ou tempo e espaço para vídeo: tornozelo (8/lado), quadril (8/lado), tronco (10/lado), ombro (20, metade para cada lado), punho e mãos (20 s), pescoço (6 de cada). O desaquecimento segue o mesmo padrão: panturrilha, flexor do quadril, posterior, peitoral e ombro, antebraço e pescoço, 15 s por lado (10 s na versão curta, que também usa metade das repetições da mobilidade).
+
+### Biblioteca por nível
+
+| | Iniciante | Intermediário | Avançado |
+|---|---|---|---|
+| Combos | 34: 1 a 4 golpes, jab, direto, cruzado, primeiros golpes no corpo, bloqueio, esquiva e abaixar simples | 34: entram 4, 5 e 6, troca de nível, defesa com contra (`1-2-sl-2`, `roll-3-2`) | 34: 4 a 6 golpes, defesa no meio da combinação (`1-2-3-sr-3-2`), saída em ângulo |
+| Drills de footwork | 6: entra e sai, passo lateral, pivô, caixa, base viva, jab andando | 6: sai no ângulo, pêndulo, passo em V, corta o ringue, pivô e direto, lateral com jab | 6: troca de base, passo em L, shift, recua e responde, sai das cordas, entra e ângulo |
+| Defesas com contra | 4 (bloqueio e direto, esquiva e direto...) | 6 (esquiva e cruzado, pêndulo e cruzado, abaixa e corpo...) | 6 (duas esquivas e direto, abaixa e uppercut...) |
+| Temas de round | 6 | 6 | 6 |
+
+Fontes: numeração e corpo (F21), drills (F23, F3), defesas e contra (F24). Todo item tem `videoUrl` vazio e `videoSearch`; os links vão por `set_glossary_video` com o id do item.
+
+### Variedade dentro do round
+
+Os rounds de shadow passam a ter blocos de 30–45 s alternando tipos: combo, footwork (drill com nome chamado pela voz), defesa e contra, shadow livre e explosão. Nenhum segmento repete o tipo do anterior, e nenhum round de shadow fica no mesmo estímulo do começo ao fim. A base é o perfil do round real (F10, F12): ações intermitentes e variadas, não um único estímulo por 3 min. A corda troca de ritmo (40 s + 20 s rápido no round de 2 min; 45 s + 15 s no de 3 min). A duração de cada modelo não mudou, então o tempo de trabalho e o XP também não.
+
+Exemplos: `r3-combo` = combo 45 s, footwork 30 s, defesa 45 s, combo 30 s, livre 30 s. `r3-3bursts` = combo 40, explosão 10, defesa 40, explosão 10, footwork 30, combo 40, explosão 10. O Iniciante não tem segmento de defesa no meio do round; a defesa entra pelos combos do tema.
+
+### Motor de chamadas
+
+- **Cadência:** intervalo sorteado entre o mínimo e o máximo do nível: Iniciante 4–5 s, Intermediário 3–4 s, Avançado 2–3 s (F25 para a direção; os números são decisão de produto). O treinador muda o padrão do nível (`set_punchup_cadence`) e o usuário pode escolher outra nas configurações. Combos longos ganham tempo: nunca menos que 0,8 s + 0,6 s por golpe ou defesa.
+- **Sorteio:** da biblioteca do nível, só itens ativos. Peso 4 para os combos do round, 3 para os que têm etiqueta do tema (jab, direto, cruzado, upper, corpo, defesa, ângulo, volume) e 1 para o resto. Nunca o mesmo combo duas vezes seguidas.
+- **Segmentos:** combo chama combos; defesa chama "defesa, contra" (`sl-2` → "esquiva, dois"); footwork chama o nome do drill no início e a cada 15 s; shadow livre e explosão têm uma chamada no início.
+- **Mesmas chamadas ao voltar:** o sorteio usa uma semente da sessão e do bloco. Se o app recarregar ou a tela apagar, as chamadas são as mesmas e o relógio continua do ponto certo.
+- **Voz curta:** golpes seguidos saem ligados ("um-dois-três"), defesas separadas por vírgula ("esquiva, dois"), corpo como "corpo" ("três corpo"); a voz fala mais rápido nas chamadas.
+
+### Ferramentas do treinador (MCP)
+
+`list_punchup_library` (por tipo e nível, com a cadência), `upsert_punchup_library_item` (adiciona sem id, edita com id; combos em minúsculas; a defesa precisa começar pela defesa), `set_punchup_library_item_active` (desativa sem apagar), `set_punchup_cadence` (por nível; null volta ao padrão). Os ajustes valem para o usuário do conector, como os das sessões.

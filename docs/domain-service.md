@@ -617,10 +617,14 @@ Módulo de boxe em casa. Regra em `PunchupService` ([punchup.service.ts](../back
 
 | função | REST | códigos próprios |
 |---|---|---|
-| `getPunchupContent` | `GET /punchup/content`: sessões (com ajustes, `shortBlocks` da versão curta e estimativas completa/curta), modelos, glossário, conquistas, níveis, regras de XP | |
+| `getPunchupContent` | `GET /punchup/content?v=2`: sessões (com ajustes, `shortBlocks` da versão curta e estimativas completa/curta), modelos, glossário, `library` (combos, drills, defesas, temas; P4), `cadence` por nível, conquistas, níveis, regras de XP. Sem `v=2` (app da P2): modelos e aquecimento no formato antigo, sem biblioteca | |
+| `getPunchupLibrary` | só MCP: biblioteca por tipo e nível, com `active`, `custom` e a cadência | |
+| `upsertPunchupLibraryItem` | só MCP: adiciona (sem id) ou edita um combo, drill ou defesa | `INVALID_LIBRARY_ITEM` (400), `LIBRARY_ITEM_NOT_FOUND` (404) |
+| `setPunchupLibraryItemActive` | só MCP: desativa ou reativa um item (o app não sorteia desativados) | `LIBRARY_ITEM_NOT_FOUND` (404) |
+| `setPunchupLevelCadence` | só MCP: cadência padrão do nível (2–8 s); null volta ao padrão | `INVALID_CADENCE` (400) |
 | `getPunchupProgress` | `GET /punchup/progress`: nível, XP total e do nível, meta, prova liberada e o que falta, próxima sessão, trilha (estados `done`, `next`, `available`, `locked`), conquistas com progresso, semana de boxe, configurações. Cria o progresso no primeiro acesso (Iniciante) | |
 | `getPunchupPrecheck` | `GET /punchup/precheck?slug=&short=`: `{ warnings[], suggestShort }` (avisos `boxing_days_over_4`, `heavy_legs_tomorrow`, `punchup_twice_today`) | `PUNCHUP_SESSION_NOT_FOUND` (404) |
-| `updatePunchupSettings` | `PATCH /punchup/settings`: `level` (recomeça o XP do nível), `voice`, `voiceEverySec` (10/7/4), `bellVolume`, `stance`, `equipment`, `weeklyBoxingTarget` (1–7), `onboardingDone`, `heavyLegWorkoutIds` | |
+| `updatePunchupSettings` | `PATCH /punchup/settings`: `level` (recomeça o XP do nível), `voice`, `voiceEverySec` (10/7/4), `bellVolume`, `stance`, `equipment`, `weeklyBoxingTarget` (1–7), `onboardingDone`, `heavyLegWorkoutIds`, `cadenceMinSec` e `cadenceMaxSec` (2–8, juntos; null nos dois = a do nível; P4) | `INVALID_CADENCE` (400) |
 | `getPunchupHistory` | `GET /punchup/history?from=&to=` (padrão 30 dias, máximo 366) | `INVALID_RANGE` (400) |
 | `startPunchupSession` | `POST /punchup/sessions` `{ clientId, slug, short?, equipment?, date?, startedAt? }`. Idempotente por `clientId` | `PUNCHUP_SESSION_NOT_FOUND` (404), `INVALID_DATE` (400, até 3 dias atrás) |
 | `reportPunchupPain` | `POST /punchup/sessions/:clientId/pain` `{ outcome: stopped \| discomfort, at?, note? }` | `PUNCHUP_SESSION_NOT_FOUND` (404) |
