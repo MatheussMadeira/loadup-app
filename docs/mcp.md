@@ -82,12 +82,12 @@ Regras:
 | `list_round_templates` | modelos de round (base e do usuário) | leitura |
 | `get_punchup_glossary` | golpes, defesas, exercícios (ids, vídeos, termo de busca) e golpes além do 6 | leitura |
 | `list_punchup_library` | biblioteca da P4: combos por nível, drills de footwork, defesas com contra, temas de round e a cadência por nível | leitura |
-| `upsert_punchup_library_item` | adiciona (sem id) ou edita (com id) um combo, drill ou defesa | escrita, idempotente |
+| `upsert_punchup_library_item` | adiciona (sem id) ou edita (com id) um combo, drill ou defesa; `source: "treinador"` dá peso maior no sorteio ("none" tira) | escrita, idempotente |
 | `set_punchup_library_item_active` | desativa ou reativa um item (o app para de sortear; nada é apagado) | escrita, idempotente |
 | `set_punchup_cadence` | cadência padrão das chamadas num nível (2–8 s; null volta ao padrão) | escrita, idempotente |
 | `get_punchup_history` | sessões feitas (feedback, dor, XP) e dias de boxe (academia com detalhes) | leitura |
 | `get_punchup_progress` | nível, XP, prova, trilha, conquistas e a semana de boxe | leitura |
-| `upsert_round_template` | cria ou substitui um modelo de round (mesmo id substitui o do conteúdo base) | **destrutiva** (pede confirmação), idempotente |
+| `upsert_round_template` | cria ou substitui um modelo de round (mesmo id substitui o do conteúdo base); segmentos livre, combo, footwork, defesa, explosão, descanso, instrução fixa, mão da frente e mão de trás, com lembrete por voz, combos curtos, cadência e halter opcionais | **destrutiva** (pede confirmação), idempotente |
 | `update_punchup_session` | título, tema, nota, blocos e versão curta de uma sessão; `reset: true` volta ao base | **destrutiva** (pede confirmação), idempotente |
 | `set_coach_note` | nota do treinador numa sessão | escrita, idempotente |
 | `log_gym_boxing` | boxe na academia do dia (o mesmo registro do "fiz boxe hoje"), com XP | escrita, idempotente |

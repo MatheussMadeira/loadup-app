@@ -40,6 +40,7 @@ Cada fonte vem com link. Onde só consegui ler o resumo, o índice ou uma citaç
 | F22 | Jeffreys, *Warm-up revisited: the RAMP method of optimizing performance preparation*: [registro, Univ. de South Wales](https://pure.southwales.ac.uk/en/publications/warm-up-revisited-the-ramp-method-of-optimizing-performance-prepa/); resumo das fases em [Science for Sport](https://www.scienceforsport.com/warm-ups/) | Aquecimento em fases: elevar (corda), ativar e mobilizar (lista de mobilidade), potencializar (shadow leve). Li só o registro e resumos; o ano aparece como 2006 ou 2007 conforme a fonte. |
 | F23 | Drills de footwork: [Boxing News, *Three essential footwork drills for boxing*](https://boxingnewsonline.net/features/three-essential-footwork-drills-for-boxing/), [ExpertBoxing, *Basic boxing footwork drills*](https://expertboxing.com/basic-boxing-footwork-drills); o manual da England Boxing (F3) lista base, guarda e footwork entre os fundamentos | Entrar e sair, passo lateral sem cruzar os pés, pivô, ângulos e corte de ringue como drills com nome. |
 | F24 | Esquiva e contra-ataque: [ExpertBoxing, *How to slip punches*](https://expertboxing.com/how-to-slip-punches), [Dynamic Striking, *Slip and rip* com Teddy Atlas](https://dynamicstriking.com/blogs/news/slip-and-rip-with-teddy-atlas), [Wikipedia, *Counterpunch*](https://en.wikipedia.org/wiki/Counterpunch_(boxing)) | Cada defesa termina em golpe: esquiva por fora e direto ou cruzado, esquiva por dentro e resposta curta, pêndulo e cruzado, abaixar e golpe no corpo; esquivar a cabeça e bloquear o corpo. |
+| F26 | **Treinador** (orientações enviadas pelo dono em 2026-12-09) | Rounds Potência de tronco e Sombra com peso, footwork (pivô entrando e saindo, passo lateral, "macaco", passo em L, Z-step), combos prioritários por nível, fintas e os princípios da seção 13. Tudo que vem dele tem a fonte "treinador" no conteúdo e peso maior no sorteio. |
 | F25 | Tempo de reação em boxeadores: [PubMed 25385452, *What boxing-related stimuli reveal about response behaviour*](https://pubmed.ncbi.nlm.nih.gov/25385452/); revisão de tempo de reação em esportes de combate ([PMC, *Scientific Reports*](https://www.nature.com/articles/s41598-024-53652-6.pdf)) | Mais experiência = resposta mais rápida, e a mão dominante reage antes. Sustenta a cadência mais lenta no Iniciante e mais rápida no Avançado. Os números de cadência (2–5 s) são decisão de produto. Li só os resumos. |
 
 **O que as fontes não fixam e decidimos aqui:** número exato de rounds por nível, XP, limites e conquistas. São escolhas de produto, coerentes com as fontes, e o treinador pode mudar.
@@ -82,7 +83,7 @@ Todas as sessões ficam entre 25 e 28 min nessa versão.
   - russian twist com halter;
   - afundo com halter;
   - prancha com toque → remada renegada.
-- **Nunca halter nos golpes:** carga nas mãos durante os socos sobrecarrega ombro e cotovelo.
+- **Halter só no round Sombra com peso, por orientação do treinador (P5):** fora desse round, nada de carga nas mãos durante os socos (sobrecarrega ombro e cotovelo). No Sombra com peso: halter leve (0,5 a 2 kg), golpes curtos e separados, sem estalar o cotovelo no fim do golpe e guarda sempre alta (F26). Sem halter, o mesmo round sem peso.
 
 ## 4. Formatos de round
 
@@ -308,3 +309,59 @@ Exemplos: `r3-combo` = combo 45 s, footwork 30 s, defesa 45 s, combo 30 s, livre
 ### Ferramentas do treinador (MCP)
 
 `list_punchup_library` (por tipo e nível, com a cadência), `upsert_punchup_library_item` (adiciona sem id, edita com id; combos em minúsculas; a defesa precisa começar pela defesa), `set_punchup_library_item_active` (desativa sem apagar), `set_punchup_cadence` (por nível; null volta ao padrão). Os ajustes valem para o usuário do conector, como os das sessões.
+
+## 13. Conteúdo do treinador (fase P5)
+
+Pedido de 2026-12-09, antes do merge da P4. Fonte: o treinador (F26). No conteúdo, os itens dele têm `source: 'treinador'` e o sorteio dá prioridade a eles.
+
+### Princípios do treinador
+
+1. **Dobrar o direto com moderação:** o 2-2 existe, mas não vira hábito.
+2. **Mão leve:** golpe solto e rápido, a força vem do quadril e do giro, não do braço tenso.
+3. **Fintas:** ameaçar antes de atacar ("finta, dois"). A finta entra nos combos do Intermediário e do Avançado (`feint`).
+4. **Trocar o alvo:** alternar cabeça e corpo na mesma sequência (`1b-2`, `1b-2b`).
+5. **Séries curtas e rápidas:** 2 a 4 golpes bem feitos valem mais que sequências longas.
+6. **Técnica antes de velocidade:** primeiro o golpe certo, depois o golpe rápido.
+
+O texto de referência do treinador é de Portugal, onde "cruzado" é o 2. No app vale sempre a numeração 1–6 do glossário (1 jab, 2 direto, 3 e 4 cruzados, 5 e 6 uppercuts).
+
+### Rounds do treinador
+
+| Round | Formato | Onde entra |
+|---|---|---|
+| **Potência de tronco** (3:00) | 1:00 mãos para trás, só girando o tronco ("mãos para trás, gira o tronco"); 1:00 golpes livres só com a mão da frente ("só a mão da frente"); 1:00 só com a mão de trás ("só a mão de trás"). Sem chamadas de combo; a tela mostra a instrução grande de cada minuto. | int-3, int-6, adv-2, adv-5 |
+| **Sombra com peso** (3:00) | Combos de 1 ou 2 ações, cadência 4–5 s, sem explosão; a voz lembra "guarda alta" a cada 20 s. Tela: halter leve (0,5 a 2 kg), não estalar o cotovelo, guarda alta para trabalhar a resistência do ombro. Sem halter na sessão, a mesma coisa sem peso. | int-4, int-7, adv-3, adv-6 |
+
+Cada round do treinador entra no máximo uma vez por sessão (nunca nas provas nem no Iniciante), no lugar de um round de shadow de 3:00 com o mesmo descanso: o tempo da sessão, o tempo de trabalho e o XP não mudam. O app antigo (conteúdo v1) continua recebendo o round de antes até ser atualizado.
+
+Tipos de segmento novos (também no editor de round): **instrução fixa** (`instruction`, texto grande e uma fala no início), **mão da frente** (`lead`) e **mão de trás** (`rear`). Qualquer segmento aceita **lembrete por voz periódico** (`reminder`: fala e intervalo de 10 a 120 s), **combos curtos** (`maxActions`), **cadência própria** (`cadence`) e **equipamento** (`equipment: dumbbell`, com o texto para quem não tem).
+
+### Footwork do treinador
+
+Peso 3 no sorteio (os outros drills, peso 1), e cada drill do treinador vale do nível dele para cima:
+
+- **Passo lateral** (Iniciante, já existia);
+- **Pivô entrando e saindo** (Intermediário, novo);
+- **Macaco** (Intermediário, novo): o pé de trás pisa para fora e o corpo gira junto, abrindo um ângulo; o pé da frente acompanha e a base volta. *Descrição a confirmar com o treinador.*
+- **Passo em L** (Avançado, já existia);
+- **Z-step** (Avançado, novo; a voz fala "passo em Z"): passo lateral, diagonal para trás pelo centro sem cruzar os pés e outro passo lateral no mesmo sentido. *Descrição a confirmar com o treinador.*
+
+### Combos do treinador
+
+| Combo | Níveis |
+|---|---|
+| `1-2`, `1b-2`, `1b-2b` | todos |
+| `1-1-2`, `1-2-3` | todos |
+| `1-2-3-2`, `2-3-2`, `1-2-5-2`, `6-3` | Intermediário e Avançado |
+| `1-back-1-2` (1, passo atrás, 1-2) | Intermediário e Avançado |
+| `5-2-3`, `sl-3-2-3` (esquiva para dentro, 3-2-3) | Avançado |
+| `feint-2`, `feint-1-2` / `feint-2-3`, `1-feint-3-2` | Intermediário / Avançado |
+
+"Esquiva para dentro" contra o jab, na guarda destra, é a SL (cabeça para a esquerda, por dentro do jab). Tokens novos: `feint` (finta, voz "finta") e `back` (passo atrás, voz "passo atrás").
+
+**Peso no sorteio:** combo do treinador ganha +3 sobre o peso normal (round 4, tema 3, resto 1), então um combo do treinador fora do tema pesa 4, o mesmo de um combo do próprio round.
+
+### Temas ligados aos rounds
+
+Cada round de shadow das sessões tem um tema (`themeId`), escolhido pelo título e, nos títulos genéricos, pelos combos (`ROUND_THEME_BY_TITLE` em `sessions.ts`). Temas novos: Uppercut (Iniciante), Jab e ritmo (Intermediário) e Ritmo e fintas (Avançado), com a etiqueta nova `finta`. O treinador troca o tema de um round pelo MCP (`update_punchup_session`, campo `themeId`).
+
