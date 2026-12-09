@@ -217,6 +217,19 @@ export class UpdatePunchupSettingsDto {
   @ArrayUnique()
   @IsMongoId({ each: true })
   heavyLegWorkoutIds?: string[];
+
+  /** Cadência das chamadas (P4): os dois juntos; null nos dois volta para a do nível. */
+  @IsOptional()
+  @IsInt()
+  @Min(2)
+  @Max(8)
+  cadenceMinSec?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(2)
+  @Max(8)
+  cadenceMaxSec?: number | null;
 }
 
 export class RoundTemplateDto {

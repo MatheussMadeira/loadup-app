@@ -1,3 +1,4 @@
+import { MOBILITY_GLOSSARY } from './mobility';
 import type { GlossaryEntry } from './types';
 
 /**
@@ -198,6 +199,43 @@ export const GLOSSARY: GlossaryEntry[] = [
     ],
     videoUrl: '',
     videoSearch: 'sair em ângulo boxe depois da combinação footwork',
+  },
+  // Notação da P4 (biblioteca): direção da esquiva e abaixar. Guarda destra; o app espelha na canhota.
+  {
+    id: 'def-sl',
+    kind: 'defense',
+    token: 'sl',
+    name: 'SL: esquiva para a esquerda',
+    description:
+      'Cabeça sai para a esquerda da linha do golpe reto, com giro curto do tronco e joelhos dobrados. Na guarda destra, fica por dentro do jab e carrega o direto.',
+    cues: ['Curta: só o golpe passar', 'Joelhos dobram junto', 'Volte já golpeando'],
+    commonMistakes: ['Inclinar só o pescoço', 'Esquivar para fora da base'],
+    videoUrl: '',
+    videoSearch: 'slip left boxe esquiva esquerda contra direto',
+  },
+  {
+    id: 'def-sr',
+    kind: 'defense',
+    token: 'sr',
+    name: 'SR: esquiva para a direita',
+    description:
+      'Cabeça sai para a direita da linha do golpe reto. Na guarda destra, fica por fora do direto e carrega o cruzado da frente.',
+    cues: ['Peso vai para a perna de trás', 'Olhos no adversário', 'Responda com a mão da frente'],
+    commonMistakes: ['Esquivar longe demais', 'Abaixar a guarda'],
+    videoUrl: '',
+    videoSearch: 'slip right boxe esquiva direita cruzado de esquerda',
+  },
+  {
+    id: 'def-duck',
+    kind: 'defense',
+    token: 'd',
+    name: 'D: abaixar',
+    description:
+      'Descer com as pernas, tronco reto, para o golpe passar por cima. Resposta comum: no corpo ou subindo com o uppercut.',
+    cues: ['Desça com os joelhos, não com a cintura', 'Mãos no rosto', 'Suba golpeando'],
+    commonMistakes: ['Dobrar a cintura e olhar para o chão'],
+    videoUrl: '',
+    videoSearch: 'duck boxe abaixar esquiva técnica',
   },
 
   // ───────────── Exercícios: aquecimento e corda ─────────────
@@ -514,4 +552,6 @@ export const GLOSSARY: GlossaryEntry[] = [
     videoUrl: '',
     videoSearch: 'respiração lenta recuperação pós treino',
   },
+  // Mobilidade do aquecimento e alongamentos do desaquecimento (P4).
+  ...MOBILITY_GLOSSARY,
 ];

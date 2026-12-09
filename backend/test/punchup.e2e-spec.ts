@@ -204,6 +204,12 @@ describe('PunchUp (e2e)', () => {
     expect(res.body).toMatchObject({ level: 'intermediate', next: { slug: 'int-1' }, week: { target: 4 } });
     expect(res.body.settings).toMatchObject({ stance: 'southpaw', voiceEverySec: 4, onboardingDone: true, equipment: ['rope', 'dumbbell'] });
     await http().patch('/punchup/settings').set(bearer(user.token)).send({ voiceEverySec: 5 }).expect(400);
+    const cadence = await http().patch('/punchup/settings').set(bearer(user.token)).send({ cadenceMinSec: 3, cadenceMaxSec: 5 }).expect(200);
+    expect(cadence.body.settings).toMatchObject({ cadenceMinSec: 3, cadenceMaxSec: 5 });
+    await http().patch('/punchup/settings').set(bearer(user.token)).send({ cadenceMinSec: 6, cadenceMaxSec: 5 }).expect(400);
+    await http().patch('/punchup/settings').set(bearer(user.token)).send({ cadenceMinSec: 1, cadenceMaxSec: 5 }).expect(400);
+    const back = await http().patch('/punchup/settings').set(bearer(user.token)).send({ cadenceMinSec: null, cadenceMaxSec: null }).expect(200);
+    expect(back.body.settings).toMatchObject({ cadenceMinSec: null, cadenceMaxSec: null });
   });
 
   describe('MCP (treinador via Claude)', () => {
@@ -226,6 +232,59 @@ describe('PunchUp (e2e)', () => {
       await complete(user, 'beg-1').expect(201);
       expect((await tool(user, 'get_punchup_history')).body.sessions[0]).toMatchObject({ slug: 'beg-1', status: 'completed' });
       expect((await tool(user, 'get_punchup_progress')).body.totalXp).toBeGreaterThan(0);
+    });
+
+    it('biblioteca (P4): lista por nível, adiciona, edita, desativa, vídeo e cadência por nível', async () => {
+      const user = await registerUser(ctx);
+      const lib = (await tool(user, 'list_punchup_library', { level: 'beginner' })).body;
+      expect(lib.combos.length).toBeGreaterThanOrEqual(30);
+      expect(lib.combos.every((c: { level: string }) => c.level === 'beginner')).toBe(true);
+      expect(lib.drills.length).toBeGreaterThan(0);
+      expect(lib.cadence.beginner).toEqual({ minSec: 4, maxSec: 5 });
+
+      const created = await tool(user, 'upsert_punchup_library_item', { kind: 'combo', level: 'beginner', combo: 'SL-2-3' });
+      expect(created.body).toMatchObject({ combo: 'sl-2-3', custom: true, active: true, level: 'beginner' });
+      const bad = await tool(user, 'upsert_punchup_library_item', { kind: 'combo', level: 'beginner', combo: '1-9' });
+      expect(bad.error).toMatch(/INVALID_LIBRARY_ITEM/);
+      const counter = await tool(user, 'upsert_punchup_library_item', { kind: 'defense', id: 'dc-sr-3', counter: '2-3' });
+      expect(counter.error).toMatch(/comece pela defesa/);
+
+      const edited = await tool(user, 'upsert_punchup_library_item', { kind: 'drill', id: 'fw-in-out', speech: 'entra, sai' });
+      expect(edited.body).toMatchObject({ id: 'fw-in-out', speech: 'entra, sai', name: 'Entra e sai', custom: false });
+      expect((await tool(user, 'upsert_punchup_library_item', { kind: 'drill', id: 'fw-nao-existe', speech: 'x' })).error).toMatch(/LIBRARY_ITEM_NOT_FOUND/);
+
+      expect((await tool(user, 'set_punchup_library_item_active', { kind: 'combo', id: 'c-beg-01', active: false })).body).toEqual({ kind: 'combo', id: 'c-beg-01', active: false });
+      expect((await tool(user, 'set_glossary_video', { itemId: 'fw-in-out', url: 'https://youtu.be/fw1' })).body.videoUrl).toBe('https://youtu.be/fw1');
+
+      expect((await tool(user, 'set_punchup_cadence', { level: 'advanced', minSec: 1, maxSec: 3 })).error).toMatch(/INVALID_CADENCE/);
+      expect((await tool(user, 'set_punchup_cadence', { level: 'advanced', minSec: 3, maxSec: 4 })).body.cadence.advanced).toEqual({ minSec: 3, maxSec: 4 });
+
+      const content = await http().get('/punchup/content?v=2').set(bearer(user.token)).expect(200);
+      expect(content.body.cadence.advanced).toEqual({ minSec: 3, maxSec: 4 });
+      expect(content.body.library.combos.find((c: { id: string }) => c.id === 'c-beg-01').active).toBe(false);
+      expect(content.body.library.combos.some((c: { combo: string }) => c.combo === 'sl-2-3')).toBe(true);
+      expect(content.body.library.drills.find((d: { id: string }) => d.id === 'fw-in-out')).toMatchObject({ speech: 'entra, sai', videoUrl: 'https://youtu.be/fw1' });
+
+      expect((await tool(user, 'set_punchup_cadence', { level: 'advanced', minSec: null, maxSec: null })).body.cadence.advanced).toEqual({ minSec: 2, maxSec: 3 });
+    });
+
+    it('conteúdo v1 (app da P2) sem tipos novos nem biblioteca; v2 com footwork e defense', async () => {
+      const user = await registerUser(ctx);
+      const v1 = await http().get('/punchup/content').set(bearer(user.token)).expect(200);
+      const types1 = new Set(v1.body.templates.flatMap((t: { segments: Array<{ type: string }> }) => t.segments.map((s) => s.type)));
+      expect(types1.has('footwork') || types1.has('defense')).toBe(false);
+      expect(v1.body.library).toBeUndefined();
+      // O app da P2 recebe os modelos e o aquecimento de antes (nada muda na produção até o merge).
+      const r3 = v1.body.templates.find((t: { id: string }) => t.id === 'r3-combo');
+      expect(r3.segments.map((x: { type: string }) => x.type)).toEqual(['free', 'combo']);
+      const warm1 = v1.body.sessions[0].blocks[0].items.map((i: { exerciseId: string }) => i.exerciseId);
+      expect(warm1).toEqual(['ex-rope-easy', 'ex-mobility', 'ex-shadow-easy']);
+      const cool1 = v1.body.sessions[0].shortBlocks.at(-1).items.map((i: { exerciseId: string }) => i.exerciseId);
+      expect(cool1).toEqual(['ex-stretch', 'ex-breathing']);
+      const v2 = await http().get('/punchup/content?v=2').set(bearer(user.token)).expect(200);
+      const types2 = new Set(v2.body.templates.flatMap((t: { segments: Array<{ type: string }> }) => t.segments.map((s) => s.type)));
+      expect(types2.has('footwork') && types2.has('defense')).toBe(true);
+      expect(v2.body.library.themes.length).toBeGreaterThan(10);
     });
 
     it('set_glossary_video aceita só YouTube; vazio tira o vídeo', async () => {

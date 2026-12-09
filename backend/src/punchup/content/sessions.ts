@@ -1,3 +1,4 @@
+import { mobilityItems, stretchItems } from './mobility';
 import type { BlockItem, PunchupSessionContent, RoundSpec, SessionBlock } from './types';
 
 /**
@@ -16,18 +17,18 @@ const warmup = (level: 'beginner' | 'intermediate' | 'advanced'): SessionBlock =
     level === 'beginner'
       ? [
           { exerciseId: 'ex-rope-easy', target: '2 min', durationSec: 120 },
-          { exerciseId: 'ex-mobility', target: '4 min', durationSec: 240 },
+          ...mobilityItems(),
           { exerciseId: 'ex-shadow-easy', target: '2 min', durationSec: 120 },
         ]
       : level === 'intermediate'
         ? [
             { exerciseId: 'ex-rope-easy', target: '3 min', durationSec: 180 },
-            { exerciseId: 'ex-mobility', target: '3 min', durationSec: 180 },
+            ...mobilityItems(),
             { exerciseId: 'ex-shadow-easy', target: '2 min', durationSec: 120 },
           ]
         : [
             { exerciseId: 'ex-rope-easy', target: '3 min', durationSec: 180 },
-            { exerciseId: 'ex-mobility', target: '3 min', durationSec: 180 },
+            ...mobilityItems(),
             { exerciseId: 'ex-footwork', target: '2 min', durationSec: 120 },
             { exerciseId: 'ex-shadow-easy', target: '2 min', durationSec: 120 },
           ],
@@ -38,7 +39,7 @@ const cooldown: SessionBlock = {
   title: 'Desaquecimento',
   items: [
     { exerciseId: 'ex-shadow-easy', target: '1 min', durationSec: 60, note: 'Shadow bem leve.' },
-    { exerciseId: 'ex-stretch', target: '3 min', durationSec: 180 },
+    ...stretchItems(15),
     { exerciseId: 'ex-breathing', target: '1 min', durationSec: 60 },
   ],
 };

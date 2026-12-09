@@ -360,8 +360,9 @@ const SEGMENT_SCHEMA: JsonSchema = object(
   {
     type: {
       type: 'string',
-      enum: ['free', 'combo', 'burst', 'rest'],
-      description: 'Livre, combo, explosão ou descanso dentro do round (Tabata).',
+      enum: ['free', 'combo', 'footwork', 'defense', 'burst', 'rest'],
+      description:
+        'Shadow livre, combo (sorteados da biblioteca), footwork (drill chamado pela voz), defesa e contra, explosão ou descanso (Tabata). Blocos de 30–45 s alternando tipos.',
     },
     durationSec: { type: 'integer', minimum: 5, maximum: 600 },
     intensity: { type: 'integer', enum: [1, 2, 3], description: '1 leve · 2 moderado · 3 forte.' },
@@ -375,6 +376,11 @@ const ROUND_SCHEMA: JsonSchema = object(
     cues: { type: 'string', maxLength: 300, description: 'Instrução curta do round.' },
     templateId: { type: 'string', description: 'Modelo de round (list_round_templates).' },
     combos: COMBOS_SCHEMA,
+    themeId: {
+      type: 'string',
+      description:
+        'Tema do round (list_punchup_library, themes). Dá peso aos combos do tema no sorteio.',
+    },
   },
   ['title', 'cues', 'templateId'],
 );
@@ -595,7 +601,7 @@ const PUNCHUP_TOOLS: McpTool[] = [
   {
     name: 'set_glossary_video',
     description:
-      'Põe (ou tira, com url vazia) o vídeo de exemplo de um item do glossário do PunchUp. Só links do YouTube: https://www.youtube.com/... ou https://youtu.be/... Ids em get_punchup_glossary.',
+      'Põe (ou tira, com url vazia) o vídeo de exemplo de um item do glossário ou da biblioteca do PunchUp (combos, drills, defesas). Só links do YouTube: https://www.youtube.com/... ou https://youtu.be/... Ids em get_punchup_glossary e list_punchup_library.',
     inputSchema: object(
       {
         itemId: {
@@ -611,6 +617,114 @@ const PUNCHUP_TOOLS: McpTool[] = [
     async run(domain, userId, args) {
       const dto = await check(GlossaryVideoDto, { url: args.url });
       return domain.setGlossaryVideo(userId, requireId(args, 'itemId'), dto.url);
+    },
+  },
+  {
+    name: 'list_punchup_library',
+    description:
+      'Biblioteca do PunchUp de onde o app sorteia as chamadas do round: combos por nível (notação 1–6, "b" no corpo, defesas sl/sr/d/roll/block), drills de footwork (nome falado pela voz), defesas com o contra-ataque e temas de round; com active (desativado não é sorteado), custom (criado pelo treinador) e a cadência por nível.',
+    inputSchema: object({
+      kind: { type: 'string', enum: ['combo', 'drill', 'defense'] },
+      level: { type: 'string', enum: ['beginner', 'intermediate', 'advanced'] },
+    }),
+    annotations: read('Biblioteca do PunchUp'),
+    run: (domain, userId, args) =>
+      domain.getPunchupLibrary(userId, {
+        kind: typeof args.kind === 'string' ? (args.kind as 'combo') : undefined,
+        level: typeof args.level === 'string' ? (args.level as 'beginner') : undefined,
+      }),
+  },
+  {
+    name: 'upsert_punchup_library_item',
+    description:
+      'Adiciona (sem id) ou edita (com id) um item da biblioteca do PunchUp. combo: level, combo ("1-2-3b", "sl-2"), note. drill: level, name, speech (o que a voz fala, curto), description, cues. defense: level, name, against (golpe evitado), counter (começa pela defesa: "sr-3-2"), description. Todos aceitam videoSearch; o vídeo vai por set_glossary_video com o id do item. Na edição, só os campos enviados mudam.',
+    inputSchema: object(
+      {
+        kind: { type: 'string', enum: ['combo', 'drill', 'defense'] },
+        id: {
+          type: 'string',
+          pattern: '^[a-z0-9-]{2,60}$',
+          description: 'Id do item para editar (list_punchup_library). Sem id, cria.',
+        },
+        level: { type: 'string', enum: ['beginner', 'intermediate', 'advanced'] },
+        combo: { type: 'string', maxLength: 60 },
+        note: { type: 'string', maxLength: 200 },
+        name: { type: 'string', maxLength: 40 },
+        speech: { type: 'string', maxLength: 30 },
+        description: { type: 'string', maxLength: 300 },
+        cues: { type: 'array', maxItems: 5, items: { type: 'string', maxLength: 120 } },
+        against: { type: 'string', maxLength: 40 },
+        counter: { type: 'string', maxLength: 60 },
+        videoSearch: { type: 'string', maxLength: 120 },
+      },
+      ['kind'],
+    ),
+    annotations: write('Item da biblioteca', false, true),
+    async run(domain, userId, args) {
+      const kind = args.kind as 'combo' | 'drill' | 'defense';
+      if (!['combo', 'drill', 'defense'].includes(kind))
+        throw new ToolInputError('kind: combo, drill ou defense');
+      const data: Record<string, unknown> = {};
+      for (const key of [
+        'level',
+        'combo',
+        'note',
+        'name',
+        'speech',
+        'description',
+        'cues',
+        'against',
+        'counter',
+        'videoSearch',
+      ]) {
+        if (args[key] !== undefined) data[key] = args[key];
+      }
+      const id = typeof args.id === 'string' && args.id ? requireId(args, 'id') : undefined;
+      return domain.upsertPunchupLibraryItem(userId, { kind, id, data });
+    },
+  },
+  {
+    name: 'set_punchup_library_item_active',
+    description:
+      'Desativa (active false: o app para de sortear o item) ou reativa um item da biblioteca do PunchUp. Não apaga: o histórico e o vídeo continuam.',
+    inputSchema: object(
+      {
+        kind: { type: 'string', enum: ['combo', 'drill', 'defense'] },
+        id: { type: 'string', pattern: '^[a-z0-9-]{2,60}$' },
+        active: { type: 'boolean' },
+      },
+      ['kind', 'id', 'active'],
+    ),
+    annotations: write('Ativar ou desativar item', false, true),
+    async run(domain, userId, args) {
+      const kind = args.kind as 'combo' | 'drill' | 'defense';
+      if (!['combo', 'drill', 'defense'].includes(kind))
+        throw new ToolInputError('kind: combo, drill ou defense');
+      if (typeof args.active !== 'boolean') throw new ToolInputError('active: true ou false');
+      return domain.setPunchupLibraryItemActive(userId, kind, requireId(args, 'id'), args.active);
+    },
+  },
+  {
+    name: 'set_punchup_cadence',
+    description:
+      'Cadência padrão das chamadas da voz num nível: intervalo sorteado entre minSec e maxSec (2 a 8 s). Padrão: Iniciante 4–5, Intermediário 3–4, Avançado 2–3. minSec e maxSec null voltam ao padrão. O usuário ainda pode escolher outra nas configurações do app.',
+    inputSchema: object(
+      {
+        level: { type: 'string', enum: ['beginner', 'intermediate', 'advanced'] },
+        minSec: { type: ['integer', 'null'], minimum: 2, maximum: 8 },
+        maxSec: { type: ['integer', 'null'], minimum: 2, maximum: 8 },
+      },
+      ['level', 'minSec', 'maxSec'],
+    ),
+    annotations: write('Cadência por nível', false, true),
+    async run(domain, userId, args) {
+      const num = (v: unknown) => (v === null ? null : typeof v === 'number' ? v : NaN);
+      return domain.setPunchupLevelCadence(
+        userId,
+        args.level as 'beginner',
+        num(args.minSec) as number | null,
+        num(args.maxSec) as number | null,
+      );
     },
   },
   {

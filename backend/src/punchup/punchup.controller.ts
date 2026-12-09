@@ -49,8 +49,9 @@ export class PunchupController {
 
   /** Sessões, modelos de round, glossário e conquistas (o app guarda para treinar offline). */
   @Get('content')
-  content(@CurrentUser('id') userId: string) {
-    return this.domain.getPunchupContent(userId);
+  content(@CurrentUser('id') userId: string, @Query('v') v?: string) {
+    // v=2 (app da P4): tipos de segmento footwork/defense, biblioteca e cadência. Sem v: formato da P2.
+    return this.domain.getPunchupContent(userId, v === '2' ? 2 : 1);
   }
 
   /** Hub e Trilha: nível, XP, prova, próxima sessão, conquistas, semana de boxe, configurações. */

@@ -1,3 +1,4 @@
+import { mobilityItems, stretchItems } from './mobility';
 import { ROUND_TEMPLATES } from './round-templates';
 import type {
   BlockItem,
@@ -87,17 +88,14 @@ export const SHORT_WARMUP: SessionBlock = {
   title: 'Aquecimento',
   items: [
     { exerciseId: 'ex-rope-easy', target: '2 min', durationSec: 120 },
-    { exerciseId: 'ex-mobility', target: '2 min', durationSec: 120 },
+    ...mobilityItems(0.5),
     { exerciseId: 'ex-shadow-easy', target: '1 min', durationSec: 60 },
   ],
 };
 export const SHORT_COOLDOWN: SessionBlock = {
   kind: 'cooldown',
   title: 'Desaquecimento',
-  items: [
-    { exerciseId: 'ex-stretch', target: '2 min', durationSec: 120 },
-    { exerciseId: 'ex-breathing', target: '1 min', durationSec: 60 },
-  ],
+  items: [...stretchItems(10), { exerciseId: 'ex-breathing', target: '1 min', durationSec: 60 }],
 };
 
 /** Blocos da versão curta: aquecimento curto, N rounds de corda, rounds escolhidos de shadow, sem circuito. */

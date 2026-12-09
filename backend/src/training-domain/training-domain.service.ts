@@ -10,6 +10,7 @@ import type { PunchupLevel } from '../punchup/content';
 import {
   CompleteInput,
   EditorVia,
+  LibraryItemInput,
   GymBoxingInput,
   PunchupService,
   SessionChoice,
@@ -181,8 +182,38 @@ export class TrainingDomainService {
 
   // ---- Fase P: PunchUp (módulo de boxe)
 
-  getPunchupContent(userId: string) {
-    return this.punchup.getContent(userId);
+  getPunchupContent(userId: string, version = 2) {
+    return this.punchup.getContent(userId, version);
+  }
+
+  getPunchupLibrary(
+    userId: string,
+    filter: { kind?: 'combo' | 'drill' | 'defense'; level?: PunchupLevel } = {},
+  ) {
+    return this.punchup.getLibrary(userId, filter);
+  }
+
+  upsertPunchupLibraryItem(userId: string, input: LibraryItemInput, via: EditorVia = 'claude') {
+    return this.punchup.upsertLibraryItem(userId, input, via);
+  }
+
+  setPunchupLibraryItemActive(
+    userId: string,
+    kind: 'combo' | 'drill' | 'defense',
+    itemId: string,
+    active: boolean,
+    via: EditorVia = 'claude',
+  ) {
+    return this.punchup.setLibraryItemActive(userId, kind, itemId, active, via);
+  }
+
+  setPunchupLevelCadence(
+    userId: string,
+    level: PunchupLevel,
+    minSec: number | null,
+    maxSec: number | null,
+  ) {
+    return this.punchup.setLevelCadence(userId, level, minSec, maxSec);
   }
 
   listPunchupSessions(userId: string, level?: PunchupLevel) {

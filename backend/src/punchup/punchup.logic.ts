@@ -3,6 +3,19 @@ import { saoPauloWeekStart, weekStreak } from '../progression/week-streak';
 import {
   ACHIEVEMENTS,
   BlockItem,
+  Cadence,
+  CADENCE_BY_LEVEL,
+  CADENCE_MAX_SEC,
+  CADENCE_MIN_SEC,
+  comboTags,
+  ComboTag,
+  DEFENSE_DRILLS,
+  DefenseDrill,
+  FOOTWORK_DRILLS,
+  FootworkDrill,
+  LIBRARY_COMBOS,
+  LibraryCombo,
+  ROUND_THEMES,
   estimateBlocks,
   GLOSSARY,
   GlossaryEntry,
@@ -170,11 +183,12 @@ const DEFENSE_TOKENS = new Set(
   GLOSSARY.filter((g) => g.kind === 'defense' && g.token).map((g) => g.token as string),
 );
 const EXERCISE_IDS = new Set(GLOSSARY.filter((g) => g.kind === 'exercise').map((g) => g.id));
-const SEGMENT_TYPES = new Set(['free', 'combo', 'burst', 'rest']);
+const SEGMENT_TYPES = new Set(['free', 'combo', 'footwork', 'defense', 'burst', 'rest']);
 const BLOCK_KINDS = new Set(['warmup', 'rope', 'shadow', 'circuit', 'cooldown']);
 
 /** Golpe 1–6 (ou além do 6, se o treinador definiu), com "b" de corpo; ou defesa por nome. */
-export function comboTokenValid(token: string, extraNumbers: readonly number[] = []): boolean {
+export function comboTokenValid(raw: string, extraNumbers: readonly number[] = []): boolean {
+  const token = raw.trim().toLowerCase();
   if (DEFENSE_TOKENS.has(token)) return true;
   const m = /^(\d{1,2})(b?)$/.exec(token);
   if (!m) return false;
@@ -214,7 +228,8 @@ export function templateErrors(
   segments.forEach((raw, i) => {
     const s = (raw ?? {}) as Record<string, unknown>;
     const p = `segments[${i}]`;
-    if (!SEGMENT_TYPES.has(String(s.type))) errors.push(`${p}.type: free, combo, burst ou rest`);
+    if (!SEGMENT_TYPES.has(String(s.type)))
+      errors.push(`${p}.type: free, combo, footwork, defense, burst ou rest`);
     const d = s.durationSec;
     if (typeof d !== 'number' || !Number.isInteger(d) || d < 5 || d > 600)
       errors.push(`${p}.durationSec: inteiro de 5 a 600`);
@@ -567,4 +582,208 @@ export function boxingDaysInWeekBefore(dates: Date[], day: Date): number {
 /** Tempo de trabalho planejado (teto do que o motor do round pode mandar, com folga). */
 export function plannedWorkSec(blocks: SessionBlock[], lookup: TemplateLookup): number {
   return estimateBlocks(blocks, lookup).workSec;
+}
+
+// ─────────── Biblioteca (P4) ───────────
+
+export type LibraryKind = 'combo' | 'drill' | 'defense';
+
+export interface LibraryOverride {
+  kind: LibraryKind;
+  itemId: string;
+  data: Record<string, unknown>;
+  active: boolean;
+  custom: boolean;
+  updatedBy?: { via: 'app' | 'claude'; at: Date };
+}
+
+interface LibraryMeta {
+  active: boolean;
+  custom: boolean;
+  updatedBy: { via: 'app' | 'claude'; at: Date } | null;
+}
+export type ResolvedCombo = LibraryCombo & LibraryMeta & { tags: ComboTag[] };
+export type ResolvedDrill = FootworkDrill & LibraryMeta;
+export type ResolvedDefense = DefenseDrill & LibraryMeta & { tags: ComboTag[] };
+
+export interface ResolvedLibrary {
+  combos: ResolvedCombo[];
+  drills: ResolvedDrill[];
+  defenses: ResolvedDefense[];
+  themes: typeof ROUND_THEMES;
+}
+
+/** Campos que o treinador pode mudar em cada tipo (o resto vem do conteúdo base). */
+const EDITABLE: Record<LibraryKind, readonly string[]> = {
+  combo: ['level', 'combo', 'note', 'videoSearch'],
+  drill: ['level', 'name', 'speech', 'description', 'cues', 'videoSearch'],
+  defense: ['level', 'name', 'against', 'counter', 'description', 'videoSearch'],
+};
+
+export const libraryIdPrefix: Record<LibraryKind, string> = {
+  combo: 'c-',
+  drill: 'fw-',
+  defense: 'dc-',
+};
+
+function pick(data: Record<string, unknown>, kind: LibraryKind) {
+  const out: Record<string, unknown> = {};
+  for (const key of EDITABLE[kind]) if (data[key] !== undefined) out[key] = data[key];
+  return out;
+}
+
+/**
+ * Biblioteca com os ajustes do usuário: edições por cima do item base, itens
+ * novos do treinador e itens desativados (ficam na lista com active false;
+ * o app não sorteia). Vídeos vêm do mesmo mapa do glossário.
+ */
+export function mergeLibrary(
+  overrides: LibraryOverride[],
+  videos?: Map<string, string> | Record<string, string>,
+): ResolvedLibrary {
+  const video = (id: string, fallback: string) =>
+    (videos instanceof Map ? videos.get(id) : videos?.[id]) ?? fallback;
+  function merge<T extends { id: string; videoUrl: string }>(kind: LibraryKind, base: T[]) {
+    const own = overrides.filter((o) => o.kind === kind);
+    const byId = new Map(own.map((o) => [o.itemId, o] as const));
+    const out: Array<T & LibraryMeta> = base.map((item) => {
+      const o = byId.get(item.id);
+      return {
+        ...item,
+        ...(o ? pick(o.data, kind) : {}),
+        videoUrl: video(item.id, item.videoUrl),
+        active: o ? o.active : true,
+        custom: false,
+        updatedBy: o?.updatedBy ?? null,
+      } as T & LibraryMeta;
+    });
+    const baseIds = new Set(base.map((b) => b.id));
+    for (const o of own) {
+      if (baseIds.has(o.itemId) || !o.custom) continue;
+      out.push({
+        videoSearch: '',
+        ...pick(o.data, kind),
+        id: o.itemId,
+        videoUrl: video(o.itemId, ''),
+        active: o.active,
+        custom: true,
+        updatedBy: o.updatedBy ?? null,
+      } as unknown as T & LibraryMeta);
+    }
+    return out;
+  }
+  return {
+    combos: merge<LibraryCombo>('combo', LIBRARY_COMBOS).map((c) => ({
+      ...c,
+      tags: comboTags(c.combo),
+    })),
+    drills: merge<FootworkDrill>('drill', FOOTWORK_DRILLS),
+    defenses: merge<DefenseDrill>('defense', DEFENSE_DRILLS).map((d) => ({
+      ...d,
+      tags: comboTags(d.counter),
+    })),
+    themes: ROUND_THEMES,
+  };
+}
+
+const LEVEL_SET = new Set<string>(LEVELS);
+const text = (v: unknown, max: number) => typeof v === 'string' && !!v.trim() && v.length <= max;
+
+/**
+ * Item da biblioteca como o treinador mandou. complete = item novo (todos os
+ * campos obrigatórios); sem complete, só valida os campos presentes.
+ */
+export function libraryItemErrors(
+  kind: LibraryKind,
+  data: Record<string, unknown>,
+  complete: boolean,
+  extraNumbers: readonly number[] = [],
+): string[] {
+  const errors: string[] = [];
+  const has = (k: string) => data[k] !== undefined;
+  const need = (k: string) => complete || has(k);
+  if (need('level') && !LEVEL_SET.has(String(data.level)))
+    errors.push('level: beginner, intermediate ou advanced');
+  if (has('videoSearch') && !text(data.videoSearch, 120)) errors.push('videoSearch: até 120');
+  if (kind === 'combo') {
+    if (need('combo')) errors.push(...comboErrors([data.combo], extraNumbers, 'combo'));
+    if (has('note') && typeof data.note !== 'string') errors.push('note: texto');
+  }
+  if (kind === 'drill') {
+    if (need('name') && !text(data.name, 40)) errors.push('name: obrigatório (até 40)');
+    if (need('speech') && !text(data.speech, 30))
+      errors.push('speech: o que a voz fala, curto (até 30)');
+    if (need('description') && !text(data.description, 300))
+      errors.push('description: obrigatório (até 300)');
+    if (
+      has('cues') &&
+      (!Array.isArray(data.cues) || data.cues.length > 5 || data.cues.some((c) => !text(c, 120)))
+    )
+      errors.push('cues: até 5 frases curtas');
+  }
+  if (kind === 'defense') {
+    if (need('name') && !text(data.name, 40)) errors.push('name: obrigatório (até 40)');
+    if (need('against') && !text(data.against, 40)) errors.push('against: golpe evitado (até 40)');
+    if (need('description') && !text(data.description, 300))
+      errors.push('description: obrigatório (até 300)');
+    if (need('counter')) {
+      errors.push(...comboErrors([data.counter], extraNumbers, 'counter'));
+      const first = String(data.counter ?? '')
+        .split('-')[0]
+        ?.trim()
+        .toLowerCase();
+      if (first && !DEFENSE_TOKENS.has(first))
+        errors.push('counter: comece pela defesa (ex.: "sl-2", "roll-3-2")');
+    }
+  }
+  return errors;
+}
+
+/** Combos em minúsculas ("SL-2" → "sl-2"), sem espaços. */
+export const normalizeCombo = (combo: string) =>
+  combo
+    .split('-')
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean)
+    .join('-');
+
+// ─────────── Cadência (P4) ───────────
+
+export function cadenceErrors(minSec: unknown, maxSec: unknown): string[] {
+  const ok = (v: unknown) =>
+    typeof v === 'number' && Number.isInteger(v) && v >= CADENCE_MIN_SEC && v <= CADENCE_MAX_SEC;
+  if (!ok(minSec) || !ok(maxSec))
+    return [`cadência: inteiros de ${CADENCE_MIN_SEC} a ${CADENCE_MAX_SEC} s`];
+  if ((minSec as number) > (maxSec as number)) return ['cadência: o mínimo passa do máximo'];
+  return [];
+}
+
+/** Cadência por nível: a do treinador, se ele ajustou; senão, a padrão. */
+export function cadenceByLevel(
+  coach: Partial<Record<PunchupLevel, Cadence>> | undefined,
+): Record<PunchupLevel, Cadence> {
+  return Object.fromEntries(LEVELS.map((l) => [l, coach?.[l] ?? CADENCE_BY_LEVEL[l]])) as Record<
+    PunchupLevel,
+    Cadence
+  >;
+}
+
+// ─────────── Compatibilidade com o app da P2 ───────────
+
+const LEGACY_SEGMENT: Record<string, string> = { footwork: 'free', defense: 'combo' };
+
+/**
+ * O app da P2 só conhece free/combo/burst/rest. Até ele ser atualizado, o
+ * conteúdo sai com footwork → free e defense → combo (mesmo tempo e
+ * intensidade). Apps da P4 pedem a versão 2 e recebem os tipos novos.
+ */
+export function legacyTemplates<T extends { segments: Array<{ type: string }> }>(
+  templates: T[],
+): T[] {
+  return templates.map((t) => ({
+    ...t,
+    segments: t.segments.map((s) =>
+      LEGACY_SEGMENT[s.type] ? { ...s, type: LEGACY_SEGMENT[s.type] } : s,
+    ),
+  }));
 }

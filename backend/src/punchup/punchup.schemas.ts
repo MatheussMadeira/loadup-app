@@ -32,9 +32,19 @@ export class PunchupSettings {
   @Prop({ default: true })
   voice: boolean;
 
-  /** Frequência da voz: chama o próximo combo a cada N s. */
+  /** Frequência da voz da P1 (a cada N s). Desde a P4 o motor usa a cadência (abaixo); mantido para apps antigos. */
   @Prop({ type: Number, enum: VOICE_EVERY_SEC, default: 7 })
   voiceEverySec: number;
+
+  /**
+   * Cadência das chamadas escolhida pelo usuário (P4): intervalo sorteado
+   * entre min e max segundos. null = a do nível (do treinador ou o padrão).
+   */
+  @Prop({ type: Number, min: 2, max: 8, default: null })
+  cadenceMinSec: number | null;
+
+  @Prop({ type: Number, min: 2, max: 8, default: null })
+  cadenceMaxSec: number | null;
 
   /** Volume do sino, 0–1. */
   @Prop({ min: 0, max: 1, default: 0.8 })
@@ -121,6 +131,10 @@ export class PunchupProgress {
   /** Links do YouTube do glossário (id do item → URL). Só youtube.com e youtu.be. */
   @Prop({ type: MongooseSchema.Types.Map, of: String, default: {} })
   videos: Map<string, string>;
+
+  /** Cadência por nível definida pelo treinador (MCP, P4); sem valor, vale o padrão do conteúdo. */
+  @Prop({ type: Object, default: {} })
+  cadenceByLevel: Partial<Record<PunchupLevel, { minSec: number; maxSec: number }>>;
 
   @Prop({ type: [PunchupExtraPunchSchema], default: [] })
   extraPunches: PunchupExtraPunch[];
@@ -339,3 +353,39 @@ export class PunchupSessionOverride {
 export type PunchupSessionOverrideDocument = PunchupSessionOverride & Document;
 export const PunchupSessionOverrideSchema = SchemaFactory.createForClass(PunchupSessionOverride);
 PunchupSessionOverrideSchema.index({ userId: 1, slug: 1 }, { unique: true });
+
+export const PUNCHUP_LIBRARY_KINDS = ['combo', 'drill', 'defense'] as const;
+export type PunchupLibraryKind = (typeof PUNCHUP_LIBRARY_KINDS)[number];
+
+/**
+ * Item da biblioteca ajustado pelo treinador (P4): edição de um item base
+ * (só os campos presentes em data substituem), item novo (custom) ou item
+ * desativado (active false; o motor não sorteia).
+ */
+@Schema({ collection: 'punchup_library_overrides', timestamps: true })
+export class PunchupLibraryOverride {
+  @Prop({ required: true, type: Types.ObjectId, ref: 'User' })
+  userId: Types.ObjectId;
+
+  @Prop({ required: true, type: String, enum: PUNCHUP_LIBRARY_KINDS })
+  kind: PunchupLibraryKind;
+
+  @Prop({ required: true })
+  itemId: string;
+
+  @Prop({ type: Object, default: {} })
+  data: Record<string, unknown>;
+
+  @Prop({ default: true })
+  active: boolean;
+
+  /** Criado pelo treinador (não existe no conteúdo base). */
+  @Prop({ default: false })
+  custom: boolean;
+
+  @Prop({ type: PunchupEditorSchema, required: true })
+  updatedBy: PunchupEditor;
+}
+export type PunchupLibraryOverrideDocument = PunchupLibraryOverride & Document;
+export const PunchupLibraryOverrideSchema = SchemaFactory.createForClass(PunchupLibraryOverride);
+PunchupLibraryOverrideSchema.index({ userId: 1, kind: 1, itemId: 1 }, { unique: true });

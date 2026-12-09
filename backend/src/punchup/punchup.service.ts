@@ -35,12 +35,23 @@ import {
   DEFAULT_WEEKLY_BOXING_TARGET,
   LEVELS,
   shortBlocks,
+  itemSeconds,
+  LEGACY_ROUND_TEMPLATES,
+  legacyBlocks,
 } from './content';
 import {
   achievementProgress,
   achievementStats,
   boxingDaysInWeekBefore,
+  cadenceByLevel,
+  cadenceErrors,
   DoneSession,
+  legacyTemplates,
+  LibraryKind,
+  libraryIdPrefix,
+  libraryItemErrors,
+  mergeLibrary,
+  normalizeCombo,
   gymDayXp,
   isHeavyLegWorkout,
   isYoutubeUrl,
@@ -58,6 +69,8 @@ import {
   xpTotals,
 } from './punchup.logic';
 import {
+  PunchupLibraryOverride,
+  PunchupLibraryOverrideDocument,
   PunchupProgress,
   PunchupProgressDocument,
   PunchupRoundTemplate,
@@ -115,6 +128,16 @@ export interface SettingsInput {
   weeklyBoxingTarget?: number;
   onboardingDone?: boolean;
   heavyLegWorkoutIds?: string[];
+  /** Cadência das chamadas (P4); os dois null = a do nível. */
+  cadenceMinSec?: number | null;
+  cadenceMaxSec?: number | null;
+}
+
+export interface LibraryItemInput {
+  kind: LibraryKind;
+  /** Sem id: item novo (o id é gerado a partir do nome ou do combo). */
+  id?: string;
+  data: Record<string, unknown>;
 }
 
 export interface SessionUpdateInput {
@@ -158,6 +181,8 @@ export class PunchupService {
     private readonly templateModel: Model<PunchupRoundTemplateDocument>,
     @InjectModel(PunchupSessionOverride.name)
     private readonly overrideModel: Model<PunchupSessionOverrideDocument>,
+    @InjectModel(PunchupLibraryOverride.name)
+    private readonly libraryModel: Model<PunchupLibraryOverrideDocument>,
     @InjectModel(Activity.name) private readonly activityModel: Model<ActivityDocument>,
     @InjectModel(TrainingSheet.name) private readonly sheetModel: Model<TrainingSheetDocument>,
     private readonly program: ProgramService,
@@ -204,6 +229,16 @@ export class PunchupService {
     }
     if (input.heavyLegWorkoutIds)
       set['settings.heavyLegWorkoutIds'] = input.heavyLegWorkoutIds.map(toObjectId);
+    if (input.cadenceMinSec !== undefined || input.cadenceMaxSec !== undefined) {
+      const min = input.cadenceMinSec ?? null;
+      const max = input.cadenceMaxSec ?? null;
+      if (min !== null || max !== null) {
+        const errors = cadenceErrors(min, max);
+        if (errors.length) throw bad('INVALID_CADENCE', errors.join('; '));
+      }
+      set['settings.cadenceMinSec'] = min;
+      set['settings.cadenceMaxSec'] = max;
+    }
     if (input.level && input.level !== profile.level) {
       set.level = input.level;
       set.levelStartedAt = now;
@@ -217,7 +252,7 @@ export class PunchupService {
   // ─────────── Conteúdo ───────────
 
   private async contentFor(userId: string) {
-    const [templates, overrides, profile] = await Promise.all([
+    const [templates, overrides, profile, libraryOverrides] = await Promise.all([
       this.templateModel
         .find({ userId: toObjectId(userId) })
         .lean()
@@ -228,6 +263,10 @@ export class PunchupService {
         .exec(),
       this.progressModel
         .findOne({ userId: toObjectId(userId) })
+        .lean()
+        .exec(),
+      this.libraryModel
+        .find({ userId: toObjectId(userId) })
         .lean()
         .exec(),
     ]);
@@ -249,6 +288,8 @@ export class PunchupService {
       sessions,
       lookup,
       glossary: mergeGlossary(profile?.videos as never),
+      library: mergeLibrary(libraryOverrides as never, profile?.videos as never),
+      cadence: cadenceByLevel(profile?.cadenceByLevel),
       extraPunches,
       extraNumbers: extraPunches.map((p) => p.number),
     };
@@ -275,17 +316,21 @@ export class PunchupService {
    * Tudo que o app guarda em cache para treinar offline: sessões (com os
    * ajustes e as estimativas), modelos de round, glossário, conquistas.
    */
-  async getContent(userId: string) {
+  async getContent(userId: string, version = 2) {
     const c = await this.contentFor(userId);
+    // Versão 1 (app da P2): sem os tipos de segmento novos nem a biblioteca.
+    const v2 = version >= 2;
     return {
       // shortBlocks: a versão curta já montada (o app aplica o equipamento, como resolveBlocks).
       sessions: c.sessions.map((s) => ({
         ...s,
-        shortBlocks: shortBlocks(s),
+        ...(!v2 && { blocks: legacyBlocks(s.blocks, itemSeconds) }),
+        shortBlocks: v2 ? shortBlocks(s) : legacyBlocks(shortBlocks(s), itemSeconds),
         estimates: this.estimates(s, c.lookup),
       })),
-      templates: c.templates,
+      templates: v2 ? c.templates : this.v1Templates(c.templates),
       glossary: c.glossary,
+      ...(v2 && { library: c.library, cadence: c.cadence }),
       extraPunches: c.extraPunches,
       achievements: ACHIEVEMENTS,
       levels: LEVELS.map((level) => ({
@@ -301,6 +346,15 @@ export class PunchupService {
         testBonus: TEST_PASSED_BONUS_XP,
       },
     };
+  }
+
+  /** Modelos no formato da P2: os de antes para os do conteúdo base; os do usuário com footwork → free e defense → combo. */
+  private v1Templates(templates: ReturnType<typeof mergeTemplates>) {
+    const legacy = new Map(LEGACY_ROUND_TEMPLATES.map((t) => [t.id, t] as const));
+    return templates.map((t) => {
+      const old = !t.custom && legacy.get(t.id);
+      return old ? { ...t, ...old } : legacyTemplates([t])[0];
+    });
   }
 
   async listSessions(userId: string, level?: PunchupLevel) {
@@ -472,10 +526,14 @@ export class PunchupService {
 
   async setGlossaryVideo(userId: string, itemId: string, url: string, now = new Date()) {
     const c = await this.contentFor(userId);
-    if (!c.glossary.some((g) => g.id === itemId)) {
+    const lib = c.library;
+    const known =
+      c.glossary.some((g) => g.id === itemId) ||
+      [...lib.combos, ...lib.drills, ...lib.defenses].some((i) => i.id === itemId);
+    if (!known) {
       throw new NotFoundException({
         code: 'GLOSSARY_ITEM_NOT_FOUND',
-        message: `Item ${itemId} não está no glossário`,
+        message: `Item ${itemId} não está no glossário nem na biblioteca`,
       });
     }
     const value = url.trim();
@@ -493,6 +551,147 @@ export class PunchupService {
       )
       .exec();
     return { itemId, videoUrl: value };
+  }
+
+  // ─────────── Biblioteca e cadência (P4, treinador via MCP) ───────────
+
+  async getLibrary(userId: string, filter: { kind?: LibraryKind; level?: PunchupLevel } = {}) {
+    const c = await this.contentFor(userId);
+    const lvl = <T extends { level: PunchupLevel }>(items: T[]) =>
+      filter.level ? items.filter((i) => i.level === filter.level) : items;
+    const all = !filter.kind;
+    return {
+      ...((all || filter.kind === 'combo') && { combos: lvl(c.library.combos) }),
+      ...((all || filter.kind === 'drill') && { drills: lvl(c.library.drills) }),
+      ...((all || filter.kind === 'defense') && { defenses: lvl(c.library.defenses) }),
+      ...(all && { themes: lvl(c.library.themes) }),
+      cadence: c.cadence,
+    };
+  }
+
+  /** Adiciona (sem id) ou edita (com id) um item da biblioteca. */
+  async upsertLibraryItem(
+    userId: string,
+    input: LibraryItemInput,
+    via: EditorVia,
+    now = new Date(),
+  ) {
+    const c = await this.contentFor(userId);
+    const list = this.libraryList(c.library, input.kind);
+    const data = { ...input.data };
+    for (const key of ['combo', 'counter'] as const) {
+      if (typeof data[key] === 'string') data[key] = normalizeCombo(data[key]);
+    }
+    const existing = input.id ? list.find((i) => i.id === input.id) : undefined;
+    if (input.id && !existing) {
+      throw new NotFoundException({
+        code: 'LIBRARY_ITEM_NOT_FOUND',
+        message: `Item ${input.id} não existe (${input.kind})`,
+      });
+    }
+    const errors = libraryItemErrors(input.kind, data, !existing, c.extraNumbers);
+    if (errors.length) throw bad('INVALID_LIBRARY_ITEM', errors.join('; '));
+    const itemId = existing?.id ?? this.newLibraryId(input.kind, data, list);
+    const filter = { userId: toObjectId(userId), kind: input.kind, itemId };
+    const prior = await this.libraryModel.findOne(filter).lean().exec();
+    const merged = { ...(prior?.data ?? {}), ...data };
+    await this.libraryModel
+      .updateOne(
+        filter,
+        {
+          $set: { data: merged, updatedBy: { via, at: now } },
+          $setOnInsert: { ...filter, active: true, custom: !existing },
+        },
+        { upsert: true },
+      )
+      .exec();
+    const after = await this.contentFor(userId);
+    return this.libraryList(after.library, input.kind).find((i) => i.id === itemId)!;
+  }
+
+  /** Desativa (o motor para de sortear) ou reativa um item da biblioteca. */
+  async setLibraryItemActive(
+    userId: string,
+    kind: LibraryKind,
+    itemId: string,
+    active: boolean,
+    via: EditorVia,
+    now = new Date(),
+  ) {
+    const c = await this.contentFor(userId);
+    const item = this.libraryList(c.library, kind).find((i) => i.id === itemId);
+    if (!item) {
+      throw new NotFoundException({
+        code: 'LIBRARY_ITEM_NOT_FOUND',
+        message: `Item ${itemId} não existe (${kind})`,
+      });
+    }
+    const filter = { userId: toObjectId(userId), kind, itemId };
+    await this.libraryModel
+      .updateOne(
+        filter,
+        {
+          $set: { active, updatedBy: { via, at: now } },
+          $setOnInsert: { ...filter, data: {}, custom: false },
+        },
+        { upsert: true },
+      )
+      .exec();
+    return { kind, id: itemId, active };
+  }
+
+  /** Cadência padrão de um nível (treinador). minSec e maxSec null voltam ao padrão do conteúdo. */
+  async setLevelCadence(
+    userId: string,
+    level: PunchupLevel,
+    minSec: number | null,
+    maxSec: number | null,
+    now = new Date(),
+  ) {
+    if (!LEVELS.includes(level))
+      throw bad('INVALID_LEVEL', 'level: beginner, intermediate ou advanced');
+    const profile = await this.ensureProfile(userId, now);
+    if (minSec === null && maxSec === null) {
+      await this.progressModel
+        .updateOne({ _id: profile._id }, { $unset: { [`cadenceByLevel.${level}`]: 1 } })
+        .exec();
+    } else {
+      const errors = cadenceErrors(minSec, maxSec);
+      if (errors.length) throw bad('INVALID_CADENCE', errors.join('; '));
+      await this.progressModel
+        .updateOne(
+          { _id: profile._id },
+          { $set: { [`cadenceByLevel.${level}`]: { minSec, maxSec } } },
+        )
+        .exec();
+    }
+    const c = await this.contentFor(userId);
+    return { cadence: c.cadence };
+  }
+
+  private libraryList(lib: ReturnType<typeof mergeLibrary>, kind: LibraryKind) {
+    return kind === 'combo' ? lib.combos : kind === 'drill' ? lib.drills : lib.defenses;
+  }
+
+  private newLibraryId(
+    kind: LibraryKind,
+    data: Record<string, unknown>,
+    list: Array<{ id: string }>,
+  ) {
+    const source = String(kind === 'combo' ? data.combo : (data.name ?? ''));
+    const slug =
+      source
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 30) || 'item';
+    const base = `${libraryIdPrefix[kind]}x-${slug}`;
+    const ids = new Set(list.map((i) => i.id));
+    let id = base;
+    for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
+    return id;
   }
 
   async setExtraPunch(

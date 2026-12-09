@@ -5,3 +5,6 @@ export { PUNCHUP_SESSIONS } from './sessions';
 export { ACHIEVEMENTS } from './achievements';
 export * from './duration';
 export * from './progression';
+export * from './library';
+export { MOBILITY_GLOSSARY, mobilityItems, stretchItems } from './mobility';
+export { LEGACY_ROUND_TEMPLATES, legacyBlocks } from './legacy';

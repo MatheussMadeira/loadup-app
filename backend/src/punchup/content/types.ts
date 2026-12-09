@@ -27,10 +27,30 @@ export type PunchToken =
   | '4b'
   | '5b'
   | '6b';
-export type DefenseToken = 'slip' | 'roll' | 'block' | 'pivot' | 'step' | 'angle';
+/**
+ * Defesas e saídas nos combos. Notação da P4: sl (esquiva para a esquerda),
+ * sr (esquiva para a direita), d (abaixar), roll (pêndulo), block (bloqueio);
+ * na guarda canhota, o app espelha. slip, pivot, step e angle continuam
+ * valendo (sessões da P0 e ajustes antigos).
+ */
+export type DefenseToken =
+  | 'sl'
+  | 'sr'
+  | 'd'
+  | 'slip'
+  | 'roll'
+  | 'block'
+  | 'pivot'
+  | 'step'
+  | 'angle';
 export type ComboToken = PunchToken | DefenseToken;
 
-export type SegmentType = 'free' | 'combo' | 'burst' | 'rest';
+/**
+ * Segmentos do round. free = shadow livre; combo = combos chamados pela voz;
+ * footwork = drill de movimentação com nome; defense = defesa e contra-ataque
+ * ("sl-2"); burst = explosão; rest = parado (Tabata).
+ */
+export type SegmentType = 'free' | 'combo' | 'footwork' | 'defense' | 'burst' | 'rest';
 
 export interface RoundSegment {
   type: SegmentType;
@@ -55,8 +75,10 @@ export interface RoundSpec {
   title: string;
   cues: string;
   templateId: string;
-  /** Combos do round (substituem os do modelo, quando há). */
+  /** Combos do round: têm o maior peso no sorteio dos segmentos de combo. */
   combos?: string[];
+  /** Tema do round (biblioteca). Sem tema, o peso vem dos golpes dos combos do round. */
+  themeId?: string;
 }
 
 /** Item de bloco fora do round (aquecimento, circuito, desaquecimento). */
@@ -151,4 +173,65 @@ export interface AchievementContent {
     | { type: 'shortSessions'; total: number };
   /** Homenagem só em texto (sem imagem nem semelhança). */
   homage?: string;
+}
+
+// ─────────── Biblioteca (fase P4) ───────────
+
+/** Etiquetas que ligam combos aos temas de round (peso no sorteio). */
+export type ComboTag =
+  | 'jab'
+  | 'direto'
+  | 'cruzado'
+  | 'upper'
+  | 'corpo'
+  | 'defesa'
+  | 'angulo'
+  | 'volume';
+
+interface LibraryBase {
+  /** Estável: referência no MCP e nos vídeos. */
+  id: string;
+  level: PunchupLevel;
+  /** Vazio de propósito: o dono escolhe os links (lista de busca em videoSearch). */
+  videoUrl: string;
+  videoSearch: string;
+}
+
+/** Combinação da biblioteca: "1-2-3b", "sl-2", "1-2-roll-2". */
+export interface LibraryCombo extends LibraryBase {
+  combo: string;
+  note?: string;
+}
+
+/** Drill de footwork: o nome é chamado pela voz no início do segmento. */
+export interface FootworkDrill extends LibraryBase {
+  name: string;
+  /** O que a voz fala (curto). */
+  speech: string;
+  description: string;
+  cues: string[];
+}
+
+/** Defesa com o contra-ataque mais comum (chamado como combo: "sl-2"). */
+export interface DefenseDrill extends LibraryBase {
+  name: string;
+  /** Golpe que a defesa evita (texto). */
+  against: string;
+  /** Defesa + contra, na notação dos combos. */
+  counter: string;
+  description: string;
+}
+
+export interface RoundTheme {
+  id: string;
+  level: PunchupLevel;
+  name: string;
+  focus: string;
+  tags: ComboTag[];
+}
+
+/** Intervalo entre chamadas da voz, em segundos (sorteado entre min e max). */
+export interface Cadence {
+  minSec: number;
+  maxSec: number;
 }
