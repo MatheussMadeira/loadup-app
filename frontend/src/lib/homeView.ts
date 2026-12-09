@@ -142,3 +142,15 @@ export function restRuleLines(
       return `${labels.join(" e ")}: pelo menos ${r.minHours} h entre um e outro`;
     });
 }
+
+/** Número no sino (restaurado do app anterior): "", "1"…"9" ou "9+". */
+export function unreadBadge(count: number): string {
+  if (!count || count < 1) return "";
+  return count > 9 ? "9+" : String(count);
+}
+
+/** Sequência de semanas com treino no cabeçalho do Início (restaurada); null sem sequência. */
+export function streakLine(weeks: number | null | undefined): string | null {
+  if (!weeks || weeks < 1) return null;
+  return weeks === 1 ? "1 semana seguida treinando" : `${weeks} semanas seguidas treinando`;
+}

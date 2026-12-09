@@ -129,3 +129,15 @@ describe("regras de descanso", () => {
     expect(restRuleLines([{ workoutIds: ["a"], minHours: 48 }], names)).toEqual([]);
   });
 });
+
+describe("Início: sino e sequência (restaurados)", () => {
+  it("número no sino até 9+", async () => {
+    const { unreadBadge, streakLine } = await import("./homeView");
+    expect(unreadBadge(0)).toBe("");
+    expect(unreadBadge(3)).toBe("3");
+    expect(unreadBadge(12)).toBe("9+");
+    expect(streakLine(0)).toBeNull();
+    expect(streakLine(1)).toBe("1 semana seguida treinando");
+    expect(streakLine(4)).toBe("4 semanas seguidas treinando");
+  });
+});

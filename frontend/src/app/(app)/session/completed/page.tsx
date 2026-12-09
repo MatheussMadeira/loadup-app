@@ -208,6 +208,9 @@ function CompletedWorkoutPage() {
             <Button variant="ghost" block={false} onClick={() => setShowShare(true)} disabled={!records.length}>
               Compartilhar
             </Button>
+            <Button variant="ghost" block={false} onClick={() => router.push("/progress")}>
+              Ver histórico
+            </Button>
           </S.LinkRow>
         </S.Actions>
       </S.Content>
