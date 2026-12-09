@@ -56,7 +56,11 @@ export class ExercisesController {
     @Param('dayOfWeek') dayOfWeek: string,
     @Body() body: ReorderExercisesDto,
   ) {
-    return this.exercisesService.reorderExercisesInDay(userId, dayOfWeek.toLowerCase(), body.orderedIds);
+    return this.exercisesService.reorderExercisesInDay(
+      userId,
+      dayOfWeek.toLowerCase(),
+      body.orderedIds,
+    );
   }
 
   @Patch(':exerciseId')

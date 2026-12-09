@@ -1,6 +1,6 @@
 import {
   IsArray,
-  IsNotEmpty,
+  IsIn,
   IsOptional,
   IsString,
   ValidateNested,
@@ -9,6 +9,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ExerciseSeriesDto } from './exercise-series.dto';
+import { FICHA_MEASURE_TYPES, FichaMeasureType } from '../ficha-measure';
 
 export class UpdateExerciseDto {
   @IsOptional()
@@ -42,4 +43,9 @@ export class UpdateExerciseDto {
   @IsOptional()
   @IsString()
   tip?: string;
+
+  /** Como o exercício é medido na ficha. Sem ele, carga × reps. */
+  @IsOptional()
+  @IsIn(FICHA_MEASURE_TYPES)
+  measureType?: FichaMeasureType;
 }

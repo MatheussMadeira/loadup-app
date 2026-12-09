@@ -7,7 +7,7 @@ import {
 } from '../training-sheet/schemas/training-sheet.schema';
 import { toObjectId } from '../common/utils/object-id.util';
 import { ExerciseCatalogService } from '../exercise-catalog/exercise-catalog.service';
-import { AnySeriesType } from '../common/series/series-type';
+import { FichaMeasureType, FichaSeriesInput, normalizeFichaSeries } from './ficha-measure';
 
 /** Campos de uma série a gravar; null/undefined removem o campo. */
 interface SeriesWrite {
@@ -43,11 +43,13 @@ export class ExercisesService {
     payload: {
       name: string;
       muscleGroup: string;
-      series: { type: AnySeriesType; repsMin: number; repsMax: number; restTime?: number }[];
+      series: FichaSeriesInput[];
       videoUrl?: string;
       tip?: string;
+      measureType?: FichaMeasureType;
     },
   ) {
+    const series = normalizeFichaSeries(payload.measureType, payload.series);
     const sheet = await this.trainingSheetModel.findOne({ userId: toObjectId(userId) }).exec();
     if (!sheet) {
       throw new NotFoundException('Training sheet not found');
@@ -62,8 +64,9 @@ export class ExercisesService {
       muscleGroup: payload.muscleGroup,
       exerciseId: await this.exerciseCatalog.resolveId(userId, payload.name),
       order: day.exercises.length + 1,
-      series: payload.series.map((entry, index) => ({ ...entry, order: index + 1 })),
+      series,
       database: false,
+      ...(payload.measureType && { measureType: payload.measureType }),
       ...(payload.videoUrl && { videoUrl: payload.videoUrl }),
       ...(payload.tip && { tip: payload.tip }),
     };
@@ -102,9 +105,10 @@ export class ExercisesService {
     payload: {
       name?: string;
       muscleGroup?: string;
-      series?: { type: AnySeriesType; repsMin: number; repsMax: number; restTime?: number }[];
+      series?: FichaSeriesInput[];
       videoUrl?: string;
       tip?: string;
+      measureType?: FichaMeasureType;
     },
   ) {
     const sheet = await this.trainingSheetModel.findOne({ userId: toObjectId(userId) }).exec();
@@ -123,8 +127,19 @@ export class ExercisesService {
     if (payload.muscleGroup) {
       exercise.muscleGroup = payload.muscleGroup;
     }
-    if (payload.series) {
-      exercise.series = payload.series.map((entry, index) => ({ ...entry, order: index + 1 }));
+    if (payload.series || payload.measureType !== undefined) {
+      // Tipo novo (ou séries novas): as séries precisam combinar com o tipo final.
+      const measureType =
+        payload.measureType ?? (exercise.measureType as FichaMeasureType | undefined);
+      const source = (payload.series ?? exercise.series) as FichaSeriesInput[];
+      const normalized = normalizeFichaSeries(measureType, source);
+      // Sem séries novas, preserva as sugestões gravadas em cada série.
+      exercise.series = (
+        payload.series
+          ? normalized
+          : normalized.map((n, i) => ({ ...suggestionsOf(exercise.series[i]), ...n }))
+      ) as typeof exercise.series;
+      if (payload.measureType !== undefined) exercise.measureType = payload.measureType;
     }
     if (payload.videoUrl !== undefined) {
       exercise.videoUrl = payload.videoUrl;
@@ -304,7 +319,10 @@ export class ExercisesService {
     }
     const day = this.getDay(sheet, dayOfWeek);
     const exerciseMap = new Map(day.exercises.map((ex) => [ex._id, ex]));
-    if (orderedIds.length !== day.exercises.length || orderedIds.some((id) => !exerciseMap.has(id))) {
+    if (
+      orderedIds.length !== day.exercises.length ||
+      orderedIds.some((id) => !exerciseMap.has(id))
+    ) {
       throw new NotFoundException('Invalid exercise IDs');
     }
     day.exercises = orderedIds.map((id, idx) => ({ ...exerciseMap.get(id)!, order: idx + 1 }));
@@ -366,4 +384,21 @@ export class ExercisesService {
       )
       .exec();
   }
+}
+
+/** Só os campos de sugestão de uma série gravada (subdocumento ou objeto). */
+function suggestionsOf(series: unknown) {
+  const raw =
+    (series as { toObject?: () => Record<string, unknown> })?.toObject?.() ??
+    (series as Record<string, unknown>) ??
+    {};
+  const keep = [
+    'suggestedWeight',
+    'suggestedReps',
+    'suggestedRestTime',
+    'suggestedWeightIsNew',
+    'rirTarget',
+    'perSide',
+  ];
+  return Object.fromEntries(keep.filter((k) => raw[k] !== undefined).map((k) => [k, raw[k]]));
 }

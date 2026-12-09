@@ -16,8 +16,10 @@ import {
 } from 'class-validator';
 import { RawValue } from '../../common/validation/raw-value';
 
-/** Mesmos limites de um registro de série (RecordSetDto). */
+/** Limites da carga sugerida (ajuste manual da sugestão). */
 const WEIGHT = { min: 0.5, max: 500 };
+/** Sugestão gravada ao concluir uma série: mesmos limites do registro (0 = peso do corpo). */
+const RECORDED_WEIGHT = { min: 0, max: 500 };
 
 export class ReorderExercisesDto {
   @IsArray()
@@ -39,8 +41,8 @@ export class SuggestedWeightDto {
 export class SeriesSuggestionsDto {
   @IsOptional()
   @IsNumber({ allowNaN: false, allowInfinity: false })
-  @Min(WEIGHT.min)
-  @Max(WEIGHT.max)
+  @Min(RECORDED_WEIGHT.min)
+  @Max(RECORDED_WEIGHT.max)
   suggestedWeight?: number | null;
 
   @IsOptional()
