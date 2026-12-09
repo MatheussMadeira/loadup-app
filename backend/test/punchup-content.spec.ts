@@ -17,6 +17,7 @@ import {
   templateOf,
   testPassed,
   testUnlocked,
+  trackDone,
 } from '../src/punchup/content';
 
 const DEFENSES = new Set(GLOSSARY.filter((g) => g.kind === 'defense').map((g) => g.token));
@@ -143,6 +144,13 @@ describe('PunchUp: conteúdo (P0)', () => {
     expect(sessionXp({ level: 'intermediate', workSec: 16 * 60, completedAll: true, short: true })).toBe(92);
     expect(sessionXp({ level: 'intermediate', workSec: 10 * 60, completedAll: false, short: false })).toBe(70);
     expect(sessionXp({ level: 'beginner', workSec: 20 * 60, completedAll: true, short: false, testPassed: true })).toBe(220);
+    // Trilha: completa, ou ≥ 75% dos rounds sem encerrar antes.
+    expect(trackDone({ completedAll: true, partial: false, skippedRounds: 0, plannedRounds: 6 })).toBe(true);
+    expect(trackDone({ completedAll: false, partial: false, skippedRounds: 2, plannedRounds: 8 })).toBe(true);
+    expect(trackDone({ completedAll: false, partial: false, skippedRounds: 2, plannedRounds: 6 })).toBe(false);
+    expect(trackDone({ completedAll: false, partial: false, skippedRounds: 1, plannedRounds: 6 })).toBe(true);
+    expect(trackDone({ completedAll: false, partial: true, skippedRounds: 1, plannedRounds: 8 })).toBe(false);
+    expect(trackDone({ completedAll: false, partial: false, skippedRounds: 0, plannedRounds: 6 })).toBe(false);
     // Round pulado: não completou, mas não é parcial (base cheia, só o trabalho cai).
     expect(sessionXp({ level: 'intermediate', workSec: 30 * 60, completedAll: false, partial: false, short: false })).toBe(160);
     expect(sessionXp({ level: 'intermediate', workSec: 30 * 60, completedAll: true, partial: true, short: false })).toBe(110);

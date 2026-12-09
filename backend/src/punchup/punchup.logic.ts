@@ -527,6 +527,16 @@ export interface DoneSession {
   xp: { total: number } | null;
   feedback: { completedAll: boolean; breath: number; technique: number } | null;
   testPassed: boolean | null;
+  /** Feita na trilha (≥ 75% dos rounds, sem encerrar antes); null em sessão antiga. */
+  trackDone?: boolean | null;
+}
+
+/** Conta como sessão feita na trilha (e para liberar a prova). A prova nunca conta. */
+export function countsOnTrack(
+  s: Pick<DoneSession, 'isTest' | 'feedback'> & { trackDone?: boolean | null },
+): boolean {
+  if (s.isTest) return false;
+  return s.trackDone ?? !!s.feedback?.completedAll;
 }
 
 export function xpTotals(sessions: DoneSession[], gymDays: GymDay[], levelStartedAt: Date) {
@@ -558,9 +568,7 @@ export function levelStateOf(
   return {
     level,
     levelXp,
-    completedSlugs: [
-      ...new Set(ofLevel.filter((s) => !s.isTest && s.feedback!.completedAll).map((s) => s.slug)),
-    ],
+    completedSlugs: [...new Set(ofLevel.filter((s) => countsOnTrack(s)).map((s) => s.slug))],
     levelSlugs,
     recentFeedback: ofLevel.map((s) => ({
       breath: s.feedback!.breath,
