@@ -1,8 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { ExerciseCatalogService, CustomExerciseInput } from '../exercise-catalog/exercise-catalog.service';
+import {
+  ExerciseCatalogService,
+  CustomExerciseInput,
+} from '../exercise-catalog/exercise-catalog.service';
 import { HistoryService } from '../progression/history.service';
 import { ProgramInput, ProgramService } from '../program/program.service';
 import { SuggestionService } from '../program/suggestion.service';
+import type { PunchupLevel } from '../punchup/content';
+import {
+  CompleteInput,
+  EditorVia,
+  GymBoxingInput,
+  PunchupService,
+  SessionChoice,
+  SessionUpdateInput,
+  SettingsInput,
+  TemplateInput,
+} from '../punchup/punchup.service';
 import {
   ReplaceExerciseInput,
   WorkoutExerciseInput,
@@ -25,6 +39,7 @@ export class TrainingDomainService {
     private readonly history: HistoryService,
     private readonly program: ProgramService,
     private readonly suggestions: SuggestionService,
+    private readonly punchup: PunchupService,
   ) {}
 
   listExercises(userId: string, query?: string, limit?: number) {
@@ -61,7 +76,12 @@ export class TrainingDomainService {
   }
 
   /** Troca o exercício mantendo séries e posição; o histórico do antigo fica. */
-  replaceWorkoutExercise(userId: string, workoutId: string, exerciseId: string, data: ReplaceExerciseInput) {
+  replaceWorkoutExercise(
+    userId: string,
+    workoutId: string,
+    exerciseId: string,
+    data: ReplaceExerciseInput,
+  ) {
     return this.workouts.replaceWorkoutExercise(userId, workoutId, exerciseId, data);
   }
 
@@ -98,7 +118,12 @@ export class TrainingDomainService {
     return this.workouts.addExerciseToWorkout(userId, workoutId, data);
   }
 
-  updateWorkoutExercise(userId: string, workoutId: string, exerciseId: string, data: WorkoutExerciseUpdate) {
+  updateWorkoutExercise(
+    userId: string,
+    workoutId: string,
+    exerciseId: string,
+    data: WorkoutExerciseUpdate,
+  ) {
     return this.workouts.updateWorkoutExercise(userId, workoutId, exerciseId, data);
   }
 
@@ -152,5 +177,93 @@ export class TrainingDomainService {
 
   getSuggestion(userId: string, exerciseId: string) {
     return this.suggestions.getSuggestion(userId, exerciseId);
+  }
+
+  // ---- Fase P: PunchUp (módulo de boxe)
+
+  getPunchupContent(userId: string) {
+    return this.punchup.getContent(userId);
+  }
+
+  listPunchupSessions(userId: string, level?: PunchupLevel) {
+    return this.punchup.listSessions(userId, level);
+  }
+
+  getPunchupSession(userId: string, slug: string) {
+    return this.punchup.getSession(userId, slug);
+  }
+
+  listRoundTemplates(userId: string) {
+    return this.punchup.listTemplates(userId);
+  }
+
+  getPunchupGlossary(userId: string) {
+    return this.punchup.getGlossary(userId);
+  }
+
+  getPunchupProgress(userId: string) {
+    return this.punchup.getProgress(userId);
+  }
+
+  /** Para o Coach: null se o usuário nunca abriu o PunchUp (não cria o perfil). */
+  async getPunchupProgressIfStarted(userId: string) {
+    return (await this.punchup.hasProfile(userId)) ? this.punchup.getProgress(userId) : null;
+  }
+
+  getPunchupHistory(userId: string, range: { from?: string; to?: string } = {}) {
+    return this.punchup.listHistory(userId, range);
+  }
+
+  getPunchupPrecheck(userId: string, slug: string, short: boolean) {
+    return this.punchup.precheck(userId, slug, short);
+  }
+
+  updatePunchupSettings(userId: string, data: SettingsInput) {
+    return this.punchup.updateSettings(userId, data);
+  }
+
+  startPunchupSession(userId: string, clientId: string, choice: SessionChoice) {
+    return this.punchup.startSession(userId, clientId, choice);
+  }
+
+  reportPunchupPain(
+    userId: string,
+    clientId: string,
+    data: { outcome: 'stopped' | 'discomfort'; at?: string; note?: string },
+  ) {
+    return this.punchup.reportPain(userId, clientId, data);
+  }
+
+  completePunchupSession(userId: string, clientId: string, data: CompleteInput) {
+    return this.punchup.completeSession(userId, clientId, data);
+  }
+
+  /** Boxe na academia: completa o mesmo dia de boxe do "fiz boxe hoje", com os detalhes e o XP. */
+  logGymBoxing(userId: string, data: GymBoxingInput) {
+    return this.punchup.logGymBoxing(userId, data);
+  }
+
+  upsertRoundTemplate(userId: string, templateId: string, data: TemplateInput, via: EditorVia) {
+    return this.punchup.upsertRoundTemplate(userId, templateId, data, via);
+  }
+
+  deleteRoundTemplate(userId: string, templateId: string) {
+    return this.punchup.deleteRoundTemplate(userId, templateId);
+  }
+
+  updatePunchupSession(userId: string, slug: string, data: SessionUpdateInput, via: EditorVia) {
+    return this.punchup.updateSession(userId, slug, data, via);
+  }
+
+  setPunchupCoachNote(userId: string, slug: string, text: string, via: EditorVia = 'claude') {
+    return this.punchup.setCoachNote(userId, slug, text, via);
+  }
+
+  setGlossaryVideo(userId: string, itemId: string, url: string) {
+    return this.punchup.setGlossaryVideo(userId, itemId, url);
+  }
+
+  setExtraPunch(userId: string, data: { number: number; name?: string; description?: string }) {
+    return this.punchup.setExtraPunch(userId, data);
   }
 }

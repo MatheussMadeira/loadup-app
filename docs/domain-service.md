@@ -598,6 +598,49 @@ A semana (seg–dom, SP) do dia pedido. Funciona sem programa (meta 3).
 
 ---
 
+## PunchUp (fase P)
+
+Módulo de boxe em casa. Regra em `PunchupService` ([punchup.service.ts](../backend/src/punchup/punchup.service.ts)) e funções puras em [punchup.logic.ts](../backend/src/punchup/punchup.logic.ts); a camada expõe os métodos abaixo para REST, MCP e Coach.
+
+**Dados.** O conteúdo base (sessões, modelos de round, glossário, conquistas, regras de XP) é código, em `backend/src/punchup/content/`. No banco fica só o que é do usuário:
+
+| coleção | o que guarda |
+|---|---|
+| `punchup_progress` | um por usuário: nível, começo do nível, `startedAt` (desde quando o XP conta), provas aprovadas, conquistas, configurações, vídeos do glossário e golpes além do 6 |
+| `punchup_sessions` | sessões feitas, por `clientId` (único por usuário): versão curta, equipamento, tempo de trabalho, rounds, dor, feedback, XP, prova, subida de nível |
+| `punchup_round_templates` | modelos de round do usuário (mesmo id substitui o do conteúdo base) |
+| `punchup_session_overrides` | ajustes do treinador por sessão (só os campos presentes valem) |
+
+**XP sem contador.** O XP sai das sessões concluídas e dos dias de boxe desde `startedAt` (o do nível, desde `levelStartedAt`). Apagar um "fiz boxe hoje" corrige o XP sozinho.
+
+**Activity.** Ganhou `sources` (`gym`, `punchup`) e `gym` (detalhes do formulário). Sem `sources` (dado antigo) = academia. A sessão do PunchUp concluída acrescenta `punchup` ao dia; o "fiz boxe hoje" e o formulário acrescentam `gym`. `DELETE /activities/:id` num dia que também tem PunchUp tira só a parte da academia (`{ deleted: true, keptPunchup: true }`).
+
+| função | REST | códigos próprios |
+|---|---|---|
+| `getPunchupContent` | `GET /punchup/content`: sessões (com ajustes e estimativas completa/curta), modelos, glossário, conquistas, níveis, regras de XP | |
+| `getPunchupProgress` | `GET /punchup/progress`: nível, XP total e do nível, meta, prova liberada e o que falta, próxima sessão, trilha (estados `done`, `next`, `available`, `locked`), conquistas com progresso, semana de boxe, configurações. Cria o progresso no primeiro acesso (Iniciante) | |
+| `getPunchupPrecheck` | `GET /punchup/precheck?slug=&short=`: `{ warnings[], suggestShort }` (avisos `boxing_days_over_4`, `heavy_legs_tomorrow`, `punchup_twice_today`) | `PUNCHUP_SESSION_NOT_FOUND` (404) |
+| `updatePunchupSettings` | `PATCH /punchup/settings`: `level` (recomeça o XP do nível), `voice`, `voiceEverySec` (10/7/4), `bellVolume`, `stance`, `equipment`, `weeklyBoxingTarget` (1–7), `onboardingDone`, `heavyLegWorkoutIds` | |
+| `getPunchupHistory` | `GET /punchup/history?from=&to=` (padrão 30 dias, máximo 366) | `INVALID_RANGE` (400) |
+| `startPunchupSession` | `POST /punchup/sessions` `{ clientId, slug, short?, equipment?, date?, startedAt? }`. Idempotente por `clientId` | `PUNCHUP_SESSION_NOT_FOUND` (404), `INVALID_DATE` (400, até 3 dias atrás) |
+| `reportPunchupPain` | `POST /punchup/sessions/:clientId/pain` `{ outcome: stopped \| discomfort, at?, note? }` | `PUNCHUP_SESSION_NOT_FOUND` (404) |
+| `completePunchupSession` | `POST /punchup/sessions/:clientId/complete`: escolha da sessão + `workSec`, `durationSec`, `shadowRoundsDone`, feedback (`completedAll`, `breath`, `technique`, `effort`, `note`) e `pain?`. Cria a sessão se o início não chegou. Devolve `{ session, xp, testPassed, levelUp, newAchievements, progress }`. Idempotente | `INVALID_DATE` (400) |
+| `logGymBoxing` | `POST /punchup/gym` `{ date?, durationMin?, activities?, moreIntense?, progress?, notes? }`: um por dia, o último vale | `INVALID_DATE` (400) |
+| `upsertRoundTemplate` / `deleteRoundTemplate` | `PUT` / `DELETE /punchup/round-templates/:templateId` (editor do app) | `INVALID_ROUND_TEMPLATE`, `INVALID_TEMPLATE_ID` (400), `ROUND_TEMPLATE_IN_USE` (400), `ROUND_TEMPLATE_NOT_FOUND` (404) |
+| `updatePunchupSession` | `PATCH /punchup/content/sessions/:slug` `{ title?, theme?, blocks?, short?, coachNote?, reset? }` | `INVALID_PUNCHUP_SESSION` (400) |
+| `setGlossaryVideo` | `PUT /punchup/glossary/:itemId/video` `{ url }` (só YouTube; vazio tira) | `INVALID_VIDEO_URL` (400), `GLOSSARY_ITEM_NOT_FOUND` (404) |
+| `listPunchupSessions`, `getPunchupSession`, `listRoundTemplates`, `getPunchupGlossary`, `setPunchupCoachNote`, `setExtraPunch` | só MCP | `PUNCH_IN_USE` (400) |
+
+**Regras na conclusão:**
+- o tempo de trabalho é limitado a 115% do planejado;
+- "Senti dor" com "Encerrar treino" faz a sessão contar como não completa (XP × 0,5, sem punição);
+- a prova só vale liberada (antes disso, conta como sessão normal);
+- aprovada no nível atual, sobe de nível (o Avançado fica com a trilha livre).
+
+**Migração e seed:** `npm run setup:punchup -- --email=... [--level=intermediate] [--since=YYYY-MM-DD] --dry-run`, por usuário. Marca os dias de boxe antigos com a origem `gym` e cria (ou ajusta) o progresso.
+
+---
+
 ## Fora da camada (por enquanto)
 
 O modo programa está em `ProgramService` ([program.service.ts](../backend/src/program/program.service.ts)). A ferramenta `get_training_plan` do MCP vai precisar dele.

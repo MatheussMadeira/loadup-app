@@ -21,6 +21,9 @@ const BLOCK_TRANSITION_SEC = 30;
 
 const templateById = new Map(ROUND_TEMPLATES.map((t) => [t.id, t] as const));
 
+/** Busca de modelo de round: o padrão é o conteúdo base; o serviço passa a do usuário (com os ajustes). */
+export type TemplateLookup = (id: string) => RoundTemplate;
+
 export function templateOf(id: string): RoundTemplate {
   const t = templateById.get(id);
   if (!t) throw new Error(`Modelo de round inexistente: ${id}`);
@@ -44,11 +47,11 @@ export function itemSeconds(item: Pick<BlockItem, 'target' | 'durationSec'>): nu
   return n * SECONDS_PER_REP * (perSide ? 2 : 1);
 }
 
-function roundsSeconds(rounds: RoundSpec[]) {
+function roundsSeconds(rounds: RoundSpec[], lookup: TemplateLookup) {
   let total = 0;
   let work = 0;
   rounds.forEach((round, i) => {
-    const t = templateOf(round.templateId);
+    const t = lookup(round.templateId);
     total += roundDurationSec(t);
     work += roundWorkSec(t);
     if (i < rounds.length - 1) total += t.restBetweenRoundsSec;
@@ -61,8 +64,11 @@ function itemsSeconds(items: BlockItem[]) {
   return { total: work + Math.max(0, items.length - 1) * ITEM_TRANSITION_SEC, work };
 }
 
-export function blockSeconds(block: SessionBlock): { total: number; work: number } {
-  if (block.rounds) return roundsSeconds(block.rounds);
+export function blockSeconds(
+  block: SessionBlock,
+  lookup: TemplateLookup = templateOf,
+): { total: number; work: number } {
+  if (block.rounds) return roundsSeconds(block.rounds, lookup);
   const once = itemsSeconds(block.items ?? []);
   if (block.kind !== 'circuit') {
     // Aquecimento e desaquecimento: contam como duração, não como trabalho.
@@ -118,11 +124,14 @@ export interface SessionEstimate {
   shadowRounds: number;
 }
 
-export function estimateBlocks(blocks: SessionBlock[]): SessionEstimate {
+export function estimateBlocks(
+  blocks: SessionBlock[],
+  lookup: TemplateLookup = templateOf,
+): SessionEstimate {
   let totalSec = 0;
   let workSec = 0;
   for (const b of blocks) {
-    const s = blockSeconds(b);
+    const s = blockSeconds(b, lookup);
     totalSec += s.total;
     workSec += s.work;
   }
@@ -133,6 +142,7 @@ export function estimateBlocks(blocks: SessionBlock[]): SessionEstimate {
   return { totalSec, workSec, shadowRounds };
 }
 
-export const estimateSession = (session: PunchupSessionContent) => estimateBlocks(session.blocks);
-export const estimateShort = (session: PunchupSessionContent) =>
-  estimateBlocks(shortBlocks(session));
+export const estimateSession = (session: PunchupSessionContent, lookup?: TemplateLookup) =>
+  estimateBlocks(session.blocks, lookup);
+export const estimateShort = (session: PunchupSessionContent, lookup?: TemplateLookup) =>
+  estimateBlocks(shortBlocks(session), lookup);

@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { isValidObjectIdString, toObjectId } from '../common/utils/object-id.util';
@@ -23,7 +19,14 @@ import { Activity, ActivityDocument, ActivityType } from './activity.schema';
 import { DEFAULT_WEEKLY_SESSION_TARGET, Program, ProgramDocument } from './program.schema';
 import { MAX_PROGRAM_WORKOUTS } from './dto/program.dto';
 import { saoPauloWeekStart } from '../progression/week-streak';
-import { buildQueue, CycleInfo, cycleInfo, cutRecommendation, QueueWorkout, weekSummary } from './program.insights';
+import {
+  buildQueue,
+  CycleInfo,
+  cycleInfo,
+  cutRecommendation,
+  QueueWorkout,
+  weekSummary,
+} from './program.insights';
 import {
   boxingLowRatingsWarning,
   cyclePosition,
@@ -71,7 +74,10 @@ export class ProgramService {
   private async requireActive(userId: string) {
     const program = await this.getProgram(userId);
     if (!program || !program.active) {
-      throw new NotFoundException({ message: 'Modo programa não está ativo', code: 'PROGRAM_NOT_ACTIVE' });
+      throw new NotFoundException({
+        message: 'Modo programa não está ativo',
+        code: 'PROGRAM_NOT_ACTIVE',
+      });
     }
     return program;
   }
@@ -84,18 +90,27 @@ export class ProgramService {
     const optional = data.optional ?? [];
     const all = [...rotation, ...optional];
     if (new Set(all).size !== all.length) {
-      throw new BadRequestException({ message: 'Um treino aparece mais de uma vez na fila/opcionais', code: 'INVALID_PROGRAM' });
+      throw new BadRequestException({
+        message: 'Um treino aparece mais de uma vez na fila/opcionais',
+        code: 'INVALID_PROGRAM',
+      });
     }
     const ruleIds = (data.restRules ?? []).flatMap((r) => r.workoutIds);
     const owned = await this.workoutModel
-      .find({ userId: toObjectId(userId), _id: { $in: [...new Set([...all, ...ruleIds])].map(toObjectId) } })
+      .find({
+        userId: toObjectId(userId),
+        _id: { $in: [...new Set([...all, ...ruleIds])].map(toObjectId) },
+      })
       .select('_id')
       .lean()
       .exec();
     const ownedIds = new Set(owned.map((w) => String(w._id)));
     const missing = [...all, ...ruleIds].filter((id) => !ownedIds.has(id));
     if (missing.length) {
-      throw new NotFoundException({ message: `Treino não encontrado: ${[...new Set(missing)].join(', ')}`, code: 'WORKOUT_NOT_FOUND' });
+      throw new NotFoundException({
+        message: `Treino não encontrado: ${[...new Set(missing)].join(', ')}`,
+        code: 'WORKOUT_NOT_FOUND',
+      });
     }
     return this.programModel
       .findOneAndUpdate(
@@ -131,11 +146,17 @@ export class ProgramService {
   async updateProgram(userId: string, data: Partial<ProgramInput>, now = new Date()) {
     const current = await this.getProgram(userId);
     if (!current && !data.rotation?.length) {
-      throw new BadRequestException({ message: 'Para criar o programa, informe a fila (rotation)', code: 'PROGRAM_ROTATION_REQUIRED' });
+      throw new BadRequestException({
+        message: 'Para criar o programa, informe a fila (rotation)',
+        code: 'PROGRAM_ROTATION_REQUIRED',
+      });
     }
     const rotation = data.rotation ?? current!.rotation.map(String);
     if (rotation.length > MAX_PROGRAM_WORKOUTS) {
-      throw new BadRequestException({ message: `A fila tem no máximo ${MAX_PROGRAM_WORKOUTS} treinos`, code: 'INVALID_PROGRAM' });
+      throw new BadRequestException({
+        message: `A fila tem no máximo ${MAX_PROGRAM_WORKOUTS} treinos`,
+        code: 'INVALID_PROGRAM',
+      });
     }
     const cycleWeeks = data.cycleWeeks ?? current?.cycleWeeks ?? DEFAULT_WEEKS.length;
     let weeks: ProgramInput['weeks'] = data.weeks;
@@ -144,23 +165,33 @@ export class ProgramService {
       weeks = Array.from({ length: cycleWeeks }, (_, i) => {
         const w = byWeek.get(i + 1);
         return w
-          ? { week: w.week, rirMin: w.rirMin ?? null, rirMax: w.rirMax ?? null, volumeMultiplier: w.volumeMultiplier }
+          ? {
+              week: w.week,
+              rirMin: w.rirMin ?? null,
+              rirMax: w.rirMax ?? null,
+              volumeMultiplier: w.volumeMultiplier,
+            }
           : { week: i + 1, rirMin: null, rirMax: null, volumeMultiplier: 1 };
       });
     }
     return this.upsertProgram(userId, {
       name: data.name ?? current?.name,
-      startDate: data.startDate ?? saoPauloDayKey(current?.startDate ?? getSaoPauloStartOfDayUtc(now)),
+      startDate:
+        data.startDate ?? saoPauloDayKey(current?.startDate ?? getSaoPauloStartOfDayUtc(now)),
       cycleWeeks,
       weeks,
       rotation,
       optional: data.optional ?? current?.optional.map(String) ?? [],
       restRules:
         data.restRules ??
-        current?.restRules.map((r) => ({ workoutIds: r.workoutIds.map(String), minHours: r.minHours })) ??
+        current?.restRules.map((r) => ({
+          workoutIds: r.workoutIds.map(String),
+          minHours: r.minHours,
+        })) ??
         [],
       active: data.active ?? current?.active ?? true,
-      weeklySessionTarget: data.weeklySessionTarget ?? current?.weeklySessionTarget ?? DEFAULT_WEEKLY_SESSION_TARGET,
+      weeklySessionTarget:
+        data.weeklySessionTarget ?? current?.weeklySessionTarget ?? DEFAULT_WEEKLY_SESSION_TARGET,
     });
   }
 
@@ -177,16 +208,27 @@ export class ProgramService {
     const numbers = weeks.map((w) => w.week).sort((a, b) => a - b);
     const expected = Array.from({ length: cycleWeeks }, (_, i) => i + 1);
     if (numbers.join() !== expected.join()) {
-      throw new BadRequestException({ message: `weeks precisa ter as semanas 1 a ${cycleWeeks}, uma vez cada`, code: 'INVALID_PROGRAM' });
+      throw new BadRequestException({
+        message: `weeks precisa ter as semanas 1 a ${cycleWeeks}, uma vez cada`,
+        code: 'INVALID_PROGRAM',
+      });
     }
     return weeks
       .map((w) => {
         const rirMin = w.rirMin ?? null;
         const rirMax = w.rirMax ?? rirMin;
         if (rirMin !== null && rirMax !== null && rirMax < rirMin) {
-          throw new BadRequestException({ message: `Semana ${w.week}: rirMax menor que rirMin`, code: 'INVALID_PROGRAM' });
+          throw new BadRequestException({
+            message: `Semana ${w.week}: rirMax menor que rirMin`,
+            code: 'INVALID_PROGRAM',
+          });
         }
-        return { week: w.week, rirMin, rirMax: rirMax ?? null, volumeMultiplier: w.volumeMultiplier };
+        return {
+          week: w.week,
+          rirMin,
+          rirMax: rirMax ?? null,
+          volumeMultiplier: w.volumeMultiplier,
+        };
       })
       .sort((a, b) => a.week - b.week);
   }
@@ -195,12 +237,19 @@ export class ProgramService {
     const program = await this.programModel
       .findOneAndUpdate({ userId: toObjectId(userId) }, { $set: { active } }, { new: true })
       .exec();
-    if (!program) throw new NotFoundException({ message: 'Programa não encontrado', code: 'PROGRAM_NOT_FOUND' });
+    if (!program)
+      throw new NotFoundException({
+        message: 'Programa não encontrado',
+        code: 'PROGRAM_NOT_FOUND',
+      });
     return program;
   }
 
   /** Onde o programa está hoje: ciclo, semana, RIR alvo e volume. */
-  contextFor(program: ProgramDocument, now = new Date()): SessionProgramContext & { started: boolean } {
+  contextFor(
+    program: ProgramDocument,
+    now = new Date(),
+  ): SessionProgramContext & { started: boolean } {
     const position = cyclePosition(program.startDate, now, program.cycleWeeks);
     const plan = weekPlan(program.weeks as WeekPlan[], position.week);
     return {
@@ -279,14 +328,22 @@ export class ProgramService {
   async getNext(userId: string, now = new Date()) {
     const program = await this.requireActive(userId);
     const context = this.contextFor(program, now);
-    const { allIds, optionalIds, byId, names, lastDoneAt, nextId, rules } = await this.queueState(program, userId, now);
+    const { allIds, optionalIds, byId, names, lastDoneAt, nextId, rules } = await this.queueState(
+      program,
+      userId,
+      now,
+    );
 
     const today = getSaoPauloStartOfDayUtc(now);
     const [todaySession, boxingToday, ratedSessions] = await Promise.all([
       this.sessionModel.findOne({ userId: toObjectId(userId), date: today }).exec(),
       this.activityModel.exists({ userId: toObjectId(userId), date: today, type: 'boxing' }).exec(),
       this.sessionModel
-        .find({ userId: toObjectId(userId), status: 'completed', 'ratings.boxing': { $exists: true } })
+        .find({
+          userId: toObjectId(userId),
+          status: 'completed',
+          'ratings.boxing': { $exists: true },
+        })
         .sort({ date: -1, completedAt: -1 })
         .limit(10)
         .select('ratings')
@@ -301,29 +358,31 @@ export class ProgramService {
     if (boxingToday) {
       warnings.push({
         code: 'boxing_today',
-        message: 'Boxe registrado hoje: musculação depois do boxe ou com 6 h de intervalo, nunca antes',
+        message:
+          'Boxe registrado hoje: musculação depois do boxe ou com 6 h de intervalo, nunca antes',
       });
     }
     const boxingLow = boxingLowRatingsWarning(
       ratedSessions.map((s) => s.ratings?.boxing).filter((r): r is number => typeof r === 'number'),
-      allIds.filter((id) => byId.get(id)?.exercises.some((e) => e.groupId)).map((id) => workoutLabel(byId.get(id)!)),
+      allIds
+        .filter((id) => byId.get(id)?.exercises.some((e) => e.groupId))
+        .map((id) => workoutLabel(byId.get(id)!)),
     );
     if (boxingLow) warnings.push(boxingLow);
 
-    const options = allIds
-      .map((id) => {
-        const workout = byId.get(id)!;
-        return {
-          workoutId: id,
-          name: workout.name,
-          label: workoutLabel(workout),
-          optional: optionalIds.includes(id),
-          isNext: id === nextId,
-          lastDoneAt: lastDoneAt.get(id) ?? null,
-          exercises: scaleExercises(workout.exercises, context.volumeMultiplier),
-          warnings: minGapWarnings(id, rules, lastDoneAt, names, now),
-        };
-      });
+    const options = allIds.map((id) => {
+      const workout = byId.get(id)!;
+      return {
+        workoutId: id,
+        name: workout.name,
+        label: workoutLabel(workout),
+        optional: optionalIds.includes(id),
+        isNext: id === nextId,
+        lastDoneAt: lastDoneAt.get(id) ?? null,
+        exercises: scaleExercises(workout.exercises, context.volumeMultiplier),
+        warnings: minGapWarnings(id, rules, lastDoneAt, names, now),
+      };
+    });
 
     return {
       program: {
@@ -367,11 +426,18 @@ export class ProgramService {
     const next = queue.find((q) => q.state === 'next');
     if (!next) return { workout: null, blockedUntil: null, reason: null };
     const program = await this.requireActive(userId);
-    const workout = await this.workoutModel.findOne({ _id: toObjectId(next.workoutId) }).lean().exec();
+    const workout = await this.workoutModel
+      .findOne({ _id: toObjectId(next.workoutId) })
+      .lean()
+      .exec();
     const context = this.contextFor(program, now);
     return {
       workout: workout
-        ? { ...workout, label: next.label, exercises: scaleExercises(workout.exercises, context.volumeMultiplier) }
+        ? {
+            ...workout,
+            label: next.label,
+            exercises: scaleExercises(workout.exercises, context.volumeMultiplier),
+          }
         : null,
       blockedUntil: next.blockedUntil,
       reason: next.reason,
@@ -407,14 +473,21 @@ export class ProgramService {
     const ids = program?.active ? [...program.rotation, ...program.optional] : [];
     const [rated, workouts] = await Promise.all([
       this.sessionModel
-        .find({ userId: toObjectId(userId), status: 'completed', 'ratings.boxing': { $exists: true } })
+        .find({
+          userId: toObjectId(userId),
+          status: 'completed',
+          'ratings.boxing': { $exists: true },
+        })
         .sort({ date: -1, completedAt: -1 })
         .limit(10)
         .select('ratings')
         .lean()
         .exec(),
       ids.length
-        ? this.workoutModel.find({ userId: toObjectId(userId), _id: { $in: ids } }).lean().exec()
+        ? this.workoutModel
+            .find({ userId: toObjectId(userId), _id: { $in: ids } })
+            .lean()
+            .exec()
         : Promise.resolve([]),
     ]);
     const order = new Map(ids.map((id, i) => [String(id), i]));
@@ -422,7 +495,12 @@ export class ProgramService {
       rated.map((s) => s.ratings?.boxing).filter((r): r is number => typeof r === 'number'),
       workouts
         .sort((a, b) => (order.get(String(a._id)) ?? 0) - (order.get(String(b._id)) ?? 0))
-        .map((w) => ({ id: String(w._id), name: w.name, label: workoutLabel(w), exercises: w.exercises })),
+        .map((w) => ({
+          id: String(w._id),
+          name: w.name,
+          label: workoutLabel(w),
+          exercises: w.exercises,
+        })),
     );
   }
 
@@ -438,7 +516,11 @@ export class ProgramService {
     const [program, sessions, boxing] = await Promise.all([
       this.getProgram(userId),
       this.sessionModel
-        .find({ userId: toObjectId(userId), date: { $gte: start, $lte: end }, status: { $ne: 'skipped' } })
+        .find({
+          userId: toObjectId(userId),
+          date: { $gte: start, $lte: end },
+          status: { $ne: 'skipped' },
+        })
         .select('date status workoutId workoutName')
         .lean()
         .exec(),
@@ -448,9 +530,20 @@ export class ProgramService {
         .lean()
         .exec(),
     ]);
-    const workoutIds = [...new Set(sessions.map((s) => s.workoutId).filter(Boolean).map(String))];
+    const workoutIds = [
+      ...new Set(
+        sessions
+          .map((s) => s.workoutId)
+          .filter(Boolean)
+          .map(String),
+      ),
+    ];
     const workouts = workoutIds.length
-      ? await this.workoutModel.find({ _id: { $in: workoutIds.map(toObjectId) } }).select('name label').lean().exec()
+      ? await this.workoutModel
+          .find({ _id: { $in: workoutIds.map(toObjectId) } })
+          .select('name label')
+          .lean()
+          .exec()
       : [];
     return weekSummary({
       date: day,
@@ -478,15 +571,21 @@ export class ProgramService {
       });
     }
     const program = await this.requireActive(userId);
-    const inProgram = [...program.rotation, ...program.optional].some((id) => String(id) === workoutId);
+    const inProgram = [...program.rotation, ...program.optional].some(
+      (id) => String(id) === workoutId,
+    );
     if (!inProgram) {
-      throw new BadRequestException({ message: 'Esse treino não está no programa', code: 'WORKOUT_NOT_IN_PROGRAM' });
+      throw new BadRequestException({
+        message: 'Esse treino não está no programa',
+        code: 'WORKOUT_NOT_IN_PROGRAM',
+      });
     }
     const workout = await this.workoutModel
       .findOne({ _id: toObjectId(workoutId), userId: toObjectId(userId) })
       .lean()
       .exec();
-    if (!workout) throw new NotFoundException({ message: 'Treino não encontrado', code: 'WORKOUT_NOT_FOUND' });
+    if (!workout)
+      throw new NotFoundException({ message: 'Treino não encontrado', code: 'WORKOUT_NOT_FOUND' });
     // O ciclo e a semana do dia em que o treino começou (meio-dia para não cair na borda).
     const { started: _started, ...context } = this.contextFor(
       program,
@@ -498,7 +597,10 @@ export class ProgramService {
     });
     return {
       session,
-      workout: { ...workout, exercises: scaleExercises(workout.exercises, context.volumeMultiplier) },
+      workout: {
+        ...workout,
+        exercises: scaleExercises(workout.exercises, context.volumeMultiplier),
+      },
       ...context,
       label: programLabel(context),
     };
@@ -508,11 +610,22 @@ export class ProgramService {
 
   async logActivity(userId: string, type: ActivityType, date?: string) {
     const day = date ? parseSaoPauloDay(date, 'date') : getSaoPauloStartOfDayUtc(new Date());
-    if (day > new Date()) throw new BadRequestException({ message: 'Datas futuras não são permitidas', code: 'INVALID_DATE' });
+    if (day > new Date())
+      throw new BadRequestException({
+        message: 'Datas futuras não são permitidas',
+        code: 'INVALID_DATE',
+      });
+    // Dia que só tinha a sessão do PunchUp ganha a origem academia; dado antigo sem origem fica como está.
+    await this.activityModel
+      .updateOne(
+        { userId: toObjectId(userId), date: day, type, 'sources.0': { $exists: true } },
+        { $addToSet: { sources: 'gym' } },
+      )
+      .exec();
     return this.activityModel
       .findOneAndUpdate(
         { userId: toObjectId(userId), date: day, type },
-        { $setOnInsert: { userId: toObjectId(userId), date: day, type } },
+        { $setOnInsert: { userId: toObjectId(userId), date: day, type, sources: ['gym'] } },
         { upsert: true, new: true },
       )
       .exec();
@@ -528,11 +641,30 @@ export class ProgramService {
       .exec();
   }
 
+  /**
+   * Desfaz o "fiz boxe hoje". Se o dia também tem sessão do PunchUp, ele
+   * continua como dia de boxe: sai só a parte da academia (e os detalhes).
+   */
   async deleteActivity(userId: string, activityId: string) {
-    const result = isValidObjectIdString(activityId)
-      ? await this.activityModel.deleteOne({ _id: toObjectId(activityId), userId: toObjectId(userId) }).exec()
-      : { deletedCount: 0 };
-    if (!result.deletedCount) throw new NotFoundException({ message: 'Atividade não encontrada', code: 'ACTIVITY_NOT_FOUND' });
+    const filter = isValidObjectIdString(activityId)
+      ? { _id: toObjectId(activityId), userId: toObjectId(userId) }
+      : null;
+    const kept = filter
+      ? await this.activityModel
+          .findOneAndUpdate(
+            { ...filter, sources: 'punchup' },
+            { $pull: { sources: 'gym' }, $unset: { gym: 1 } },
+            { new: true },
+          )
+          .exec()
+      : null;
+    if (kept) return { deleted: true, keptPunchup: true };
+    const result = filter ? await this.activityModel.deleteOne(filter).exec() : { deletedCount: 0 };
+    if (!result.deletedCount)
+      throw new NotFoundException({
+        message: 'Atividade não encontrada',
+        code: 'ACTIVITY_NOT_FOUND',
+      });
     return { deleted: true };
   }
 }

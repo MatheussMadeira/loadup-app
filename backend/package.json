@@ -15,7 +15,8 @@
     "seed:program": "nest build && node --env-file=.env dist/scripts/seed-program.js",
     "migrate:2e": "nest build && node --env-file=.env dist/scripts/migrate-2e.js",
     "report:half-kg": "nest build && node --env-file=.env dist/scripts/report-half-kg.js",
-    "fix:half-kg": "nest build && node --env-file=.env dist/scripts/fix-half-kg.js"
+    "fix:half-kg": "nest build && node --env-file=.env dist/scripts/fix-half-kg.js",
+    "setup:punchup": "nest build && node --env-file=.env dist/scripts/setup-punchup.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
