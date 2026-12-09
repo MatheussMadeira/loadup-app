@@ -50,6 +50,9 @@ describe('PunchUp (e2e)', () => {
     const content = await http().get('/punchup/content').set(bearer(user.token)).expect(200);
     expect(content.body.sessions).toHaveLength(PUNCHUP_SESSIONS.length);
     expect(content.body.sessions[0].estimates.full.minutes).toBeGreaterThan(30);
+    const kinds = content.body.sessions[0].shortBlocks.map((b: { kind: string }) => b.kind);
+    expect(kinds).not.toContain('circuit');
+    expect(kinds[0]).toBe('warmup');
     expect(content.body.glossary.every((g: { videoUrl: string }) => g.videoUrl === '')).toBe(true);
     expect(content.body.achievements.length).toBeGreaterThan(10);
   });
@@ -117,6 +120,10 @@ describe('PunchUp (e2e)', () => {
       .send({ durationMin: 90, activities: ['pads', 'bag'], moreIntense: true, progress: true, notes: 'Manopla boa' })
       .expect(201);
     expect(form.body.xp).toBe(105);
+    expect(form.body.activity.gym.progress).toBe('yes');
+    const some = await http().post('/punchup/gym').set(bearer(user.token)).send({ durationMin: 90, moreIntense: true, progress: 'some' }).expect(201);
+    expect(some.body.activity.gym.progress).toBe('some');
+    await http().post('/punchup/gym').set(bearer(user.token)).send({ progress: 'maybe' }).expect(400);
     expect(form.body.newAchievements.map((a: { id: string }) => a.id)).toContain('gym-1');
     const big = await http().post('/punchup/gym').set(bearer(user.token)).send({ durationMin: 200, moreIntense: true }).expect(201);
     expect(big.body.xp).toBe(120);

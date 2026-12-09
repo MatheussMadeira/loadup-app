@@ -9,7 +9,7 @@ import {
   parseSaoPauloDay,
   saoPauloDayKey,
 } from '../common/utils/timezone.util';
-import { Activity, ActivityDocument, GymBoxingKind } from '../program/activity.schema';
+import { Activity, ActivityDocument, GymBoxingKind, GymProgress } from '../program/activity.schema';
 import { ProgramService } from '../program/program.service';
 import {
   TrainingSheet,
@@ -34,6 +34,7 @@ import {
   XP_PER_WORK_MINUTE,
   DEFAULT_WEEKLY_BOXING_TARGET,
   LEVELS,
+  shortBlocks,
 } from './content';
 import {
   achievementProgress,
@@ -100,7 +101,7 @@ export interface GymBoxingInput {
   durationMin?: number;
   activities?: GymBoxingKind[];
   moreIntense?: boolean;
-  progress?: boolean | null;
+  progress?: GymProgress | boolean | null;
   notes?: string;
 }
 
@@ -133,6 +134,13 @@ export interface TemplateInput {
 }
 
 const bad = (code: string, message: string) => new BadRequestException({ code, message });
+
+/** true/false (versão antiga do campo) viram sim/não. */
+function gymProgress(value: GymProgress | boolean | null | undefined): GymProgress | null {
+  if (value === true) return 'yes';
+  if (value === false) return 'no';
+  return value ?? null;
+}
 
 /**
  * PunchUp (fase P1): o módulo de boxe. Conteúdo base no código com os
@@ -270,7 +278,12 @@ export class PunchupService {
   async getContent(userId: string) {
     const c = await this.contentFor(userId);
     return {
-      sessions: c.sessions.map((s) => ({ ...s, estimates: this.estimates(s, c.lookup) })),
+      // shortBlocks: a versão curta já montada (o app aplica o equipamento, como resolveBlocks).
+      sessions: c.sessions.map((s) => ({
+        ...s,
+        shortBlocks: shortBlocks(s),
+        estimates: this.estimates(s, c.lookup),
+      })),
       templates: c.templates,
       glossary: c.glossary,
       extraPunches: c.extraPunches,
@@ -820,7 +833,7 @@ export class PunchupService {
       durationMin: input.durationMin ?? null,
       activities: input.activities ?? [],
       moreIntense: !!input.moreIntense,
-      progress: input.progress ?? null,
+      progress: gymProgress(input.progress),
       ...(input.notes?.trim() && { notes: input.notes.trim() }),
     };
     const activity = await this.markBoxingDay(userId, day, 'gym', gym);

@@ -13,6 +13,10 @@ export type ActivitySource = (typeof ACTIVITY_SOURCES)[number];
 export const GYM_BOXING_KINDS = ['technique', 'pads', 'bag', 'sparring', 'conditioning'] as const;
 export type GymBoxingKind = (typeof GYM_BOXING_KINDS)[number];
 
+/** "Sentiu progresso?": sim, um pouco, não. */
+export const GYM_PROGRESS = ['yes', 'some', 'no'] as const;
+export type GymProgress = (typeof GYM_PROGRESS)[number];
+
 /** Detalhes opcionais do boxe na academia (PunchUp, "Registrar boxe na academia"). */
 @Schema({ _id: false })
 export class GymBoxingDetails {
@@ -26,8 +30,8 @@ export class GymBoxingDetails {
   moreIntense: boolean;
 
   /** "Sentiu progresso?" (null = não respondeu). */
-  @Prop({ type: Boolean, default: null })
-  progress: boolean | null;
+  @Prop({ type: String, enum: [...GYM_PROGRESS, null], default: null })
+  progress: GymProgress | null;
 
   @Prop({ trim: true, maxlength: 500 })
   notes?: string;

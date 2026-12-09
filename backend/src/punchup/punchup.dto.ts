@@ -20,7 +20,12 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { GYM_BOXING_KINDS, GymBoxingKind } from '../program/activity.schema';
+import {
+  GYM_BOXING_KINDS,
+  GYM_PROGRESS,
+  GymBoxingKind,
+  GymProgress,
+} from '../program/activity.schema';
 import {
   PUNCHUP_EQUIPMENT,
   PUNCHUP_LEVELS,
@@ -153,10 +158,11 @@ export class GymBoxingDto {
   @IsBoolean()
   moreIntense?: boolean;
 
+  /** "yes" | "some" | "no" (true/false ainda valem: sim/não). */
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
-  @IsBoolean()
-  progress?: boolean | null;
+  @IsIn([...GYM_PROGRESS, true, false])
+  progress?: GymProgress | boolean | null;
 
   @IsOptional()
   @IsString()

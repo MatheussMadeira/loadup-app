@@ -617,7 +617,7 @@ Módulo de boxe em casa. Regra em `PunchupService` ([punchup.service.ts](../back
 
 | função | REST | códigos próprios |
 |---|---|---|
-| `getPunchupContent` | `GET /punchup/content`: sessões (com ajustes e estimativas completa/curta), modelos, glossário, conquistas, níveis, regras de XP | |
+| `getPunchupContent` | `GET /punchup/content`: sessões (com ajustes, `shortBlocks` da versão curta e estimativas completa/curta), modelos, glossário, conquistas, níveis, regras de XP | |
 | `getPunchupProgress` | `GET /punchup/progress`: nível, XP total e do nível, meta, prova liberada e o que falta, próxima sessão, trilha (estados `done`, `next`, `available`, `locked`), conquistas com progresso, semana de boxe, configurações. Cria o progresso no primeiro acesso (Iniciante) | |
 | `getPunchupPrecheck` | `GET /punchup/precheck?slug=&short=`: `{ warnings[], suggestShort }` (avisos `boxing_days_over_4`, `heavy_legs_tomorrow`, `punchup_twice_today`) | `PUNCHUP_SESSION_NOT_FOUND` (404) |
 | `updatePunchupSettings` | `PATCH /punchup/settings`: `level` (recomeça o XP do nível), `voice`, `voiceEverySec` (10/7/4), `bellVolume`, `stance`, `equipment`, `weeklyBoxingTarget` (1–7), `onboardingDone`, `heavyLegWorkoutIds` | |
@@ -625,7 +625,7 @@ Módulo de boxe em casa. Regra em `PunchupService` ([punchup.service.ts](../back
 | `startPunchupSession` | `POST /punchup/sessions` `{ clientId, slug, short?, equipment?, date?, startedAt? }`. Idempotente por `clientId` | `PUNCHUP_SESSION_NOT_FOUND` (404), `INVALID_DATE` (400, até 3 dias atrás) |
 | `reportPunchupPain` | `POST /punchup/sessions/:clientId/pain` `{ outcome: stopped \| discomfort, at?, note? }` | `PUNCHUP_SESSION_NOT_FOUND` (404) |
 | `completePunchupSession` | `POST /punchup/sessions/:clientId/complete`: escolha da sessão + `workSec`, `durationSec`, `shadowRoundsDone`, feedback (`completedAll`, `breath`, `technique`, `effort`, `note`) e `pain?`. Cria a sessão se o início não chegou. Devolve `{ session, xp, testPassed, levelUp, newAchievements, progress }`. Idempotente | `INVALID_DATE` (400) |
-| `logGymBoxing` | `POST /punchup/gym` `{ date?, durationMin?, activities?, moreIntense?, progress?, notes? }`: um por dia, o último vale | `INVALID_DATE` (400) |
+| `logGymBoxing` | `POST /punchup/gym` `{ date?, durationMin?, activities?, moreIntense?, progress?: "yes"|"some"|"no", notes? }`: um por dia, o último vale | `INVALID_DATE` (400) |
 | `upsertRoundTemplate` / `deleteRoundTemplate` | `PUT` / `DELETE /punchup/round-templates/:templateId` (editor do app) | `INVALID_ROUND_TEMPLATE`, `INVALID_TEMPLATE_ID` (400), `ROUND_TEMPLATE_IN_USE` (400), `ROUND_TEMPLATE_NOT_FOUND` (404) |
 | `updatePunchupSession` | `PATCH /punchup/content/sessions/:slug` `{ title?, theme?, blocks?, short?, coachNote?, reset? }` | `INVALID_PUNCHUP_SESSION` (400) |
 | `setGlossaryVideo` | `PUT /punchup/glossary/:itemId/video` `{ url }` (só YouTube; vazio tira) | `INVALID_VIDEO_URL` (400), `GLOSSARY_ITEM_NOT_FOUND` (404) |

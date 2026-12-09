@@ -580,7 +580,11 @@ const PUNCHUP_TOOLS: McpTool[] = [
         description: 'technique, pads (manopla), bag (saco), sparring, conditioning.',
       },
       moreIntense: { type: 'boolean' },
-      progress: { type: 'boolean', description: 'Sentiu progresso?' },
+      progress: {
+        type: 'string',
+        enum: ['yes', 'some', 'no'],
+        description: 'Sentiu progresso? yes (sim), some (um pouco), no (não).',
+      },
       notes: { type: 'string', maxLength: 500 },
     }),
     annotations: write('Registrar boxe na academia', false, true),
