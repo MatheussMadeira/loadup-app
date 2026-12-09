@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { PunchupSessionContent, SessionBlock } from "@/types/punchup";
 
 import { comboSpeech, comboText, parseCombo } from "./combo";
-import { applyTemplateToRounds, checklistWorkSec, EDITOR_PRESETS, editorTemplateId, estimateXp, gymXp, itemSeconds, resolveBlocks } from "./plan";
+import { buildTimeline, elapsedSec } from "./engine";
+import { applyTemplateToRounds, checklistWorkSec, EDITOR_PRESETS, editorTemplateId, estimateXp, gymXp, itemSeconds, resolveBlocks, templateMap } from "./plan";
 import {
   completeLap,
   completionPayload,
@@ -11,8 +12,12 @@ import {
   finishBlock,
   newRun,
   pauseRun,
+  plannedRounds,
   resumeRun,
   skipNextBlock,
+  skippedIn,
+  skipRestOfBlock,
+  skipRound,
   startNextBlock,
   toggleItem,
 } from "./run";
@@ -176,5 +181,73 @@ describe("treino em andamento", () => {
       pain: { outcome: "stopped" },
       date: "2026-12-09",
     });
+  });
+});
+
+describe("pular round e bloco", () => {
+  const tpl = templateMap([
+    { id: "r1", name: "1:00", segments: [{ type: "combo", durationSec: 60, intensity: 2 }], restBetweenRoundsSec: 30 },
+  ]);
+  const ropeRounds: SessionBlock = {
+    kind: "rope",
+    title: "Corda",
+    rounds: [1, 2, 3, 4].map((n) => ({ title: `Corda ${n}`, cues: "", templateId: "r1" })),
+  };
+  const shadow: SessionBlock = {
+    kind: "shadow",
+    title: "Shadow",
+    rounds: [1, 2].map((n) => ({ title: `Sombra ${n}`, cues: "", templateId: "r1" })),
+  };
+  const list = [warmup, ropeRounds, shadow];
+  // Corda: preparar 0–5 · r1 5–65 · desc 65–95 · r2 95–155 · desc 155–185 · r3 185–245 · desc 245–275 · r4 275–335.
+  const timeline = buildTimeline(ropeRounds, tpl);
+  const inRope = () => startNextBlock(finishBlock(newRun(base, list, 0), list, { workSec: 0, shadowRounds: 0 }, 0), list, 0);
+
+  it("pular o próximo round no descanso: registra e segue no descanso seguinte", () => {
+    const run = inRope();
+    const now = 70_000; // descanso antes do round 2, faltam 25 s
+    const skipped = skipRound(run, ropeRounds, timeline, 1, now);
+    expect(skipped.skippedRounds).toEqual([{ blockIndex: 1, kind: "rope", round: 1, title: "Corda 2" }]);
+    expect(elapsedSec(skipped.clock!, now)).toBeCloseTo(160);
+    // De novo no mesmo round não repete.
+    expect(skipRound(skipped, ropeRounds, timeline, 1, now).skippedRounds).toHaveLength(1);
+    expect(skippedIn(skipped, 1)).toEqual([1]);
+  });
+
+  it("pular este round na pausa: continua pausado até a página retomar", () => {
+    const paused = pauseRun(inRope(), 120_000); // meio do round 2
+    const skipped = skipRound(paused, ropeRounds, timeline, 1, 130_000);
+    expect(skipped.clock?.pausedAt).toBe(120_000);
+    expect(elapsedSec(resumeRun(skipped, 130_000).clock!, 130_000)).toBeCloseTo(155);
+  });
+
+  it("pular para o próximo bloco: 3 de 4 rounds de corda, trabalho só do feito", () => {
+    const run = inRope();
+    const next = skipRestOfBlock(run, list, timeline, 260_000); // descanso antes do round 4
+    expect(next).toMatchObject({ stage: "transition", blockIndex: 1, workSecDone: 180, roundsDone: 3, shadowRoundsDone: 0 });
+    expect(next.skippedRounds).toEqual([{ blockIndex: 1, kind: "rope", round: 3, title: "Corda 4" }]);
+  });
+
+  it("pular o bloco de rounds na troca registra todos os rounds dele", () => {
+    const t = finishBlock(newRun(base, list, 0), list, { workSec: 0, shadowRounds: 0 }, 10);
+    const skipped = skipNextBlock(t, list, 20);
+    expect(skippedIn(skipped, 1)).toEqual([0, 1, 2, 3]);
+    expect(plannedRounds(list)).toBe(6);
+  });
+
+  it("payload: rounds pulados, sem 'completei', e encerrou antes só quando encerrou", () => {
+    const run = skipRestOfBlock(inRope(), list, timeline, 260_000);
+    const payload = completionPayload(run, { completedAll: true, breath: 7, technique: 7, effort: 7, note: "" });
+    expect(payload).toMatchObject({ completedAll: false, endedEarly: false, workSec: 180 });
+    expect(payload.skippedRounds).toHaveLength(1);
+    const clean = completionPayload(newRun(base, list, 0), { completedAll: true, breath: 7, technique: 7, effort: 7, note: "" });
+    expect(clean.skippedRounds).toBeUndefined();
+    expect(clean).toMatchObject({ completedAll: true, endedEarly: false });
+  });
+
+  it("XP estimado: round pulado mantém a base cheia; encerrar antes cai para o parcial", () => {
+    const rules = { sessionBase: { beginner: 80, intermediate: 100, advanced: 120 }, perWorkMinute: 2, partialFactor: 0.5, shortFactor: 0.6 };
+    expect(estimateXp(rules as never, { level: "beginner", workSec: 600, completedAll: false, partial: false, short: false })).toBe(100);
+    expect(estimateXp(rules as never, { level: "beginner", workSec: 600, completedAll: false, partial: true, short: false })).toBe(60);
   });
 });

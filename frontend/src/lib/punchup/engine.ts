@@ -46,7 +46,8 @@ export interface Timeline {
   steps: EngineStep[];
   totalSec: number;
   /** Segmentos de cada round, para a barra de segmentos. */
-  rounds: Array<{ startSec: number; endSec: number; segments: RoundSegment[] }>;
+  /** roundIndex: posição do round no bloco (um modelo que falta não entra). */
+  rounds: Array<{ roundIndex: number; startSec: number; endSec: number; segments: RoundSegment[] }>;
 }
 
 export interface TimelineOptions {
@@ -91,7 +92,7 @@ export function buildTimeline(block: SessionBlock, templates: TemplateMap, optio
     if (!template) return;
     const roundStart = t;
     const roundEnd = roundStart + template.segments.reduce((s, seg) => s + seg.durationSec, 0);
-    rounds.push({ startSec: roundStart, endSec: roundEnd, segments: template.segments });
+    rounds.push({ roundIndex, startSec: roundStart, endSec: roundEnd, segments: template.segments });
     const calls = callsForRound(round, template.segments, roundStart, block.kind, callContext, roundIndex);
     template.segments.forEach((segment, segIndex) => {
       steps.push({
@@ -289,18 +290,42 @@ export function eventsToPlay(events: EngineEvent[], gapSec: number): EngineEvent
   return [...(last ? [last] : []), ...(done ? [done] : [])];
 }
 
-/** Trabalho feito até t (segmentos que não são descanso). */
-export function workSecAt(timeline: Timeline, t: number): number {
+/** Trabalho feito até t (segmentos que não são descanso), sem os rounds pulados. */
+export function workSecAt(timeline: Timeline, t: number, skipped: readonly number[] = []): number {
   let work = 0;
   for (const step of timeline.steps) {
     if (step.kind !== "segment" || step.segment?.type === "rest") continue;
+    if (skipped.includes(step.roundIndex)) continue;
     work += Math.max(0, Math.min(step.endSec, t) - step.startSec);
   }
   return Math.floor(work);
 }
 
-export function roundsDoneAt(timeline: Timeline, t: number): number {
-  return timeline.rounds.filter((r) => r.endSec <= t).length;
+export function roundsDoneAt(timeline: Timeline, t: number, skipped: readonly number[] = []): number {
+  return timeline.rounds.filter((r) => r.endSec <= t && !skipped.includes(r.roundIndex)).length;
+}
+
+/** Round que "pular" atinge em t: o atual no round e no preparar, o próximo no descanso. */
+export function roundToSkip(timeline: Timeline, t: number): number | null {
+  if (t >= timeline.totalSec) return null;
+  const step = timeline.steps[stepIndexAt(timeline, t)];
+  return step ? step.roundIndex : null;
+}
+
+/**
+ * Para onde o relógio vai ao pular o round. No meio dele: o descanso depois
+ * dele (inteiro). No descanso antes dele: o descanso seguinte, com o mesmo
+ * tempo que faltava (não ganha descanso a mais). Último round: fim do bloco.
+ */
+export function skipRoundTarget(timeline: Timeline, roundIndex: number, t: number): number {
+  const round = timeline.rounds.find((r) => r.roundIndex === roundIndex);
+  if (!round) return t;
+  const step = timeline.steps[stepIndexAt(timeline, t)];
+  if (step && step.kind !== "segment" && step.roundIndex === roundIndex) {
+    const nextRest = timeline.steps.find((s) => s.kind === "rest" && s.roundIndex === roundIndex + 1);
+    if (nextRest) return Math.max(nextRest.startSec, nextRest.endSec - Math.max(0, step.endSec - t));
+  }
+  return Math.max(t, round.endSec);
 }
 
 // ─────────── Relógio (hora de início + pausas) ───────────
@@ -330,6 +355,12 @@ export function resumeClock(clock: EngineClock, now: number): EngineClock {
 /** Hora (epoch ms) em que o passo termina, com as pausas até agora. */
 export function stepEndAt(clock: EngineClock, step: Pick<EngineStep, "endSec">): number {
   return clock.startedAt + clock.pausedMs + step.endSec * 1000;
+}
+
+/** Leva o relógio para o segundo `target` do bloco (pausado continua pausado). */
+export function jumpClock(clock: EngineClock, target: number, now: number): EngineClock {
+  const t = elapsedSec(clock, now);
+  return { ...clock, startedAt: clock.startedAt - (target - t) * 1000 };
 }
 
 /** Pula para o fim do passo atual (ex.: "Pular descanso"). */

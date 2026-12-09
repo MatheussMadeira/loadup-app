@@ -331,6 +331,18 @@ export interface CompletePunchupPayload extends SessionChoice {
   effort: number;
   note?: string;
   pain?: PunchupPain;
+  /** Rounds pulados (corda ou shadow); o Coach e o treinador veem o padrão. */
+  skippedRounds?: PunchupSkippedRound[];
+  /** Encerrou antes do fim: só aí a base cai para o fator de parcial. */
+  endedEarly?: boolean;
+}
+
+export interface PunchupSkippedRound {
+  blockIndex: number;
+  kind: "rope" | "shadow";
+  /** Índice do round no bloco, a partir de 0. */
+  round: number;
+  title?: string;
 }
 
 export interface PunchupXp {

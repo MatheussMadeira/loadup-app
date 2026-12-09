@@ -90,10 +90,12 @@ export function checklistWorkSec(block: SessionBlock, lapsDone: number): number 
 /** XP estimado no aparelho (offline), com a mesma regra do backend. */
 export function estimateXp(
   rules: PunchupContent["xpRules"],
-  input: { level: PunchupLevel; workSec: number; completedAll: boolean; short: boolean },
+  input: { level: PunchupLevel; workSec: number; completedAll: boolean; short: boolean; partial?: boolean },
 ): number {
   const base = rules.sessionBase[input.level];
-  const factor = !input.completedAll ? rules.partialFactor : input.short ? rules.shortFactor : 1;
+  // Igual ao backend: round pulado não é parcial; o fator cai só para quem encerra antes.
+  const partial = input.partial ?? !input.completedAll;
+  const factor = partial ? rules.partialFactor : input.short ? rules.shortFactor : 1;
   const work = Math.floor(Math.max(0, input.workSec) / 60) * rules.perWorkMinute;
   return Math.round(base * factor) + work;
 }

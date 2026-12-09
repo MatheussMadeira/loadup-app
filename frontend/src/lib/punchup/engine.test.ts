@@ -7,9 +7,12 @@ import {
   elapsedSec,
   eventsBetween,
   eventsToPlay,
+  jumpClock,
   pauseClock,
   resumeClock,
   roundsDoneAt,
+  roundToSkip,
+  skipRoundTarget,
   skipStep,
   startClock,
   stepEndAt,
@@ -224,5 +227,53 @@ describe("trabalho e rounds", () => {
     const tabata = buildTimeline({ kind: "shadow", title: "T", rounds: [{ title: "a", cues: "", templateId: "tabata" }] }, templates, 0);
     expect(workSecAt(tabata, 30)).toBe(20);
     expect(viewAt(tabata, 25).phase).toBe("rest");
+  });
+});
+
+describe("pular round", () => {
+  const three: SessionBlock = {
+    kind: "shadow",
+    title: "Shadow",
+    rounds: [1, 2, 3].map((n) => ({ title: `R${n}`, cues: "", templateId: "r2-combo" })),
+  };
+  // Preparar 0–5 · r1 5–125 · descanso 125–185 · r2 185–305 · descanso 305–365 · r3 365–485.
+  const t3 = buildTimeline(three, templates);
+
+  it("o round atingido: o atual no round e no preparar, o próximo no descanso", () => {
+    expect(t3.rounds.map((r) => r.roundIndex)).toEqual([0, 1, 2]);
+    expect(roundToSkip(t3, 2)).toBe(0);
+    expect(roundToSkip(t3, 60)).toBe(0);
+    expect(roundToSkip(t3, 130)).toBe(1);
+    expect(roundToSkip(t3, 200)).toBe(1);
+    expect(roundToSkip(t3, 490)).toBeNull();
+  });
+
+  it("no descanso: vai para o descanso seguinte com o mesmo tempo que faltava", () => {
+    expect(skipRoundTarget(t3, 1, 150)).toBe(330);
+    expect(viewAt(t3, 330)).toMatchObject({ phase: "rest", clockSec: 35 });
+  });
+
+  it("no meio do round: o descanso depois dele, inteiro; último round: fim do bloco", () => {
+    expect(skipRoundTarget(t3, 1, 200)).toBe(305);
+    expect(skipRoundTarget(t3, 2, 330)).toBe(485);
+    expect(skipRoundTarget(t3, 2, 400)).toBe(485);
+  });
+
+  it("round pulado não soma trabalho nem conta como feito", () => {
+    expect(workSecAt(t3, 485)).toBe(360);
+    expect(workSecAt(t3, 485, [1])).toBe(240);
+    // Pulado no meio: os 15 s feitos dele também saem.
+    expect(workSecAt(t3, 200, [1])).toBe(120);
+    expect(roundsDoneAt(t3, 485, [1])).toBe(2);
+  });
+
+  it("o relógio salta para o segundo pedido; pausado continua pausado", () => {
+    const clock = startClock(0);
+    expect(elapsedSec(jumpClock(clock, 330, 150_000), 150_000)).toBeCloseTo(330);
+    const paused = pauseClock(clock, 200_000);
+    const jumped = jumpClock(paused, 305, 260_000);
+    expect(jumped.pausedAt).toBe(200_000);
+    expect(elapsedSec(jumped, 260_000)).toBeCloseTo(305);
+    expect(elapsedSec(resumeClock(jumped, 270_000), 271_000)).toBeCloseTo(306);
   });
 });
