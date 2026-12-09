@@ -1,5 +1,6 @@
 import type { RoundSegment, SessionBlock } from "@/types/punchup";
 
+import { CallContext, callsForRound, RoundCall } from "./calls";
 import type { TemplateMap } from "./plan";
 
 /**
@@ -9,7 +10,8 @@ import type { TemplateMap } from "./plan";
  * volta recupera o atraso e só o último aviso toca.
  *
  * Tudo aqui é puro (sem relógio, sem áudio): a tela chama `viewAt` e
- * `eventsBetween` a cada quadro com o tempo decorrido.
+ * `eventsBetween` a cada quadro com o tempo decorrido. As chamadas da voz
+ * (P4) são montadas uma vez, com semente, em `buildTimeline` (calls.ts).
  */
 
 export const PREPARE_SEC = 5;
@@ -34,8 +36,10 @@ export interface EngineStep {
   segIndex: number;
   segCount: number;
   segment: RoundSegment | null;
-  /** Combos do segmento (os do modelo ou, sem eles, os do round). */
+  /** Combos do round (prévia no preparar e no descanso). */
   combos: string[];
+  /** Chamadas do segmento, com hora marcada (vazio fora dos segmentos). */
+  calls: RoundCall[];
 }
 
 export interface Timeline {
@@ -45,8 +49,19 @@ export interface Timeline {
   rounds: Array<{ startSec: number; endSec: number; segments: RoundSegment[] }>;
 }
 
+export interface TimelineOptions {
+  prepareSec?: number;
+  /** Biblioteca, nível, cadência e semente das chamadas. Sem isso: só os combos do round, a cada 7 s. */
+  calls?: CallContext;
+}
+
+const FALLBACK_CALLS: CallContext = { level: "intermediate", cadence: { minSec: 7, maxSec: 7 }, seed: "punchup" };
+
 /** Linha do tempo de um bloco de rounds (corda ou shadow): preparar, rounds e descansos. */
-export function buildTimeline(block: SessionBlock, templates: TemplateMap, prepareSec = PREPARE_SEC): Timeline {
+export function buildTimeline(block: SessionBlock, templates: TemplateMap, options: TimelineOptions | number = {}): Timeline {
+  const opts = typeof options === "number" ? { prepareSec: options } : options;
+  const prepareSec = opts.prepareSec ?? PREPARE_SEC;
+  const callContext = opts.calls ?? FALLBACK_CALLS;
   const steps: EngineStep[] = [];
   const rounds: Timeline["rounds"] = [];
   const specs = block.rounds ?? [];
@@ -67,6 +82,7 @@ export function buildTimeline(block: SessionBlock, templates: TemplateMap, prepa
       segCount: 0,
       segment: null,
       combos: firstRound.combos ?? [],
+      calls: [],
     });
     t = prepareSec;
   }
@@ -76,6 +92,7 @@ export function buildTimeline(block: SessionBlock, templates: TemplateMap, prepa
     const roundStart = t;
     const roundEnd = roundStart + template.segments.reduce((s, seg) => s + seg.durationSec, 0);
     rounds.push({ startSec: roundStart, endSec: roundEnd, segments: template.segments });
+    const calls = callsForRound(round, template.segments, roundStart, block.kind, callContext, roundIndex);
     template.segments.forEach((segment, segIndex) => {
       steps.push({
         kind: "segment",
@@ -90,7 +107,8 @@ export function buildTimeline(block: SessionBlock, templates: TemplateMap, prepa
         segIndex,
         segCount: template.segments.length,
         segment,
-        combos: segment.type === "combo" ? (segment.combos ?? round.combos ?? []) : [],
+        combos: round.combos ?? [],
+        calls: calls[segIndex] ?? [],
       });
       t += segment.durationSec;
     });
@@ -110,6 +128,7 @@ export function buildTimeline(block: SessionBlock, templates: TemplateMap, prepa
         segCount: 0,
         segment: null,
         combos: next.combos ?? [],
+        calls: [],
       });
       t += template.restBetweenRoundsSec;
     }
@@ -129,7 +148,9 @@ export interface EngineView {
   /** Segundos que faltam no passo (segmento). */
   stepRemainingSec: number;
   last10: boolean;
-  /** Combo da vez e quando a voz chama o próximo. */
+  /** Chamada da vez (antes da primeira do segmento: a primeira, como prévia). */
+  call: RoundCall | null;
+  /** Combo da chamada da vez (combo ou defesa) e quando a voz chama a próxima. */
   combo: string | null;
   nextComboInSec: number | null;
   /** Posição do marcador "agora" no round (0–1). */
@@ -142,7 +163,7 @@ export function stepIndexAt(timeline: Timeline, t: number): number {
   return steps.length;
 }
 
-export function viewAt(timeline: Timeline, t: number, voiceEverySec: number): EngineView {
+export function viewAt(timeline: Timeline, t: number): EngineView {
   const stepIndex = stepIndexAt(timeline, Math.max(0, t));
   const step = timeline.steps[stepIndex] ?? null;
   if (!step) {
@@ -154,6 +175,7 @@ export function viewAt(timeline: Timeline, t: number, voiceEverySec: number): En
       clockSec: 0,
       stepRemainingSec: 0,
       last10: false,
+      call: null,
       combo: null,
       nextComboInSec: null,
       roundProgress: 1,
@@ -170,6 +192,7 @@ export function viewAt(timeline: Timeline, t: number, voiceEverySec: number): En
       clockSec: stepRemainingSec,
       stepRemainingSec,
       last10: false,
+      call: null,
       combo: null,
       nextComboInSec: null,
       roundProgress: 0,
@@ -178,15 +201,18 @@ export function viewAt(timeline: Timeline, t: number, voiceEverySec: number): En
   const roundRemaining = Math.ceil(step.roundEndSec - time - 1e-9);
   const roundLen = step.roundEndSec - step.roundStartSec;
   const type = step.segment?.type;
-  let combo: string | null = null;
-  let nextComboInSec: number | null = null;
-  if (step.combos.length) {
-    const tIn = time - step.startSec;
-    const k = Math.floor(tIn / voiceEverySec);
-    combo = step.combos[k % step.combos.length];
-    const nextAt = step.startSec + (k + 1) * voiceEverySec;
-    nextComboInSec = nextAt < step.endSec ? Math.ceil(nextAt - time - 1e-9) : null;
+  let call: RoundCall | null = null;
+  let next: RoundCall | null = null;
+  for (const c of step.calls) {
+    if (c.atSec <= time) call = c;
+    else {
+      next = c;
+      break;
+    }
   }
+  if (!call && step.calls.length) call = step.calls[0];
+  const repeats = next && call && next.kind === call.kind && (next.kind === "combo" || next.kind === "defense" || next.kind === "drill");
+  const nextComboInSec = repeats && call!.atSec <= time ? Math.ceil(next!.atSec - time - 1e-9) : null;
   return {
     done: false,
     stepIndex,
@@ -195,7 +221,8 @@ export function viewAt(timeline: Timeline, t: number, voiceEverySec: number): En
     clockSec: roundRemaining,
     stepRemainingSec,
     last10: roundLen >= LAST10_MIN_ROUND_SEC && roundRemaining <= 10,
-    combo,
+    call,
+    combo: call?.combo ?? null,
     nextComboInSec,
     roundProgress: roundLen > 0 ? Math.min(1, (time - step.roundStartSec) / roundLen) : 0,
   };
@@ -207,12 +234,14 @@ export interface EngineEvent {
   type: EngineEventType;
   atSec: number;
   combo?: string;
+  /** Chamada da voz (evento "combo"). */
+  call?: RoundCall;
   /** Bipe da contagem: 3, 2 ou 1. */
   n?: number;
 }
 
 /** Avisos com hora em (from, to]: sinos, troca de segmento, 10 s finais, bipes, combos, fim do bloco. */
-export function eventsBetween(timeline: Timeline, from: number, to: number, voiceEverySec: number): EngineEvent[] {
+export function eventsBetween(timeline: Timeline, from: number, to: number): EngineEvent[] {
   if (to <= from) return [];
   const out: EngineEvent[] = [];
   const within = (at: number) => at > from && at <= to;
@@ -227,10 +256,8 @@ export function eventsBetween(timeline: Timeline, from: number, to: number, voic
     if (step.startSec > to) break;
     if (step.kind === "segment") {
       if (within(step.startSec)) out.push({ type: step.segIndex === 0 ? "bell" : "segment", atSec: step.startSec });
-      if (step.combos.length) {
-        for (let k = 0, at = step.startSec; at < step.endSec; k++, at = step.startSec + k * voiceEverySec) {
-          if (within(at)) out.push({ type: "combo", atSec: at, combo: step.combos[k % step.combos.length] });
-        }
+      for (const call of step.calls) {
+        if (within(call.atSec)) out.push({ type: "combo", atSec: call.atSec, combo: call.combo, call });
       }
     } else {
       if (step.kind === "rest" && within(step.startSec)) out.push({ type: "bell3", atSec: step.startSec });

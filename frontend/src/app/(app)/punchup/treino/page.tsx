@@ -26,6 +26,7 @@ import {
   startNextBlock,
   toggleItem,
 } from "@/lib/punchup/run";
+import { CallContext, effectiveCadence } from "@/lib/punchup/calls";
 import { createWakeLock } from "@/lib/punchup/wakeLock";
 import { tokenStorage } from "@/lib/tokenStorage";
 import type { PunchupPain } from "@/types/punchup";
@@ -35,7 +36,7 @@ import { FinishForm, FinishResult, FinishXp } from "./Finish";
 import { PainScreen, PausedScreen, TransitionScreen } from "./Overlays";
 import { RoundRunner } from "./RoundRunner";
 
-const DEFAULT_SETTINGS = { voice: true, voiceEverySec: 7 as const, bellVolume: 0.8 };
+const DEFAULT_SETTINGS = { voice: true, bellVolume: 0.8, cadenceMinSec: null as number | null, cadenceMaxSec: null as number | null };
 
 /**
  * Treino do PunchUp: blocos em sequência (itens ou rounds), troca de bloco,
@@ -81,6 +82,23 @@ export default function PunchupWorkoutPage() {
   const block = run ? blocks[run.blockIndex] : undefined;
   const timeline = useMemo(() => (block && isRoundBlock(block) ? buildTimeline(block, templates) : null), [block, templates]);
   const settings = progress.data?.settings ?? DEFAULT_SETTINGS;
+  // Chamadas da voz (P4): biblioteca do nível da sessão, cadência e semente por sessão e bloco.
+  const runClientId = run?.clientId;
+  const runBlockIndex = run?.blockIndex;
+  const runLevel = run?.level;
+  const { cadenceMinSec, cadenceMaxSec } = settings;
+  const callContext = useMemo<CallContext | null>(
+    () =>
+      runClientId && runLevel && runBlockIndex !== undefined
+        ? {
+            library: content.data?.library,
+            level: runLevel,
+            cadence: effectiveCadence(runLevel, content.data?.cadence, { cadenceMinSec, cadenceMaxSec }),
+            seed: `${runClientId}:${runBlockIndex}`,
+          }
+        : null,
+    [runClientId, runBlockIndex, runLevel, content.data, cadenceMinSec, cadenceMaxSec],
+  );
 
   // Tela acesa enquanto há treino; solta no fim.
   const training = !!run && run.stage !== "finish";
@@ -224,6 +242,7 @@ export default function PunchupWorkoutPage() {
           block={block}
           templates={templates}
           settings={settings}
+          calls={callContext!}
           online={online}
           wakeLockActive={wakeActive}
           onPause={() => setRun(pauseRun(r, Date.now()))}

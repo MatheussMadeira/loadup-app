@@ -6,6 +6,7 @@ import styled, { css } from "styled-components";
 import { Chip, WarnIcon, formatClock } from "@/components/punchup/ui";
 import { ComboChips, SegmentBar } from "@/components/punchup/visuals";
 import { getPunchupAudio } from "@/lib/punchup/audio";
+import type { CallContext } from "@/lib/punchup/calls";
 import {
   buildTimeline,
   elapsedSec,
@@ -23,7 +24,14 @@ import { getPunchupVoice } from "@/lib/punchup/voice";
 import type { PunchupSettings, RoundSegment, SessionBlock } from "@/types/punchup";
 
 const PHASE_LABEL = { prepare: "Prepare-se", work: "Trabalho", burst: "Explosão", rest: "Descanso" } as const;
-const SEGMENT_LABEL = { free: "Livre", combo: "Combo", burst: "Explosão", rest: "Descanso" } as const;
+const SEGMENT_LABEL = {
+  free: "Livre",
+  combo: "Combo",
+  footwork: "Footwork",
+  defense: "Defesa",
+  burst: "Explosão",
+  rest: "Descanso",
+} as const;
 /** Linha embaixo do nome da fase: o que fazer agora e o que vem depois. */
 function phaseSubtitle(view: EngineView, segments?: RoundSegment[]): string {
   const step = view.step;
@@ -45,7 +53,9 @@ interface Props {
   run: PunchupRun;
   block: SessionBlock;
   templates: TemplateMap;
-  settings: Pick<PunchupSettings, "voice" | "voiceEverySec" | "bellVolume">;
+  settings: Pick<PunchupSettings, "voice" | "bellVolume">;
+  /** Biblioteca, nível, cadência e semente das chamadas (P4). */
+  calls: CallContext;
   online: boolean;
   wakeLockActive: boolean;
   onPause: () => void;
@@ -58,9 +68,8 @@ interface Props {
  * hora, calcula a fase pelo endAt e toca os avisos do intervalo; depois de
  * um salto (tela apagada), só o último. Todo som tem equivalente visual.
  */
-export function RoundRunner({ run, block, templates, settings, online, wakeLockActive, onPause, onChangeClock, onBlockDone }: Props) {
-  const timeline = useMemo(() => buildTimeline(block, templates), [block, templates]);
-  const every = settings.voiceEverySec ?? 7;
+export function RoundRunner({ run, block, templates, settings, calls, online, wakeLockActive, onPause, onChangeClock, onBlockDone }: Props) {
+  const timeline = useMemo(() => buildTimeline(block, templates, { calls }), [block, templates, calls]);
   const clock = run.clock!;
   const [now, setNow] = useState(() => Date.now());
   const [audioStatus, setAudioStatus] = useState(() => getPunchupAudio().status());
@@ -79,7 +88,7 @@ export function RoundRunner({ run, block, templates, settings, online, wakeLockA
   }, [audio]);
 
   const t = elapsedSec(clock, now);
-  const view = viewAt(timeline, t, every);
+  const view = viewAt(timeline, t);
 
   const tick = useCallback(() => {
     const current = Date.now();
@@ -88,10 +97,10 @@ export function RoundRunner({ run, block, templates, settings, online, wakeLockA
     const time = elapsedSec(clock, current);
     const from = prevT.current ?? time;
     prevT.current = time;
-    const events = eventsToPlay(eventsBetween(timeline, from, time, every), time - from);
+    const events = eventsToPlay(eventsBetween(timeline, from, time), time - from);
     for (const e of events) {
       if (e.type === "combo") {
-        if (settings.voice && e.combo) voice.sayCombo(e.combo);
+        if (settings.voice && e.call) voice.sayCall(e.call.speech);
         continue;
       }
       if (e.type === "blockDone") {
@@ -108,7 +117,7 @@ export function RoundRunner({ run, block, templates, settings, online, wakeLockA
       if (e.type === "segment") setFlash({ text: "Troca de segmento · bipe duplo agudo", until: current + FLASH_MS });
       if (e.type === "bell") setFlash({ text: "Sino · round valendo", until: current + FLASH_MS });
     }
-  }, [audio, voice, clock, timeline, every, settings.voice, onBlockDone, block.kind]);
+  }, [audio, voice, clock, timeline, settings.voice, onBlockDone, block.kind]);
 
   useEffect(() => {
     tick();
@@ -181,7 +190,7 @@ export function RoundRunner({ run, block, templates, settings, online, wakeLockA
 
       {roundSegments && <SegmentBar segments={roundSegments} progress={view.roundProgress} ink={view.phase === "burst" ? "#FFFFFF" : "var(--lu-text)"} />}
 
-      <Body view={view} every={every} voiceOn={settings.voice} nextRoundSegments={nextRoundSegments} />
+      <Body view={view} voiceOn={settings.voice} nextRoundSegments={nextRoundSegments} />
 
       <div className="chips">
         {view.phase === "prepare" && (
@@ -212,7 +221,7 @@ export function RoundRunner({ run, block, templates, settings, online, wakeLockA
   );
 }
 
-function Body({ view, every, voiceOn, nextRoundSegments }: { view: EngineView; every: number; voiceOn: boolean; nextRoundSegments?: RoundSegment[] }) {
+function Body({ view, voiceOn, nextRoundSegments }: { view: EngineView; voiceOn: boolean; nextRoundSegments?: RoundSegment[] }) {
   const step = view.step;
   if (!step) return null;
   if (step.kind === "rest" || step.kind === "prepare") {
@@ -233,10 +242,20 @@ function Body({ view, every, voiceOn, nextRoundSegments }: { view: EngineView; e
       </NextCard>
     );
   }
+  const call = view.call;
+  if (call?.kind === "drill") {
+    return (
+      <ComboArea>
+        <span className="mono">Footwork</span>
+        <p className="drill">{call.title}</p>
+        {call.detail && <p className="detail">{call.detail}</p>}
+      </ComboArea>
+    );
+  }
   if (view.combo) {
     return (
       <ComboArea>
-        <span className="mono">Combo chamado</span>
+        <span className="mono">{call?.kind === "defense" ? "Defesa e contra" : "Combo chamado"}</span>
         <ComboChips combo={view.combo} size="lg" inverted={view.phase === "burst"} />
         {view.nextComboInSec !== null && (
           <span className="mono">
@@ -248,6 +267,7 @@ function Body({ view, every, voiceOn, nextRoundSegments }: { view: EngineView; e
   }
   return (
     <ComboArea>
+      {call?.title && call.kind !== "burst" && <p className="drill">{call.title}</p>}
       <p className="cues">{view.phase === "burst" ? "Socos rápidos, tudo que tiver" : step.cues}</p>
       <span className="mono">Ritmo {step.segment?.intensity === 3 ? "forte" : step.segment?.intensity === 2 ? "moderado" : "leve"}</span>
     </ComboArea>
@@ -398,6 +418,22 @@ const ComboArea = styled.div`
     font-size: 20px;
     font-weight: 600;
     line-height: 1.3;
+  }
+  .drill {
+    margin: 0;
+    font-family: var(--lu-font-display);
+    font-weight: 800;
+    font-style: italic;
+    font-size: 44px;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+  .detail {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.35;
+    opacity: 0.85;
+    max-width: 30ch;
   }
 `;
 

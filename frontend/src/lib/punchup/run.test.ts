@@ -117,9 +117,9 @@ describe("combos", () => {
       { kind: "punch", label: "3", body: true },
     ]);
     expect(parseCombo("slip-2")[0]).toEqual({ kind: "defense", label: "SLIP", body: false });
-    expect(comboSpeech("1-2-3b")).toBe("um, dois, três no corpo");
-    expect(comboSpeech("slip-2")).toBe("slip, dois");
-    expect(comboText("roll-3")).toBe("roll, 3");
+    expect(comboSpeech("1-2-3b")).toBe("um-dois-três corpo");
+    expect(comboSpeech("slip-2")).toBe("esquiva, dois");
+    expect(comboText("roll-3")).toBe("pêndulo, 3");
   });
 });
 

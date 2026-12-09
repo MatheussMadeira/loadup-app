@@ -18,7 +18,8 @@ import type {
 } from "@/types/punchup";
 
 export const PUNCHUP_KEY = ["punchup"] as const;
-export const PUNCHUP_CONTENT_KEY = ["punchup", "content"] as const;
+/** "v2": o cache do formato da P2 (sem biblioteca) não é reaproveitado. */
+export const PUNCHUP_CONTENT_KEY = ["punchup", "content", "v2"] as const;
 export const PUNCHUP_PROGRESS_KEY = ["punchup", "progress"] as const;
 export const punchupPrecheckKey = (slug: string, short: boolean) => ["punchup", "precheck", slug, short] as const;
 

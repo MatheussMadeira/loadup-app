@@ -86,30 +86,36 @@ describe("buildTimeline", () => {
 
 describe("viewAt", () => {
   it("preparar: contagem de 5 s", () => {
-    const v = viewAt(timeline, 1.2, 7);
+    const v = viewAt(timeline, 1.2);
     expect(v).toMatchObject({ phase: "prepare", clockSec: 4 });
   });
 
-  it("trabalho: relógio do round e combo da vez com a voz a cada N s", () => {
-    const v = viewAt(timeline, 40, 7);
+  it("trabalho: relógio do round e a chamada da vez (sem biblioteca: os combos do round, a cada 7 s)", () => {
+    // Combo 35–125: chamadas em 35.6, 42.6, 49.6… alternando os dois combos do round.
+    const calls = timeline.steps[2].calls;
+    expect(calls.map((c) => c.atSec).slice(0, 3)).toEqual([35.6, 42.6, 49.6]);
+    const v = viewAt(timeline, 40);
     expect(v.phase).toBe("work");
     expect(v.clockSec).toBe(85);
-    expect(v.combo).toBe("1");
-    expect(v.nextComboInSec).toBe(2);
-    expect(viewAt(timeline, 43, 7).combo).toBe("1-1");
-    expect(viewAt(timeline, 50, 7).combo).toBe("1");
+    expect(v.combo).toBe(calls[0].combo);
+    expect(v.nextComboInSec).toBe(3);
+    expect(viewAt(timeline, 43).combo).toBe(calls[1].combo);
+    expect(calls[1].combo).not.toBe(calls[0].combo);
+    // Antes da primeira chamada: a primeira aparece como prévia.
+    expect(viewAt(timeline, 35.2).combo).toBe(calls[0].combo);
+    expect(viewAt(timeline, 35.2).nextComboInSec).toBeNull();
   });
 
   it("últimos 10 s do round e explosão", () => {
-    expect(viewAt(timeline, 116, 7).last10).toBe(true);
-    expect(viewAt(timeline, 114, 7).last10).toBe(false);
-    const burst = viewAt(timeline, 290, 7);
+    expect(viewAt(timeline, 116).last10).toBe(true);
+    expect(viewAt(timeline, 114).last10).toBe(false);
+    const burst = viewAt(timeline, 290);
     expect(burst.phase).toBe("burst");
     expect(burst.combo).toBeNull();
   });
 
   it("descanso mostra o próximo round", () => {
-    const v = viewAt(timeline, 130, 7);
+    const v = viewAt(timeline, 130);
     expect(v.phase).toBe("rest");
     expect(v.clockSec).toBe(55);
     expect(v.step?.roundTitle).toBe("Final");
@@ -117,19 +123,20 @@ describe("viewAt", () => {
   });
 
   it("fim do bloco", () => {
-    expect(viewAt(timeline, 305, 7).done).toBe(true);
+    expect(viewAt(timeline, 305).done).toBe(true);
   });
 });
 
 describe("eventsBetween", () => {
-  const types = (from: number, to: number) => eventsBetween(timeline, from, to, 7).map((e) => e.type);
+  const types = (from: number, to: number) => eventsBetween(timeline, from, to).map((e) => e.type);
 
   it("sino no início do round e bipes do preparar", () => {
     expect(types(0, 5)).toEqual(["beep", "beep", "beep", "bell"]);
   });
 
-  it("troca de segmento: bipe duplo e o primeiro combo", () => {
-    expect(types(34.9, 35.1)).toEqual(["segment", "combo"]);
+  it("troca de segmento: bipe duplo e, logo depois, o primeiro combo", () => {
+    expect(types(34.9, 35.1)).toEqual(["segment"]);
+    expect(types(35.1, 35.7)).toEqual(["combo"]);
   });
 
   it("10 s finais e os 3 sinos do fim do round", () => {
@@ -138,7 +145,7 @@ describe("eventsBetween", () => {
   });
 
   it("bipes 3-2-1 no fim do descanso", () => {
-    expect(eventsBetween(timeline, 181.5, 184.5, 7).map((e) => e.n)).toEqual([3, 2, 1]);
+    expect(eventsBetween(timeline, 181.5, 184.5).map((e) => e.n)).toEqual([3, 2, 1]);
   });
 
   it("fim do bloco", () => {
@@ -153,19 +160,19 @@ describe("eventsBetween", () => {
 
 describe("volta ao app (atraso)", () => {
   it("passada normal toca tudo", () => {
-    const events = eventsBetween(timeline, 34.9, 35.1, 7);
-    expect(eventsToPlay(events, 0.2)).toHaveLength(2);
+    const events = eventsBetween(timeline, 34.9, 35.7);
+    expect(eventsToPlay(events, 0.8)).toHaveLength(2);
   });
 
   it("depois de um salto, só o último aviso (sem combo atrasado)", () => {
     // Tela apagada do meio do round 1 até o descanso: perdeu combos, 10 s finais e o fim do round.
-    const events = eventsBetween(timeline, 60, 130, 7);
+    const events = eventsBetween(timeline, 60, 130);
     expect(events.length).toBeGreaterThan(3);
     expect(eventsToPlay(events, 70).map((e) => e.type)).toEqual(["bell3"]);
   });
 
   it("salto até depois do fim do bloco: último sino e fim do bloco", () => {
-    const events = eventsBetween(timeline, 200, 400, 7);
+    const events = eventsBetween(timeline, 200, 400);
     expect(eventsToPlay(events, 200).map((e) => e.type)).toEqual(["bell3", "blockDone"]);
   });
 
@@ -174,7 +181,7 @@ describe("volta ao app (atraso)", () => {
     // 200 s sem quadro nenhum (app em segundo plano): o tempo segue.
     const t = elapsedSec(clock, 1_000_000 + 200_000);
     expect(t).toBe(200);
-    expect(viewAt(timeline, t, 7)).toMatchObject({ phase: "work", stepIndex: 4 });
+    expect(viewAt(timeline, t)).toMatchObject({ phase: "work", stepIndex: 4 });
     expect(stepEndAt(clock, timeline.steps[4])).toBe(1_000_000 + 285_000);
   });
 });
@@ -216,6 +223,6 @@ describe("trabalho e rounds", () => {
   it("descanso do Tabata não é trabalho", () => {
     const tabata = buildTimeline({ kind: "shadow", title: "T", rounds: [{ title: "a", cues: "", templateId: "tabata" }] }, templates, 0);
     expect(workSecAt(tabata, 30)).toBe(20);
-    expect(viewAt(tabata, 25, 7).phase).toBe("rest");
+    expect(viewAt(tabata, 25).phase).toBe("rest");
   });
 });

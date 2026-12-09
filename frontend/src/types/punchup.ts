@@ -6,7 +6,8 @@
 export type PunchupLevel = "beginner" | "intermediate" | "advanced";
 export type PunchupEquipment = "rope" | "dumbbell";
 export type PunchupStance = "orthodox" | "southpaw";
-export type SegmentType = "free" | "combo" | "burst" | "rest";
+/** free = shadow livre; footwork = drill chamado pela voz; defense = defesa e contra (P4). */
+export type SegmentType = "free" | "combo" | "footwork" | "defense" | "burst" | "rest";
 export type BlockKind = "warmup" | "rope" | "shadow" | "circuit" | "cooldown";
 
 export interface RoundSegment {
@@ -30,6 +31,8 @@ export interface RoundSpec {
   cues: string;
   templateId: string;
   combos?: string[];
+  /** Tema da biblioteca (P4): peso no sorteio dos combos. */
+  themeId?: string;
 }
 
 export interface BlockItem {
@@ -111,10 +114,68 @@ export interface AchievementContent {
   homage?: string;
 }
 
+// ─────────── Biblioteca (P4) ───────────
+
+export type ComboTag = "jab" | "direto" | "cruzado" | "upper" | "corpo" | "defesa" | "angulo" | "volume";
+
+interface LibraryItemBase {
+  id: string;
+  level: PunchupLevel;
+  videoUrl: string;
+  videoSearch: string;
+  /** Desativado pelo treinador: o motor não sorteia. */
+  active: boolean;
+  custom: boolean;
+}
+
+export interface LibraryCombo extends LibraryItemBase {
+  combo: string;
+  note?: string;
+  tags: ComboTag[];
+}
+
+export interface FootworkDrill extends LibraryItemBase {
+  name: string;
+  speech: string;
+  description: string;
+  cues: string[];
+}
+
+export interface DefenseDrill extends LibraryItemBase {
+  name: string;
+  against: string;
+  counter: string;
+  description: string;
+  tags: ComboTag[];
+}
+
+export interface RoundTheme {
+  id: string;
+  level: PunchupLevel;
+  name: string;
+  focus: string;
+  tags: ComboTag[];
+}
+
+export interface PunchupLibrary {
+  combos: LibraryCombo[];
+  drills: FootworkDrill[];
+  defenses: DefenseDrill[];
+  themes: RoundTheme[];
+}
+
+export interface Cadence {
+  minSec: number;
+  maxSec: number;
+}
+
 export interface PunchupContent {
   sessions: PunchupSessionContent[];
   templates: RoundTemplate[];
   glossary: GlossaryEntry[];
+  /** P4. Pode faltar num cache antigo: o motor cai para os combos do round. */
+  library?: PunchupLibrary;
+  cadence?: Record<PunchupLevel, Cadence>;
   extraPunches: ExtraPunch[];
   achievements: AchievementContent[];
   levels: Array<{ level: PunchupLevel; label: string; xpTarget: number }>;
@@ -155,6 +216,9 @@ export interface PunchupSettings {
   weeklyBoxingTarget: number;
   onboardingDone: boolean;
   heavyLegWorkoutIds: string[];
+  /** Cadência escolhida (P4); null nos dois = a do nível. */
+  cadenceMinSec?: number | null;
+  cadenceMaxSec?: number | null;
 }
 
 export interface PunchupNext {

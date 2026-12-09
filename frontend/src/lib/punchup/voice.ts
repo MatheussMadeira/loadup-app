@@ -13,8 +13,14 @@ export interface PunchupVoice {
   hasPortuguese(): boolean;
   sayCombo(combo: string): void;
   say(text: string): void;
+  /** Chamada do round (P4): mais rápida, para caber na cadência. */
+  sayCall(text: string): void;
   cancel(): void;
 }
+
+/** Fala normal ("Bom treino") e chamada do round, mais rápida. */
+export const SPEECH_RATE = 1.15;
+export const CALL_RATE = 1.35;
 
 export function pickPortugueseVoice(voices: readonly SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
   return (
@@ -37,13 +43,13 @@ export function createPunchupVoice(
   Utterance: typeof SpeechSynthesisUtterance | null = browserUtterance(),
 ): PunchupVoice {
   const voice = () => (synth ? pickPortugueseVoice(synth.getVoices()) : null);
-  function say(text: string) {
+  function say(text: string, rate = SPEECH_RATE) {
     if (!synth || !Utterance) return;
     const u = new Utterance(text);
     u.lang = "pt-BR";
     const v = voice();
     if (v) u.voice = v;
-    u.rate = 1.15;
+    u.rate = rate;
     // O combo novo substitui o anterior que ainda não terminou.
     synth.cancel();
     synth.speak(u);
@@ -51,8 +57,9 @@ export function createPunchupVoice(
   return {
     available: () => !!synth && !!Utterance,
     hasPortuguese: () => !!voice(),
-    sayCombo: (combo) => say(comboSpeech(combo)),
-    say,
+    sayCombo: (combo) => say(comboSpeech(combo), CALL_RATE),
+    say: (text) => say(text),
+    sayCall: (text) => say(text, CALL_RATE),
     cancel: () => synth?.cancel(),
   };
 }

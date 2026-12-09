@@ -20,7 +20,8 @@ export type PunchupSettingsInput = Partial<PunchupSettings> & { level?: PunchupL
 
 export const punchupService = {
   getContent(): Promise<PunchupContent> {
-    return apiClient.get("/punchup/content");
+    // v=2: tipos de segmento da P4 (footwork, defense), biblioteca e cadência.
+    return apiClient.get("/punchup/content?v=2");
   },
 
   getProgress(): Promise<PunchupProgress> {

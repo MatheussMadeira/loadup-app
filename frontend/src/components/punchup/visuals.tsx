@@ -11,7 +11,7 @@ import type { PunchupStance, RoundSegment, SessionBlock } from "@/types/punchup"
 export function ComboChips({ combo, size = "sm", inverted = false }: { combo: string; size?: "sm" | "lg"; inverted?: boolean }) {
   const parts = parseCombo(combo);
   return (
-    <StyledCombo $lg={size === "lg"} $inv={inverted} role="img" aria-label={`Combo ${comboText(combo)}`}>
+    <StyledCombo $lg={size === "lg"} $inv={inverted} $n={parts.length} role="img" aria-label={`Combo ${comboText(combo)}`}>
       {parts.map((p, i) => (
         <Fragment key={i}>
           {i > 0 && <span className="dash" aria-hidden="true" />}
@@ -25,7 +25,19 @@ export function ComboChips({ combo, size = "sm", inverted = false }: { combo: st
   );
 }
 
-const StyledCombo = styled.span<{ $lg: boolean; $inv: boolean }>`
+/**
+ * Tamanho do chip grande pelo número de ações: até 6 (avançado) cabem numa
+ * linha de celular de 360 px, sem quebrar o combo.
+ */
+const LG_SIZES: Record<number, { box: number; font: number; def: number; dash: number; pad: number }> = {
+  3: { box: 88, font: 64, def: 36, dash: 16, pad: 14 },
+  4: { box: 68, font: 50, def: 28, dash: 12, pad: 8 },
+  5: { box: 56, font: 42, def: 22, dash: 9, pad: 5 },
+  6: { box: 48, font: 36, def: 19, dash: 7, pad: 4 },
+};
+const lg = (n: number) => LG_SIZES[Math.min(6, Math.max(3, n))];
+
+const StyledCombo = styled.span<{ $lg: boolean; $inv: boolean; $n: number }>`
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
@@ -35,34 +47,34 @@ const StyledCombo = styled.span<{ $lg: boolean; $inv: boolean }>`
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-width: ${({ $lg }) => ($lg ? "88px" : "28px")};
-    height: ${({ $lg }) => ($lg ? "88px" : "28px")};
-    padding: 0 ${({ $lg }) => ($lg ? "14px" : "6px")};
-    border-radius: ${({ $lg }) => ($lg ? "16px" : "7px")};
+    min-width: ${({ $lg, $n }) => ($lg ? `${lg($n).box}px` : "28px")};
+    height: ${({ $lg, $n }) => ($lg ? `${lg($n).box}px` : "28px")};
+    padding: 0 ${({ $lg, $n }) => ($lg ? `${lg($n).pad}px` : "6px")};
+    border-radius: ${({ $lg, $n }) => ($lg ? `${Math.round(lg($n).box / 5.5)}px` : "7px")};
     background: ${({ $inv }) => ($inv ? "#FFFFFF" : "var(--lu-box)")};
     color: ${({ $inv }) => ($inv ? "var(--lu-box)" : "var(--lu-on-box)")};
     font-family: var(--lu-font-display);
     font-weight: 800;
     font-style: italic;
-    font-size: ${({ $lg }) => ($lg ? "64px" : "17px")};
+    font-size: ${({ $lg, $n }) => ($lg ? `${lg($n).font}px` : "17px")};
     line-height: 1;
     font-variant-numeric: tabular-nums;
   }
   .def {
-    font-size: ${({ $lg }) => ($lg ? "36px" : "13px")};
+    font-size: ${({ $lg, $n }) => ($lg ? `${lg($n).def}px` : "13px")};
     letter-spacing: 0.02em;
   }
   small {
     font-family: var(--lu-font-mono);
     font-style: normal;
     font-weight: 500;
-    font-size: ${({ $lg }) => ($lg ? "13px" : "8px")};
+    font-size: ${({ $lg, $n }) => ($lg ? `${$n >= 5 ? 9 : 12}px` : "8px")};
     letter-spacing: 0.08em;
     text-transform: uppercase;
     margin-top: 2px;
   }
   .dash {
-    width: ${({ $lg }) => ($lg ? "16px" : "6px")};
+    width: ${({ $lg, $n }) => ($lg ? `${lg($n).dash}px` : "6px")};
     height: ${({ $lg }) => ($lg ? "4px" : "2px")};
     background: ${({ $inv }) => ($inv ? "#FFFFFF" : "var(--lu-box)")};
   }
@@ -179,6 +191,8 @@ const StyledTimeline = styled.div`
 const SEG_FILL: Record<RoundSegment["type"], string> = {
   free: "var(--lu-line-strong)",
   combo: "var(--lu-box-muted)",
+  defense: "var(--lu-box-muted)",
+  footwork: "transparent",
   burst: "repeating-linear-gradient(-45deg, var(--lu-box) 0 5px, var(--lu-box-stripe) 5px 10px)",
   rest: "var(--pu-rest-bg)",
 };
@@ -207,6 +221,13 @@ const StyledSegBar = styled.div`
   }
   .combo {
     border: 1.5px solid var(--lu-box-text);
+  }
+  /* Defesa: mesmo fundo do combo, borda tracejada. Footwork: só o contorno tracejado. */
+  .defense {
+    border: 1.5px dashed var(--lu-box-text);
+  }
+  .footwork {
+    border: 1.5px dashed currentColor;
   }
   .now {
     position: absolute;
