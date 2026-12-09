@@ -192,6 +192,34 @@ export function todaySummary(today: TodayLike): string {
   return lines.join('\n');
 }
 
+// ---- Aviso de dor (garantido pelo servidor)
+
+export const PAIN_WARNING =
+  'Atenção: se há dor ou suspeita de lesão, pare o exercício e procure um profissional.';
+
+const PAIN_PATTERN =
+  /(^|[^\p{L}])(dor|dores|doendo|doeu|dói|doi|doer|lesão|lesao|lesões|lesionei|lesionado|machuquei|machucou|machucado|machucada|contusão|contusao|distensão|distensao|estirei|estiramento|pontada|inflamad[oa]|inflamação|tendinite|torci|torção)(?=$|[^\p{L}])/iu;
+
+/** A pergunta fala de dor ou lesão? */
+export function mentionsPain(text: string): boolean {
+  return PAIN_PATTERN.test(text);
+}
+
+/** A resposta já tem o parágrafo "Atenção:" (com ou sem negrito)? */
+export function hasPainWarning(answer: string): boolean {
+  return /(^|\n)\s*(\*\*)?atenção\s*:/iu.test(answer);
+}
+
+/**
+ * Texto a acrescentar ao fim da resposta para garantir o aviso; '' se a
+ * pergunta não fala de dor ou o modelo já avisou.
+ */
+export function painWarningSuffix(question: string, answer: string): string {
+  if (!mentionsPain(question) || hasPainWarning(answer)) return '';
+  const trimmed = answer.replace(/\s+$/, '');
+  return `${trimmed ? '\n\n' : ''}${PAIN_WARNING}`;
+}
+
 // ---- Prompt de sistema
 
 export const COACH_RULES = `Você é o Coach do Loadup, treinador de força de um atleta de boxe. Responda sempre em português do Brasil, curto e direto: no máximo 4 frases ou uma lista curta. Sem tabelas e sem títulos; use **negrito** só para o número ou exercício principal.

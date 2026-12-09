@@ -25,7 +25,7 @@ class FakeProvider implements AiProvider {
     const script = this.scripts.shift() ?? [{ type: 'text', delta: 'ok' }];
     if (script instanceof Error) throw script;
     for (const e of script) yield e;
-    yield { type: 'done', finishReason: 'stop' };
+    yield { type: 'done', finishReason: 'stop', usage: { inputTokens: 100, outputTokens: 10 } };
   }
 }
 
@@ -204,6 +204,29 @@ describe('Fase 4: Coach com IA (e2e)', () => {
       expect(evs.at(-1)).toEqual({ type: 'error', code: 'rate_limited', message: 'Limite de perguntas por agora, tente em alguns minutos' });
       expect((await ctx.http().get('/ai/status').set(bearer(user.token))).body.usedToday).toBe(used);
       expect((await ctx.http().get('/ai/messages').set(bearer(user.token))).body).toHaveLength(countBefore);
+    });
+
+    it('dor na pergunta: o servidor garante o parágrafo "Atenção:" se o modelo esquecer', async () => {
+      fake.scripts = [[text('Troque por leg press hoje.')]];
+      const evs = events((await chat({ message: 'Estou com dor no joelho no agachamento' }).expect(200)).body);
+      const streamed = evs.filter((e) => e.type === 'delta').map((e) => e.text).join('');
+      expect(streamed).toMatch(/Troque por leg press hoje\.\s+Atenção: se há dor ou suspeita de lesão/);
+      const history = (await ctx.http().get('/ai/messages').set(bearer(user.token))).body;
+      expect(history.at(-1).content).toMatch(/^Troque por leg press hoje\.\n\nAtenção: /);
+
+      fake.scripts = [[text('Pare agora.\n\nAtenção: procure um fisioterapeuta.')]];
+      const again = events((await chat({ message: 'Machuquei o ombro' }).expect(200)).body);
+      expect(again.filter((e) => e.type === 'delta').map((e) => e.text).join('').match(/Atenção:/g)).toHaveLength(1);
+    });
+
+    it('mede os tokens: soma as rodadas, guarda na mensagem e no uso do dia', async () => {
+      const before = (await ctx.http().get('/ai/status').set(bearer(user.token))).body.tokensToday;
+      fake.scripts = [[tool('get_history', { from: '2026-11-25', to: '2026-12-08' })], [text('Semana boa.')]];
+      await chat({ message: 'Resumo da semana?' }).expect(200);
+      const status = (await ctx.http().get('/ai/status').set(bearer(user.token))).body;
+      expect(status.tokensToday).toEqual({ input: before.input + 200, output: before.output + 20 });
+      const saved = await ctx.connection.collection('coach_messages').find({ role: 'assistant' }).sort({ _id: -1 }).limit(1).next();
+      expect(saved).toMatchObject({ inputTokens: 200, outputTokens: 20, provider: 'fake' });
     });
 
     it('limite diário do app: 429 antes do stream', async () => {

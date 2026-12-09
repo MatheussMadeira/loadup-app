@@ -53,6 +53,17 @@ export class CoachMessage {
   @Prop({ type: CoachProposalSchema, default: null })
   proposal?: CoachProposal | null;
 
+  /** Tokens gastos na resposta (soma das rodadas), como o provedor contou. */
+  @Prop({ type: Number, default: 0, min: 0 })
+  inputTokens?: number;
+
+  @Prop({ type: Number, default: 0, min: 0 })
+  outputTokens?: number;
+
+  /** Provedor que respondeu (com fallback pode não ser o principal). */
+  @Prop({ type: String })
+  provider?: string;
+
   createdAt?: Date;
 }
 export const CoachMessageSchema = SchemaFactory.createForClass(CoachMessage);
@@ -70,6 +81,13 @@ export class CoachUsage {
 
   @Prop({ required: true, default: 0, min: 0 })
   count: number;
+
+  /** Tokens do dia (entrada/saída), para acompanhar a cota do provedor. */
+  @Prop({ type: Number, default: 0, min: 0 })
+  inputTokens: number;
+
+  @Prop({ type: Number, default: 0, min: 0 })
+  outputTokens: number;
 
   /** Para o TTL: contagens antigas somem depois de 30 dias. */
   @Prop({ type: Date, default: () => new Date() })

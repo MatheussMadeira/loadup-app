@@ -14,6 +14,12 @@ describe('smoke (e2e)', () => {
   it('GET /health responde 200 sem token', async () => {
     const res = await ctx.http().get('/health').expect(200);
     expect(res.body.status).toBe('ok');
+    expect(res.body.coach).toMatchObject({
+      configured: expect.any(Boolean),
+      provider: expect.any(String),
+      model: expect.any(String),
+      keyEnv: expect.any(String),
+    });
   });
 
   it('rota protegida sem token responde 401', async () => {

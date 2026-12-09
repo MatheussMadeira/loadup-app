@@ -1,4 +1,4 @@
-import { bestSetLabel, buildSystemPrompt, historySummary, planSummary, seriesSummary, todaySummary } from '../src/ai/ai.context';
+import { bestSetLabel, buildSystemPrompt, hasPainWarning, historySummary, mentionsPain, PAIN_WARNING, painWarningSuffix, planSummary, seriesSummary, todaySummary } from '../src/ai/ai.context';
 import { coachToolDefs, parseToolArgs, PROPOSE_REPLACE, toolLabel } from '../src/ai/ai.tools';
 
 /** Fase 4: contexto enxuto do Coach (texto curto a partir dos dados). */
@@ -84,5 +84,23 @@ describe('Ferramentas do Coach', () => {
     expect(parseToolArgs('{"a":1}')).toEqual({ a: 1 });
     expect(parseToolArgs('[1]')).toBeNull();
     expect(parseToolArgs('{quebrado')).toBeNull();
+  });
+});
+
+describe('Aviso de dor garantido', () => {
+  it('reconhece dor e lesão, com e sem acento, sem falso positivo', () => {
+    for (const q of ['Sinto dor no joelho', 'Tá doendo o ombro', 'Machuquei a lombar', 'acho que é lesão', 'dói quando agacho', 'senti uma pontada', 'TORCI o tornozelo'])
+      expect(mentionsPain(q)).toBe(true);
+    for (const q of ['Posso subir a carga?', 'Quanto de doritos posso comer', 'condor', 'Vou dormir cedo', 'adorei o treino'])
+      expect(mentionsPain(q)).toBe(false);
+  });
+
+  it('acrescenta o aviso só quando falta', () => {
+    expect(painWarningSuffix('Dor no joelho', 'Reduza a carga.')).toBe(`\n\n${PAIN_WARNING}`);
+    expect(painWarningSuffix('Dor no joelho', '')).toBe(PAIN_WARNING);
+    expect(painWarningSuffix('Dor no joelho', 'Reduza.\n\nAtenção: pare e procure um fisioterapeuta.')).toBe('');
+    expect(painWarningSuffix('Dor no joelho', 'Reduza.\n\n**Atenção:** pare.')).toBe('');
+    expect(painWarningSuffix('Posso subir a carga?', 'Sim.')).toBe('');
+    expect(hasPainWarning('Sem atenção: aqui no meio')).toBe(false);
   });
 });
