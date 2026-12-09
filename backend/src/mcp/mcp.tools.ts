@@ -397,6 +397,11 @@ const SEGMENT_SCHEMA: JsonSchema = object(
       maximum: 6,
       description: 'Só combos com até N ações (golpes, defesas e passos).',
     },
+    punchesOnly: {
+      type: 'boolean',
+      description:
+        'Só golpes 1–6 (com ou sem "b"), sem defesas, fintas nem passos (ex.: Sombra com peso).',
+    },
     cadence: object(
       {
         minSec: { type: 'integer', minimum: 2, maximum: 8 },

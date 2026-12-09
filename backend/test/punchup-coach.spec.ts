@@ -83,6 +83,7 @@ describe('PunchUp: conteúdo do treinador (P5)', () => {
         type: 'combo',
         durationSec: 180,
         maxActions: 2,
+        punchesOnly: true,
         cadence: { minSec: 4, maxSec: 5 },
         reminder: { speech: 'guarda alta', everySec: 20 },
         equipment: 'dumbbell',

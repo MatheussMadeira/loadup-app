@@ -92,6 +92,8 @@ export interface RoundSegment {
   reminder?: SegmentReminder;
   /** Combos com até N ações (golpes, defesas e passos) neste segmento. */
   maxActions?: number;
+  /** Só golpes 1–6 (com ou sem "b"): sem defesas, fintas nem passos (Sombra com peso). */
+  punchesOnly?: boolean;
   /** Cadência própria do segmento: vale sobre a do nível e a do usuário. */
   cadence?: Cadence;
   /** Equipamento do segmento: sem ele, a tela mostra withoutText no lugar de text. */

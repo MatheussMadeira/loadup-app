@@ -331,7 +331,7 @@ O texto de referência do treinador é de Portugal, onde "cruzado" é o 2. No ap
 | Round | Formato | Onde entra |
 |---|---|---|
 | **Potência de tronco** (3:00) | 1:00 mãos para trás, só girando o tronco ("mãos para trás, gira o tronco"); 1:00 golpes livres só com a mão da frente ("só a mão da frente"); 1:00 só com a mão de trás ("só a mão de trás"). Sem chamadas de combo; a tela mostra a instrução grande de cada minuto. | int-3, int-6, adv-2, adv-5 |
-| **Sombra com peso** (3:00) | Combos de 1 ou 2 ações, cadência 4–5 s, sem explosão; a voz lembra "guarda alta" a cada 20 s. Tela: halter leve (0,5 a 2 kg), não estalar o cotovelo, guarda alta para trabalhar a resistência do ombro. Sem halter na sessão, a mesma coisa sem peso. | int-4, int-7, adv-3, adv-6 |
+| **Sombra com peso** (3:00) | Só golpes 1–6 (com ou sem "b"), 1 ou 2 por chamada, sem defesas, fintas nem passos; cadência 4–5 s, sem explosão; a voz lembra "guarda alta" a cada 20 s. Tela: halter leve (0,5 a 2 kg), não estalar o cotovelo, guarda alta para trabalhar a resistência do ombro. Sem halter na sessão, a mesma coisa sem peso. | int-4, int-7, adv-3, adv-6 |
 
 Cada round do treinador entra no máximo uma vez por sessão (nunca nas provas nem no Iniciante), no lugar de um round de shadow de 3:00 com o mesmo descanso: o tempo da sessão, o tempo de trabalho e o XP não mudam. O app antigo (conteúdo v1) continua recebendo o round de antes até ser atualizado.
 

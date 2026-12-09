@@ -235,6 +235,8 @@ function segmentExtraErrors(s: Record<string, unknown>, p: string): string[] {
   }
   if (s.equipment !== undefined && s.equipment !== 'dumbbell')
     errors.push(`${p}.equipment: dumbbell`);
+  if (s.punchesOnly !== undefined && typeof s.punchesOnly !== 'boolean')
+    errors.push(`${p}.punchesOnly: true ou false`);
   return errors;
 }
 
@@ -246,6 +248,7 @@ export function cleanSegment(s: Record<string, unknown>) {
     'speech',
     'reminder',
     'maxActions',
+    'punchesOnly',
     'cadence',
     'equipment',
     'withoutText',
