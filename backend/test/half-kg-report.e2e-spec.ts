@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+import { fixHalfKg, formatHalfKgFix } from '../src/reports/half-kg-fix';
 import { formatHalfKgCsv, formatHalfKgSummary, reportHalfKgSets } from '../src/reports/half-kg-sets.report';
 import { closeTestApp, createTestApp, registerUser, TestContext } from './utils/test-app';
 
@@ -95,5 +96,80 @@ describe('Relatório de séries com 0,5 kg (e2e)', () => {
   it('e-mail sem usuário devolve relatório vazio', async () => {
     const report = await reportHalfKgSets(ctx.connection, { email: 'ninguem@loadup.test' });
     expect(report.rows).toEqual([]);
+  });
+
+  it('correção: dry-run não grava; aplicar zera peso do corpo, converte tempo, apaga carga esquecida e marca a ficha', async () => {
+    const user = await registerUser(ctx);
+    const userId = new Types.ObjectId(user.id);
+    await ctx.connection.collection('trainingsheets').insertOne({
+      userId,
+      days: [
+        {
+          dayOfWeek: 'tuesday',
+          status: 'training',
+          exercises: [
+            { _id: 'e1', name: 'Hiperextensão no Banco Romano', series: [{ type: 'work', repsMin: 12, repsMax: 15, order: 1 }] },
+            { _id: 'e2', name: 'Prancha', series: [{ type: 'work', repsMin: 45, repsMax: 45, order: 1, suggestedWeight: 0.5 }] },
+            { _id: 'e3', name: 'Supino Inclinado Barra', series: [{ type: 'work', repsMin: 8, repsMax: 10, order: 1 }] },
+          ],
+        },
+      ],
+    });
+    const sessions = ctx.connection.collection('trainingsessions');
+    const { insertedId } = await sessions.insertOne({
+      userId,
+      date: new Date('2026-06-25T03:00:00Z'),
+      dayOfWeek: 'tuesday',
+      status: 'completed',
+      workoutId: null,
+      records: [
+        rec('Hiperextensão no Banco Romano', 0.5, { repsCompleted: 15 }),
+        rec('Prancha', 0.5, { repsCompleted: 45, rirActual: 2 }),
+        rec('Supino Inclinado Barra', 0.5),
+        rec('Supino Inclinado Barra', 1.5, { seriesOrder: 2 }),
+        rec('Supino Inclinado Barra', 40, { seriesOrder: 3 }),
+        rec('Hiperextensão no Banco Romano', 0.5, { seriesType: 'warmup' }), // aquecimento: intocado
+      ],
+    });
+    const plan = {
+      email: user.email,
+      bodyweight: ['Hiperextensão no Banco Romano'],
+      time: ['Prancha'],
+      extraDeletes: [{ date: '2026-06-25', exerciseName: 'Supino Inclinado Barra', weight: 1.5 }],
+    };
+    const before = await sessions.findOne({ _id: insertedId });
+
+    const dry = await fixHalfKg(ctx.connection, { ...plan, dryRun: true });
+    expect(dry.actions.map((a) => a.action).sort()).toEqual(['apagar', 'apagar', 'virar tempo', 'zerar carga']);
+    expect(dry.sheet).toHaveLength(2);
+    expect(formatHalfKgFix(dry)).toContain('DRY-RUN');
+    expect(await sessions.findOne({ _id: insertedId })).toEqual(before);
+
+    await fixHalfKg(ctx.connection, { ...plan, dryRun: false });
+    const after = (await sessions.findOne({ _id: insertedId }))!;
+    const byName = (n: string) => after.records.filter((r: { exerciseName: string }) => r.exerciseName === n);
+    const [hyperWork, hyperWarm] = byName('Hiperextensão no Banco Romano');
+    expect(hyperWork.weight).toBe(0);
+    expect(hyperWarm.weight).toBe(0.5);
+    const [plank] = byName('Prancha');
+    expect(plank).toMatchObject({ durationSec: 45 });
+    expect(plank.weight).toBeUndefined();
+    expect(plank.repsCompleted).toBeUndefined();
+    expect(plank.rirActual).toBeUndefined();
+    expect(byName('Supino Inclinado Barra').map((r: { weight: number }) => r.weight)).toEqual([40]);
+
+    const sheet = (await ctx.connection.collection('trainingsheets').findOne({ userId }))!;
+    const [hyper, plankEx, bench] = sheet.days[0].exercises;
+    expect(hyper.measureType).toBe('bodyweight_reps');
+    expect(plankEx.measureType).toBe('time');
+    expect(plankEx.series[0]).toMatchObject({ durationSec: 45, type: 'work', order: 1 });
+    expect(plankEx.series[0].repsMin).toBeUndefined();
+    expect(plankEx.series[0].suggestedWeight).toBeUndefined();
+    expect(bench.measureType).toBeUndefined();
+
+    // Idempotente: a segunda execução não acha nada.
+    const again = await fixHalfKg(ctx.connection, { ...plan, dryRun: false });
+    expect(again.actions).toEqual([]);
+    expect(again.sheet).toEqual([]);
   });
 });
