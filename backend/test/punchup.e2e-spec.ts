@@ -252,6 +252,11 @@ describe('PunchUp (e2e)', () => {
       const edited = await tool(user, 'upsert_punchup_library_item', { kind: 'drill', id: 'fw-in-out', speech: 'entra, sai' });
       expect(edited.body).toMatchObject({ id: 'fw-in-out', speech: 'entra, sai', name: 'Entra e sai', custom: false });
       expect((await tool(user, 'upsert_punchup_library_item', { kind: 'drill', id: 'fw-nao-existe', speech: 'x' })).error).toMatch(/LIBRARY_ITEM_NOT_FOUND/);
+      // P5: fonte "treinador" pelo MCP (peso maior no sorteio); "none" tira a marca.
+      const marked = await tool(user, 'upsert_punchup_library_item', { kind: 'combo', level: 'beginner', combo: 'feint-1', source: 'treinador' });
+      expect(marked.body).toMatchObject({ combo: 'feint-1', source: 'treinador', tags: expect.arrayContaining(['finta']) });
+      const unmarked = await tool(user, 'upsert_punchup_library_item', { kind: 'drill', id: 'fw-lateral', source: 'none' });
+      expect(unmarked.body.source).toBeNull();
 
       expect((await tool(user, 'set_punchup_library_item_active', { kind: 'combo', id: 'c-beg-01', active: false })).body).toEqual({ kind: 'combo', id: 'c-beg-01', active: false });
       expect((await tool(user, 'set_glossary_video', { itemId: 'fw-in-out', url: 'https://youtu.be/fw1' })).body.videoUrl).toBe('https://youtu.be/fw1');
@@ -285,6 +290,14 @@ describe('PunchUp (e2e)', () => {
       const types2 = new Set(v2.body.templates.flatMap((t: { segments: Array<{ type: string }> }) => t.segments.map((s) => s.type)));
       expect(types2.has('footwork') && types2.has('defense')).toBe(true);
       expect(v2.body.library.themes.length).toBeGreaterThan(10);
+      // P5: rounds do treinador só no v2; o v1 recebe o round que eles substituíram.
+      expect(['instruction', 'lead', 'rear'].some((t) => types1.has(t))).toBe(false);
+      const shadowOf = (body: { sessions: Array<{ slug: string; blocks: Array<{ kind: string; rounds?: Array<Record<string, unknown>> }> }> }) =>
+        body.sessions.find((s) => s.slug === 'int-3')!.blocks.find((b) => b.kind === 'shadow')!.rounds!;
+      expect(shadowOf(v1.body)[0]).toMatchObject({ title: 'Jab e footwork', templateId: 'r3-combo' });
+      expect(shadowOf(v2.body)[0]).toMatchObject({ title: 'Potência de tronco', templateId: 'r3-trunk' });
+      expect(shadowOf(v2.body)[0].replaces).toBeUndefined();
+      expect(shadowOf(v2.body)[1].themeId).toBe('th-int-angle');
     });
 
     it('set_glossary_video aceita só YouTube; vazio tira o vídeo', async () => {
@@ -317,6 +330,22 @@ describe('PunchUp (e2e)', () => {
       const created = await tool(user, 'upsert_round_template', template);
       expect(created.body).toMatchObject({ id: 'r3-coach-1', custom: true, updatedBy: { via: 'claude' } });
       expect((await tool(user, 'set_extra_punch', { number: 7 })).error).toMatch(/PUNCH_IN_USE/);
+      // P5: tipos novos e campos do segmento (instrução, lembrete, combos curtos) passam pelo MCP e ficam salvos.
+      const coach = await tool(user, 'upsert_round_template', {
+        templateId: 'r3-coach-2',
+        name: 'Tronco e peso',
+        segments: [
+          { type: 'instruction', durationSec: 60, intensity: 2, text: 'Gira o tronco', speech: 'gira o tronco' },
+          { type: 'lead', durationSec: 60, intensity: 2 },
+          { type: 'combo', durationSec: 60, intensity: 2, maxActions: 2, cadence: { minSec: 4, maxSec: 5 }, reminder: { speech: 'guarda alta', everySec: 20 } },
+        ],
+        restBetweenRoundsSec: 60,
+      });
+      expect(coach.error).toBeNull();
+      expect(coach.body.segments[0]).toMatchObject({ type: 'instruction', text: 'Gira o tronco', speech: 'gira o tronco' });
+      expect(coach.body.segments[2]).toMatchObject({ maxActions: 2, reminder: { speech: 'guarda alta', everySec: 20 } });
+      const noText = await tool(user, 'upsert_round_template', { templateId: 'r3-coach-3', name: 'X', segments: [{ type: 'instruction', durationSec: 60, intensity: 1 }], restBetweenRoundsSec: 60 });
+      expect(noText.error).toMatch(/text/);
 
       const session = (await tool(user, 'get_punchup_session', { slug: 'int-2' })).body;
       const blocks = session.blocks.map((b: { kind: string; rounds?: Array<Record<string, unknown>> }) =>

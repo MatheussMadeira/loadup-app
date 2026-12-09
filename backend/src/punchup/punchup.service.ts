@@ -38,6 +38,7 @@ import {
   itemSeconds,
   LEGACY_ROUND_TEMPLATES,
   legacyBlocks,
+  withoutReplaced,
 } from './content';
 import {
   achievementProgress,
@@ -45,6 +46,7 @@ import {
   boxingDaysInWeekBefore,
   cadenceByLevel,
   cadenceErrors,
+  cleanSegment,
   DoneSession,
   legacyTemplates,
   LibraryKind,
@@ -324,8 +326,10 @@ export class PunchupService {
       // shortBlocks: a versão curta já montada (o app aplica o equipamento, como resolveBlocks).
       sessions: c.sessions.map((s) => ({
         ...s,
-        ...(!v2 && { blocks: legacyBlocks(s.blocks, itemSeconds) }),
-        shortBlocks: v2 ? shortBlocks(s) : legacyBlocks(shortBlocks(s), itemSeconds),
+        blocks: v2 ? withoutReplaced(s.blocks) : legacyBlocks(s.blocks, itemSeconds),
+        shortBlocks: v2
+          ? withoutReplaced(shortBlocks(s))
+          : legacyBlocks(shortBlocks(s), itemSeconds),
         estimates: this.estimates(s, c.lookup),
       })),
       templates: v2 ? c.templates : this.v1Templates(c.templates),
@@ -386,6 +390,7 @@ export class PunchupService {
     const used = new Set(session.blocks.flatMap((b) => b.rounds?.map((r) => r.templateId) ?? []));
     return {
       ...session,
+      blocks: withoutReplaced(session.blocks),
       estimates: this.estimates(session, c.lookup),
       templates: c.templates.filter((t) => used.has(t.id)),
     };
@@ -420,12 +425,7 @@ export class PunchupService {
         {
           $set: {
             name: input.name.trim(),
-            segments: input.segments.map((s) => ({
-              type: s.type,
-              durationSec: s.durationSec,
-              intensity: s.intensity,
-              ...(s.combos?.length && { combos: s.combos }),
-            })),
+            segments: input.segments.map((s) => cleanSegment(s as Record<string, unknown>)),
             restBetweenRoundsSec: input.restBetweenRoundsSec,
             note: input.note?.trim() || undefined,
             updatedBy: { via, at: now },

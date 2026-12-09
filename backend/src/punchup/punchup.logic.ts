@@ -183,7 +183,92 @@ const DEFENSE_TOKENS = new Set(
   GLOSSARY.filter((g) => g.kind === 'defense' && g.token).map((g) => g.token as string),
 );
 const EXERCISE_IDS = new Set(GLOSSARY.filter((g) => g.kind === 'exercise').map((g) => g.id));
-const SEGMENT_TYPES = new Set(['free', 'combo', 'footwork', 'defense', 'burst', 'rest']);
+const SEGMENT_TYPES = new Set([
+  'free',
+  'combo',
+  'footwork',
+  'defense',
+  'burst',
+  'rest',
+  'instruction',
+  'lead',
+  'rear',
+]);
+const SEGMENT_TYPE_LIST = [...SEGMENT_TYPES].join(', ');
+
+/** Campos opcionais do segmento (P5): instrução, voz, lembrete, combos curtos, cadência e equipamento. */
+function segmentExtraErrors(s: Record<string, unknown>, p: string): string[] {
+  const errors: string[] = [];
+  const optText = (k: string, max: number) => {
+    if (s[k] !== undefined && !(typeof s[k] === 'string' && s[k].trim() && s[k].length <= max))
+      errors.push(`${p}.${k}: texto de até ${max}`);
+  };
+  optText('text', 60);
+  optText('detail', 200);
+  optText('speech', 40);
+  optText('withoutText', 60);
+  if (s.type === 'instruction' && (typeof s.text !== 'string' || !s.text.trim()))
+    errors.push(`${p}.text: a instrução que aparece na tela`);
+  if (s.reminder !== undefined) {
+    const r = (s.reminder ?? {}) as Record<string, unknown>;
+    const ok =
+      typeof r.speech === 'string' &&
+      !!r.speech.trim() &&
+      r.speech.length <= 40 &&
+      Number.isInteger(r.everySec) &&
+      (r.everySec as number) >= 10 &&
+      (r.everySec as number) <= 120;
+    if (!ok) errors.push(`${p}.reminder: { speech: até 40, everySec: 10 a 120 }`);
+  }
+  if (
+    s.maxActions !== undefined &&
+    !(
+      Number.isInteger(s.maxActions) &&
+      (s.maxActions as number) >= 1 &&
+      (s.maxActions as number) <= 6
+    )
+  )
+    errors.push(`${p}.maxActions: inteiro de 1 a 6`);
+  if (s.cadence !== undefined) {
+    const c = (s.cadence ?? {}) as Record<string, unknown>;
+    errors.push(...cadenceErrors(c.minSec, c.maxSec).map((e) => `${p}.${e}`));
+  }
+  if (s.equipment !== undefined && s.equipment !== 'dumbbell')
+    errors.push(`${p}.equipment: dumbbell`);
+  return errors;
+}
+
+/** Só os campos conhecidos do segmento (o que vai para o banco). */
+export function cleanSegment(s: Record<string, unknown>) {
+  const keys = [
+    'text',
+    'detail',
+    'speech',
+    'reminder',
+    'maxActions',
+    'cadence',
+    'equipment',
+    'withoutText',
+  ] as const;
+  const out: Record<string, unknown> = {
+    type: s.type,
+    durationSec: s.durationSec,
+    intensity: s.intensity,
+  };
+  if (Array.isArray(s.combos) && s.combos.length) out.combos = s.combos;
+  for (const k of keys) {
+    const v = s[k];
+    if (v === undefined || v === null || v === '') continue;
+    if (k === 'reminder') {
+      const r = v as { speech: string; everySec: number };
+      out.reminder = { speech: r.speech.trim(), everySec: r.everySec };
+    } else if (k === 'cadence') {
+      const c = v as { minSec: number; maxSec: number };
+      out.cadence = { minSec: c.minSec, maxSec: c.maxSec };
+    } else out[k] = typeof v === 'string' ? v.trim() : v;
+  }
+  return out;
+}
 const BLOCK_KINDS = new Set(['warmup', 'rope', 'shadow', 'circuit', 'cooldown']);
 
 /** Golpe 1–6 (ou além do 6, se o treinador definiu), com "b" de corpo; ou defesa por nome. */
@@ -228,14 +313,14 @@ export function templateErrors(
   segments.forEach((raw, i) => {
     const s = (raw ?? {}) as Record<string, unknown>;
     const p = `segments[${i}]`;
-    if (!SEGMENT_TYPES.has(String(s.type)))
-      errors.push(`${p}.type: free, combo, footwork, defense, burst ou rest`);
+    if (!SEGMENT_TYPES.has(String(s.type))) errors.push(`${p}.type: ${SEGMENT_TYPE_LIST}`);
     const d = s.durationSec;
     if (typeof d !== 'number' || !Number.isInteger(d) || d < 5 || d > 600)
       errors.push(`${p}.durationSec: inteiro de 5 a 600`);
     else total += d;
     if (![1, 2, 3].includes(s.intensity as number)) errors.push(`${p}.intensity: 1, 2 ou 3`);
     errors.push(...comboErrors(s.combos, extraNumbers, `${p}.combos`));
+    errors.push(...segmentExtraErrors(s, p));
   });
   if (total > 600) errors.push('o round passa de 10 min');
   const rest = t.restBetweenRoundsSec;
@@ -615,9 +700,9 @@ export interface ResolvedLibrary {
 
 /** Campos que o treinador pode mudar em cada tipo (o resto vem do conteúdo base). */
 const EDITABLE: Record<LibraryKind, readonly string[]> = {
-  combo: ['level', 'combo', 'note', 'videoSearch'],
-  drill: ['level', 'name', 'speech', 'description', 'cues', 'videoSearch'],
-  defense: ['level', 'name', 'against', 'counter', 'description', 'videoSearch'],
+  combo: ['level', 'combo', 'note', 'videoSearch', 'source'],
+  drill: ['level', 'name', 'speech', 'description', 'cues', 'videoSearch', 'source'],
+  defense: ['level', 'name', 'against', 'counter', 'description', 'videoSearch', 'source'],
 };
 
 export const libraryIdPrefix: Record<LibraryKind, string> = {
@@ -705,6 +790,8 @@ export function libraryItemErrors(
   if (need('level') && !LEVEL_SET.has(String(data.level)))
     errors.push('level: beginner, intermediate ou advanced');
   if (has('videoSearch') && !text(data.videoSearch, 120)) errors.push('videoSearch: até 120');
+  if (has('source') && data.source !== 'treinador' && data.source !== null)
+    errors.push('source: "treinador" (peso maior no sorteio) ou null');
   if (kind === 'combo') {
     if (need('combo')) errors.push(...comboErrors([data.combo], extraNumbers, 'combo'));
     if (has('note') && typeof data.note !== 'string') errors.push('note: texto');
@@ -770,7 +857,13 @@ export function cadenceByLevel(
 
 // ─────────── Compatibilidade com o app da P2 ───────────
 
-const LEGACY_SEGMENT: Record<string, string> = { footwork: 'free', defense: 'combo' };
+const LEGACY_SEGMENT: Record<string, string> = {
+  footwork: 'free',
+  defense: 'combo',
+  instruction: 'free',
+  lead: 'free',
+  rear: 'free',
+};
 
 /**
  * O app da P2 só conhece free/combo/burst/rest. Até ele ser atualizado, o

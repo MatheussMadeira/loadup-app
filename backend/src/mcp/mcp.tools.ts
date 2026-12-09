@@ -354,19 +354,62 @@ const COMBOS_SCHEMA: JsonSchema = {
   maxItems: 12,
   items: { type: 'string', maxLength: 60 },
   description:
-    'Combos chamados no segmento: golpes 1–6 (ou além do 6, se definidos) com "b" para corpo, e defesas por nome (slip, roll, block, pivot, step, angle), separados por hífen. Ex.: "1-2-3b", "slip-2-3".',
+    'Combos chamados no segmento: golpes 1–6 (ou além do 6, se definidos) com "b" para corpo, e defesas e movimentos por nome (sl, sr, d, roll, block, slip, pivot, step, angle, feint = finta, back = passo atrás), separados por hífen. Ex.: "1-2-3b", "slip-2-3".',
 };
 const SEGMENT_SCHEMA: JsonSchema = object(
   {
     type: {
       type: 'string',
-      enum: ['free', 'combo', 'footwork', 'defense', 'burst', 'rest'],
+      enum: [
+        'free',
+        'combo',
+        'footwork',
+        'defense',
+        'burst',
+        'rest',
+        'instruction',
+        'lead',
+        'rear',
+      ],
       description:
-        'Shadow livre, combo (sorteados da biblioteca), footwork (drill chamado pela voz), defesa e contra, explosão ou descanso (Tabata). Blocos de 30–45 s alternando tipos.',
+        'Shadow livre, combo (sorteados da biblioteca), footwork (drill chamado pela voz), defesa e contra, explosão, descanso (Tabata), instruction (instrução fixa na tela, sem chamadas; pede text), lead (golpes livres só com a mão da frente) ou rear (só com a mão de trás). Blocos de 30–45 s alternando tipos, salvo pedido do treinador.',
     },
     durationSec: { type: 'integer', minimum: 5, maximum: 600 },
     intensity: { type: 'integer', enum: [1, 2, 3], description: '1 leve · 2 moderado · 3 forte.' },
     combos: COMBOS_SCHEMA,
+    text: { type: 'string', maxLength: 60, description: 'Instrução grande na tela.' },
+    detail: { type: 'string', maxLength: 200, description: 'Linha de apoio embaixo da instrução.' },
+    speech: {
+      type: 'string',
+      maxLength: 40,
+      description: 'O que a voz fala ao abrir o segmento (instruction, lead, rear).',
+    },
+    reminder: object(
+      {
+        speech: { type: 'string', maxLength: 40 },
+        everySec: { type: 'integer', minimum: 10, maximum: 120 },
+      },
+      ['speech', 'everySec'],
+    ),
+    maxActions: {
+      type: 'integer',
+      minimum: 1,
+      maximum: 6,
+      description: 'Só combos com até N ações (golpes, defesas e passos).',
+    },
+    cadence: object(
+      {
+        minSec: { type: 'integer', minimum: 2, maximum: 8 },
+        maxSec: { type: 'integer', minimum: 2, maximum: 8 },
+      },
+      ['minSec', 'maxSec'],
+    ),
+    equipment: {
+      type: 'string',
+      enum: ['dumbbell'],
+      description: 'Segmento com halter: sem halter na sessão, a tela mostra withoutText.',
+    },
+    withoutText: { type: 'string', maxLength: 60 },
   },
   ['type', 'durationSec', 'intensity'],
 );
@@ -637,7 +680,7 @@ const PUNCHUP_TOOLS: McpTool[] = [
   {
     name: 'upsert_punchup_library_item',
     description:
-      'Adiciona (sem id) ou edita (com id) um item da biblioteca do PunchUp. combo: level, combo ("1-2-3b", "sl-2"), note. drill: level, name, speech (o que a voz fala, curto), description, cues. defense: level, name, against (golpe evitado), counter (começa pela defesa: "sr-3-2"), description. Todos aceitam videoSearch; o vídeo vai por set_glossary_video com o id do item. Na edição, só os campos enviados mudam.',
+      'Adiciona (sem id) ou edita (com id) um item da biblioteca do PunchUp. combo: level, combo ("1-2-3b", "sl-2", "feint-2", "1-back-1-2"), note. drill: level, name, speech (o que a voz fala, curto), description, cues. defense: level, name, against (golpe evitado), counter (começa pela defesa: "sr-3-2"), description. Todos aceitam videoSearch; o vídeo vai por set_glossary_video com o id do item. Na edição, só os campos enviados mudam.',
     inputSchema: object(
       {
         kind: { type: 'string', enum: ['combo', 'drill', 'defense'] },
@@ -656,6 +699,12 @@ const PUNCHUP_TOOLS: McpTool[] = [
         against: { type: 'string', maxLength: 40 },
         counter: { type: 'string', maxLength: 60 },
         videoSearch: { type: 'string', maxLength: 120 },
+        source: {
+          type: 'string',
+          enum: ['treinador', 'none'],
+          description:
+            '"treinador": item do treinador, com peso maior no sorteio. "none" tira a marca.',
+        },
       },
       ['kind'],
     ),
@@ -679,6 +728,7 @@ const PUNCHUP_TOOLS: McpTool[] = [
       ]) {
         if (args[key] !== undefined) data[key] = args[key];
       }
+      if (args.source !== undefined) data.source = args.source === 'none' ? null : args.source;
       const id = typeof args.id === 'string' && args.id ? requireId(args, 'id') : undefined;
       return domain.upsertPunchupLibraryItem(userId, { kind, id, data });
     },
