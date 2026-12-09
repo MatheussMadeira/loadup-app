@@ -29,9 +29,11 @@ export function CoachSheet({ open, onClose, context, workoutId, exerciseName }: 
   const [draft, setDraft] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
-  const notConfigured = coach.status?.configured === false;
+  // Enquanto confere de novo, não afirma "não configurado" com um dado velho.
+  const notConfigured = coach.status?.configured === false && !coach.statusFetching;
   const limitReached = coach.status ? coach.status.remaining <= 0 && coach.status.configured : false;
-  const disabled = !coach.online || notConfigured || limitReached || coach.busy || coach.statusLoading;
+  const disabled =
+    !coach.online || notConfigured || limitReached || coach.busy || coach.statusLoading || (coach.status?.configured === false && coach.statusFetching);
   const usage = coach.status?.configured ? usageHeader(coach.status) : null;
   const headerLine = [context, usage].filter(Boolean).join(" · ");
 

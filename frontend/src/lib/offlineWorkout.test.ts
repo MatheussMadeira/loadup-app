@@ -285,6 +285,14 @@ describe("Home com a rede caída no meio do treino", () => {
     expect(state.queries).toHaveLength(0);
   });
 
+  it("status do Coach não vai para o disco (as mensagens vão)", () => {
+    const client = createQueryClient();
+    client.setQueryData(["coach", "status"], { configured: false });
+    client.setQueryData(["coach", "messages"], []);
+    const state = dehydrate(client, { shouldDehydrateQuery: shouldPersistQuery });
+    expect(state.queries.map((q) => q.queryKey)).toEqual([["coach", "messages"]]);
+  });
+
   it("app reaberto sem rede: abre do disco, não busca, e mostra 'Continuar treino A'", async () => {
     // Antes: treino A em andamento, cache gravado no IndexedDB.
     const before = createQueryClient();

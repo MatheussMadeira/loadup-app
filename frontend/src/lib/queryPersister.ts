@@ -40,6 +40,9 @@ export function shouldPersistQuery(query: Query): boolean {
 
   const root = query.queryKey[0];
   if (typeof root === "string" && TRANSIENT_KEYS.includes(root)) return false;
+  // Status do Coach (configurado, uso do dia) só vale fresco: um "não
+  // configurado" antigo no disco escondia o Coach depois da chave entrar.
+  if (root === "coach" && query.queryKey[1] === "status") return false;
 
   return true;
 }

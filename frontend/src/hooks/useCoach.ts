@@ -19,6 +19,8 @@ export function useCoachStatus(enabled = true) {
     queryFn: coachService.status,
     enabled,
     staleTime: 30_000,
+    // Abrir o Coach sempre confere de novo (não confia no que veio do disco).
+    refetchOnMount: "always",
   });
 }
 
@@ -173,6 +175,7 @@ export function useCoach(open: boolean, context: Omit<CoachChatInput, "message">
     online,
     status: status.data ?? null,
     statusLoading: status.isLoading,
+    statusFetching: status.isFetching,
     messages: messages.data ?? [],
     messagesLoading: messages.isLoading && status.data?.configured === true,
     reply,
