@@ -4,22 +4,17 @@ import { useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
 
 import { BigNumber, Card, DisplayTitle, Eyebrow, Screen, Segmented, Skeleton } from "@/components/ui";
-import { useExerciseProgress, useWeeklySets } from "@/hooks/useInsights";
+import { useExerciseProgress, useHistory, useWeeklySets } from "@/hooks/useInsights";
 import { useProgram, useWorkouts } from "@/hooks/useProgram";
 import { useProgressionChart } from "@/hooks/useProgression";
 import { useTrainingSheet } from "@/hooks/useTrainingSheet";
 import { formatNumberBR } from "@/lib/execution";
+import { todayIso } from "@/lib/formatDate";
+import { filterPills, progressPills } from "@/lib/progressPills";
 import { buildProgressChart, gainLabel, metricValue, ProgressMetric, weeklyBar } from "@/lib/progressChart";
 import type { ProgressPoint } from "@/types/insights";
 
 import MonthlyHistory from "./components/MonthlyHistory";
-
-interface ExercisePill {
-  key: string;
-  name: string;
-  exerciseId: string | null;
-  isMain: boolean;
-}
 
 const CHART_W = 318;
 const CHART_H = 150;
@@ -32,15 +27,17 @@ export default function ProgressPage() {
   const sheet = useTrainingSheet();
   const weekly = useWeeklySets();
 
-  // Pílulas: exercícios do programa (principais primeiro) ou da ficha.
-  const pills = useMemo<ExercisePill[]>(() => {
-    const seen = new Map<string, ExercisePill>();
-    const add = (name: string, exerciseId: string | null | undefined, isMain: boolean) => {
-      const key = exerciseId ?? name.trim().toLowerCase();
-      const current = seen.get(key);
-      if (!current) seen.set(key, { key, name, exerciseId: exerciseId ?? null, isMain });
-      else if (isMain) current.isMain = true;
-    };
+  // Pílulas: todo exercício com série de trabalho no último ano, principais
+  // do programa primeiro (sem histórico, os do plano).
+  const yearRange = useMemo(() => {
+    const to = todayIso();
+    const d = new Date(`${to}T12:00:00`);
+    d.setDate(d.getDate() - 365);
+    return { from: d.toISOString().slice(0, 10), to };
+  }, []);
+  const history = useHistory(yearRange.from, yearRange.to);
+  const planned = useMemo(() => {
+    const list: Array<{ name: string; exerciseId?: string | null; isMain?: boolean }> = [];
     if (active) {
       const order = program.data?.rotation ?? [];
       const sorted = [...(workouts.data ?? [])].sort((a, b) => {
@@ -48,15 +45,15 @@ export default function ProgressPage() {
         const ib = order.indexOf(b._id);
         return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
       });
-      sorted.forEach((w) =>
-        w.exercises.forEach((e) => add(e.name, e.exerciseId, !!(e as { isMain?: boolean }).isMain)),
-      );
+      sorted.forEach((w) => w.exercises.forEach((e) => list.push({ name: e.name, exerciseId: e.exerciseId, isMain: !!(e as { isMain?: boolean }).isMain })));
     } else {
-      sheet.data?.days.forEach((d) => d.status === "training" && d.exercises.forEach((e) => add(e.name, e.exerciseId, false)));
+      sheet.data?.days.forEach((d) => d.status === "training" && d.exercises.forEach((e) => list.push({ name: e.name, exerciseId: e.exerciseId })));
     }
-    const list = Array.from(seen.values());
-    return [...list.filter((p) => p.isMain), ...list.filter((p) => !p.isMain)];
+    return list;
   }, [active, workouts.data, sheet.data, program.data?.rotation]);
+  const pills = useMemo(() => progressPills(history.data?.sessions ?? [], planned), [history.data, planned]);
+  const [query, setQuery] = useState("");
+  const shownPills = useMemo(() => filterPills(pills, query), [pills, query]);
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   useEffect(() => {
@@ -95,7 +92,7 @@ export default function ProgressPage() {
   const gain = gainLabel(sessions, effectiveMetric);
   const loadingChart = selected?.exerciseId ? progress.isLoading : legacy.isLoading;
 
-  const loadingPills = (active ? workouts.isLoading : sheet.isLoading) || program.isLoading;
+  const loadingPills = (history.isLoading && !history.data) || program.isLoading;
 
   return (
     <Screen>
@@ -111,8 +108,19 @@ export default function ProgressPage() {
           <StyledMuted>Monte seus treinos e registre as primeiras séries: o progresso aparece aqui.</StyledMuted>
         </Card>
       ) : (
-        <StyledPills role="group" aria-label="Exercícios">
-          {pills.map((pill) => (
+        <>
+          {pills.length > 6 && (
+            <StyledSearch
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={`Buscar entre ${pills.length} exercícios`}
+              aria-label="Buscar exercício"
+            />
+          )}
+          <StyledPills role="group" aria-label="Exercícios">
+          {shownPills.length === 0 && <StyledMuted>Nenhum exercício com esse nome.</StyledMuted>}
+          {shownPills.map((pill) => (
             <StyledPill
               key={pill.key}
               type="button"
@@ -123,7 +131,8 @@ export default function ProgressPage() {
               {pill.name}
             </StyledPill>
           ))}
-        </StyledPills>
+          </StyledPills>
+        </>
       )}
 
       {selected && (
@@ -258,6 +267,22 @@ const StyledPills = styled.div`
   scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
+  }
+`;
+
+const StyledSearch = styled.input`
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--lu-line);
+  background: var(--lu-surface);
+  color: var(--lu-text);
+  font: inherit;
+  font-size: 15px;
+
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 1px;
   }
 `;
 

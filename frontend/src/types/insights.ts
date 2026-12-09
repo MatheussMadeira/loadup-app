@@ -69,7 +69,7 @@ export interface HistorySession {
   completedAt: string | null;
   totalSets: number;
   totalVolume: number;
-  exercises: Array<{ name: string; exerciseId?: string | null; sets?: number }>;
+  exercises: Array<{ name: string; exerciseId?: string | null; sets?: Array<{ type: string; weight?: number; reps?: number }> | number }>;
 }
 
 export interface History {
