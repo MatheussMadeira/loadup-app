@@ -22,8 +22,22 @@ import type { PunchupRun } from "@/lib/punchup/run";
 import { getPunchupVoice } from "@/lib/punchup/voice";
 import type { PunchupSettings, RoundSegment, SessionBlock } from "@/types/punchup";
 
-const PHASE_LABEL = { prepare: "Preparar", work: "Trabalho", burst: "Explosão", rest: "Descanso" } as const;
+const PHASE_LABEL = { prepare: "Prepare-se", work: "Trabalho", burst: "Explosão", rest: "Descanso" } as const;
 const SEGMENT_LABEL = { free: "Livre", combo: "Combo", burst: "Explosão", rest: "Descanso" } as const;
+/** Linha embaixo do nome da fase: o que fazer agora e o que vem depois. */
+function phaseSubtitle(view: EngineView, segments?: RoundSegment[]): string {
+  const step = view.step;
+  if (!step) return "";
+  if (step.kind === "prepare") return "Celular no chão, a uns 2 m, tela para você";
+  if (step.kind === "rest") return "Respire pelo nariz, ande devagar";
+  const seg = step.segment;
+  if (!seg) return step.cues;
+  const until = formatClock(Math.round(step.endSec - step.roundStartSec));
+  const next = segments?.[step.segIndex + 1];
+  const head = `${SEGMENT_LABEL[seg.type]} até ${until}`;
+  return next ? `${head} · depois ${SEGMENT_LABEL[next.type].toLowerCase()}` : head;
+}
+
 /** Quanto tempo a faixa visual de um aviso sonoro fica na tela. */
 const FLASH_MS = 2500;
 
@@ -57,6 +71,12 @@ export function RoundRunner({ run, block, templates, settings, online, wakeLockA
   const voice = getPunchupVoice();
 
   useEffect(() => audio.setVolume(settings.bellVolume ?? 0.8), [audio, settings.bellVolume]);
+
+  // Treino reaberto (recarregou a página): sem contexto de som ainda. Tenta
+  // criar; onde o navegador exige um toque, fica a faixa "Som pausado".
+  useEffect(() => {
+    if (audio.status() === "unavailable") void audio.unlock().then(setAudioStatus);
+  }, [audio]);
 
   const t = elapsedSec(clock, now);
   const view = viewAt(timeline, t, every);
@@ -121,23 +141,41 @@ export function RoundRunner({ run, block, templates, settings, online, wakeLockA
       )}
 
       <header>
-        <div>
-          <span className="round">
-            Round {Math.min((step?.roundIndex ?? 0) + 1, timeline.rounds.length)}/{timeline.rounds.length}
-          </span>
-          <span className="theme">{step?.roundTitle}</span>
-        </div>
+        {step?.kind === "rest" ? (
+          <div>
+            <span className="round">
+              Round {step.roundIndex}/{timeline.rounds.length} feito
+            </span>
+            <span className="theme">Próximo: round {step.roundIndex + 1}</span>
+          </div>
+        ) : (
+          <div>
+            <span className="round">
+              Round {Math.min((step?.roundIndex ?? 0) + 1, timeline.rounds.length)}/{timeline.rounds.length}
+            </span>
+            <span className="theme">{step?.roundTitle}</span>
+          </div>
+        )}
         <div className="status">
-          {wakeLockActive && <span className="mono">Tela acesa</span>}
+          {wakeLockActive && (
+            <span className="awake">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              Tela acesa
+            </span>
+          )}
           {!online && <span className="mono">Sem internet · salvo no aparelho</span>}
         </div>
       </header>
 
-      <PhaseLabel $big={view.phase === "burst"}>
-        {view.phase === "work" && step?.segment ? SEGMENT_LABEL[step.segment.type] : PHASE_LABEL[view.phase]}
+      <PhaseLabel $phase={view.phase}>
+        <span className="name">{PHASE_LABEL[view.phase]}</span>
+        <span className="sub">{phaseSubtitle(view, roundSegments)}</span>
       </PhaseLabel>
 
-      <Timer $last10={view.last10} aria-live="off" aria-label={`Faltam ${formatClock(view.clockSec)}`}>
+      <Timer $last10={view.last10} $prepare={view.phase === "prepare"} aria-live="off" aria-label={`Faltam ${formatClock(view.clockSec)}`}>
         {view.phase === "prepare" ? view.clockSec : formatClock(view.clockSec)}
       </Timer>
 
@@ -148,7 +186,7 @@ export function RoundRunner({ run, block, templates, settings, online, wakeLockA
       <div className="chips">
         {view.phase === "prepare" && (
           <>
-            <span className="hint">Celular no chão, a uns 2 m</span>
+            <Chip $tone="ink">Bipes 3 · 2 · 1</Chip>
             <Chip $tone="ink">Sino abre o round</Chip>
           </>
         )}
@@ -164,7 +202,10 @@ export function RoundRunner({ run, block, templates, settings, online, wakeLockA
         )}
       </div>
 
-      <PauseButton type="button" onClick={onPause}>
+      <PauseButton type="button" onClick={onPause} $phase={view.phase}>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+          <path d="M8 5v14M16 5v14" />
+        </svg>
         Pausar · senti dor
       </PauseButton>
     </Screen>
@@ -177,7 +218,7 @@ function Body({ view, every, voiceOn, nextRoundSegments }: { view: EngineView; e
   if (step.kind === "rest" || step.kind === "prepare") {
     return (
       <NextCard>
-        <span className="mono">{step.kind === "rest" ? "Próximo round" : "Primeiro round"}</span>
+        <span className="mono">{step.kind === "rest" ? `Próximo · round ${step.roundIndex + 1}/${step.roundCount}` : "Primeiro round"}</span>
         <strong>{step.roundTitle}</strong>
         <span>{step.cues}</span>
         {step.combos.length > 0 && (
@@ -195,6 +236,7 @@ function Body({ view, every, voiceOn, nextRoundSegments }: { view: EngineView; e
   if (view.combo) {
     return (
       <ComboArea>
+        <span className="mono">Combo chamado</span>
         <ComboChips combo={view.combo} size="lg" inverted={view.phase === "burst"} />
         {view.nextComboInSec !== null && (
           <span className="mono">
@@ -221,6 +263,10 @@ const Screen = styled.div<{ $phase: EngineView["phase"]; $last10: boolean }>`
   gap: 16px;
   padding: calc(var(--safe-top) + 20px) 20px calc(28px + 76px + 28px + env(safe-area-inset-bottom, 0px));
   overflow: hidden;
+  --pu-prep-text: #7cc8ff;
+  [data-theme="light"] & {
+    --pu-prep-text: #1a5f8f;
+  }
   background: var(--pu-work-bg);
   color: var(--pu-work-ink);
   transition: background var(--lu-dur-sheet) var(--lu-ease);
@@ -265,6 +311,13 @@ const Screen = styled.div<{ $phase: EngineView["phase"]; $last10: boolean }>`
     font-size: 15px;
     opacity: 0.8;
   }
+  .awake {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    opacity: 0.85;
+  }
   .status {
     display: flex;
     flex-direction: column;
@@ -281,14 +334,11 @@ const Screen = styled.div<{ $phase: EngineView["phase"]; $last10: boolean }>`
   }
   .chips {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 10px;
-    align-items: flex-start;
+    align-items: center;
     margin-top: auto;
-  }
-  .hint {
-    font-size: 20px;
-    font-weight: 600;
   }
   .skip {
     min-height: 44px;
@@ -304,16 +354,29 @@ const Screen = styled.div<{ $phase: EngineView["phase"]; $last10: boolean }>`
   }
 `;
 
-const PhaseLabel = styled.div<{ $big: boolean }>`
-  font-family: var(--lu-font-display);
-  font-weight: 800;
-  font-style: italic;
-  font-size: ${({ $big }) => ($big ? "56px" : "28px")};
-  line-height: 0.95;
-  text-transform: uppercase;
+const PhaseLabel = styled.div<{ $phase: EngineView["phase"] }>`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  .name {
+    font-family: var(--lu-font-display);
+    font-weight: 800;
+    font-style: italic;
+    font-size: ${({ $phase }) => ($phase === "burst" ? "56px" : $phase === "rest" ? "48px" : "30px")};
+    line-height: 0.95;
+    text-transform: uppercase;
+    color: ${({ $phase }) => ($phase === "work" ? "var(--lu-box-text)" : $phase === "prepare" ? "var(--pu-prep-text)" : "inherit")};
+  }
+  .sub {
+    font-size: 15px;
+    opacity: 0.85;
+  }
 `;
 
-const Timer = styled.div<{ $last10: boolean }>`
+const Timer = styled.div<{ $last10: boolean; $prepare: boolean }>`
+  text-align: center;
   font-family: var(--lu-font-display);
   font-weight: 700;
   font-size: min(200px, 52vw);
@@ -321,11 +384,14 @@ const Timer = styled.div<{ $last10: boolean }>`
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   ${({ $last10 }) => $last10 && "color: var(--lu-box-text);"}
+  ${({ $prepare }) => $prepare && "color: var(--pu-prep-text);"}
 `;
 
 const ComboArea = styled.div`
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 12px;
   .cues {
     margin: 0;
@@ -380,16 +446,32 @@ const NextCard = styled.div`
   }
 `;
 
-const PauseButton = styled.button`
+const PauseButton = styled.button<{ $phase: EngineView["phase"] }>`
   position: absolute;
   left: 20px;
   right: 20px;
   bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   border-radius: 22px;
-  border: 2px solid currentColor;
-  background: rgba(0, 0, 0, 0.18);
+  border: 1.5px solid var(--lu-line-strong);
+  background: var(--pu-pause-bg);
   color: inherit;
+  ${({ $phase }) =>
+    $phase === "rest" &&
+    css`
+      background: rgba(10, 10, 11, 0.08);
+      border-color: rgba(10, 10, 11, 0.35);
+    `}
+  ${({ $phase }) =>
+    $phase === "burst" &&
+    css`
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.55);
+    `}
   font-family: var(--lu-font-display);
   font-weight: 800;
   font-style: italic;

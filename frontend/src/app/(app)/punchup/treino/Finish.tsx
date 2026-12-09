@@ -216,7 +216,7 @@ export function FinishXp({ outcome, onDone }: { outcome: FinishResult; onDone: (
       {done?.testPassed === false && (
         <PuCard>
           <Mono>Prova</Mono>
-          <Text>Ainda não foi desta vez: a prova pede todos os rounds, sem dor, técnica e fôlego 6 ou mais. Repita quando quiser.</Text>
+          <Text>Ainda não foi desta vez: a prova pede todos os rounds, sem dor, técnica 6 ou mais e fôlego 5 ou mais. Repita quando quiser.</Text>
         </PuCard>
       )}
 
