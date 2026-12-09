@@ -9,3 +9,7 @@ Itens anotados, sem data. Não implementar sem pedido.
 - **Apagar série offline pela fila**: hoje apagar uma série durante o treino
   exige conexão (editar já vai pela fila, item "update"). Ideia: item "delete"
   na fila offline, por clientId, idempotente no backend.
+- **Onboarding e perfil de treino** (conceito em [onboarding.md](onboarding.md),
+  só se o app abrir para outros usuários): boas-vindas, perguntas iniciais,
+  modelos de plano, mini-tutorial e metodologia do Coach/MCP pelo perfil. O
+  documento traz o checklist do que hoje é específico do plano do dono.
