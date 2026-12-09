@@ -129,7 +129,7 @@ function punchupFixture(p) {
 const LOAD_SEC = 3;
 function puRun(scenario) {
   // Defesa e contra só aparece nos rounds de 3 min (intermediário em diante).
-  const slug = { "pu-defesa": "int-1", "pu-avancado": "adv-2" }[scenario] ?? "beg-5";
+  const slug = { "pu-defesa": "int-1", "pu-avancado": "adv-2", "pu-tronco": "int-3", "pu-mao": "int-3", "pu-peso": "int-4" }[scenario] ?? "beg-5";
   const session = PU_CONTENT.sessions.find((s) => s.slug === slug);
   const templates = new Map(PU_CONTENT.templates.map((t) => [t.id, t]));
   const blockIndex = session.blocks.findIndex((b) => b.kind === "shadow");
@@ -141,7 +141,7 @@ function puRun(scenario) {
     const start = t;
     const len = tpl.segments.reduce((a, x) => a + x.durationSec, 0);
     tpl.segments.forEach((seg) => {
-      marks.push({ type: seg.type, start: t, end: t + seg.durationSec, roundEnd: start + len });
+      marks.push({ type: seg.type, start: t, end: t + seg.durationSec, roundEnd: start + len, templateId: r.templateId });
       t += seg.durationSec;
     });
     if (i < all.length - 1) {
@@ -159,6 +159,9 @@ function puRun(scenario) {
     "pu-avancado": combo.start + 6,
     "pu-footwork": footwork ? footwork.start + 4 : undefined,
     "pu-defesa": defense ? defense.start + 6 : undefined,
+    "pu-tronco": (marks.find((m) => m.type === "instruction") ?? combo).start + 8,
+    "pu-mao": (marks.find((m) => m.type === "lead") ?? combo).start + 8,
+    "pu-peso": (marks.find((m) => m.templateId && m.templateId.startsWith("r3-weighted")) ?? combo).start + 21,
     "pu-ultimos10": combo.roundEnd - 7.5,
     "pu-descanso": rest.start + 10,
     "pu-pausado": combo.start + 12,
@@ -169,7 +172,7 @@ function puRun(scenario) {
   const now = Date.now();
   const base = {
     v: 1, userId: "u1", clientId: "shot-run-1", slug, level: session.level, isTest: false, title: session.title,
-    short: false, equipment: ["rope"], date: iso, startedAt: now - 20 * 60e3, blockIndex, stage: "block",
+    short: false, equipment: scenario === "pu-peso" ? ["rope", "dumbbell"] : ["rope"], date: iso, startedAt: now - 20 * 60e3, blockIndex, stage: "block",
     clock: null, transitionEndsAt: null, lap: 1, checked: [], lapRestEndsAt: null,
     workSecDone: 0, shadowRoundsDone: 0, pain: null, endedEarly: false, completedAt: null,
   };
