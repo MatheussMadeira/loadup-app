@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Round — parada por dor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+:root{--bg:#0A0A0B;--sf:#141416;--sf2:#1C1C1F;--ln:#2A2A2E;--ln2:#3A3A40;--tx:#F4F4F1;--tx2:#A6A6A0;--tx3:#8A8A85;--nav:#C8C8C2;
+--brand:#D4FF3A;--onbrand:#0A0A0B;--btext:#D4FF3A;
+--box:#E0193F;--onbox:#FFFFFF;--boxt:#FF5C7A;--boxm:#4A1220;
+--ice:#7CC8FF;--icet:#7CC8FF;--warn:#FFB020;--warnt:#FFB020;--warnbg:#241C0B;
+--dng:#FF5A4E;--dngt:#FF8A80;--dngbg:#1F1110;--dngln:#5A2622;
+--glass:rgba(28,28,31,.55);--glassb:rgba(255,255,255,.12);--glassh:inset 0 1px 0 rgba(255,255,255,.14),0 12px 32px rgba(0,0,0,.5);
+--brand:var(--box);--onbrand:var(--onbox);--btext:var(--boxt)}
+body{margin:0}
+a{color:var(--boxt)}a:hover{opacity:.85}
+button,input,textarea{font-family:inherit}
+.ph{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;box-sizing:border-box}
+.d{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-style:italic;text-transform:uppercase;line-height:.92;margin:0}
+.n{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-variant-numeric:tabular-nums;line-height:.9}
+.m{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.06em}
+.mu{color:var(--tx2)}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:22px;box-sizing:border-box}
+.btn{height:56px;border:0;border-radius:14px;background:var(--box);color:var(--onbox);font-family:'Barlow Condensed',sans-serif;font-weight:800;font-style:italic;font-size:22px;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;text-decoration:none;box-sizing:border-box}
+.btn2{min-height:48px;border:1px solid var(--ln2);border-radius:14px;background:transparent;color:var(--tx);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;text-decoration:none;box-sizing:border-box}
+.ib{width:44px;height:44px;flex-shrink:0;border-radius:999px;border:1px solid var(--ln);background:var(--sf);color:var(--tx);display:flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;letter-spacing:.05em;box-sizing:border-box;white-space:nowrap}
+.glass{background:var(--glass);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border:1px solid var(--glassb);box-shadow:var(--glassh)}
+.row{display:flex;align-items:center}
+.col{display:flex;flex-direction:column}
+
+</style>
+</helmet>
+<div class="ph" style="background:var(--warnbg)"><div style="box-sizing:border-box;padding:56px 20px 0;display:flex;flex-direction:column;gap:20px;height:100%">
+<div class="row" style="justify-content:space-between;align-items:flex-start"><div class="col" style="gap:2px"><span class="d" style="font-size:28px;color:var(--tx)">Round 3/6</span><span style="font-size:15px;color:var(--tx2)">Defesa e contra</span></div></div>
+<div class="col" style="align-items:center;gap:14px;margin-top:40px;text-align:center">
+  <span style="width:96px;height:96px;border-radius:28px;background:var(--warn);color:#0A0A0B;display:flex;align-items:center;justify-content:center"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Alerta"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></span>
+  <h1 class="d" style="font-size:56px">Pare agora</h1>
+  <p style="margin:0;font-size:15px;line-height:1.5;max-width:320px">Dor não é cansaço. Encerre o treino por hoje, sem forçar.</p>
+  <p style="margin:0;font-size:15px;line-height:1.5;max-width:320px;font-weight:700">Se a dor persistir ou piorar, procure um profissional de saúde.</p>
+</div>
+<div class="card col" style="padding:14px 16px;gap:4px;margin-top:8px"><span style="font-size:13px;line-height:1.45" class="mu">O treino fica salvo até aqui e marcado com dor. O Coach e o treinador veem a marcação.</span></div>
+<div class="col" style="position:absolute;left:20px;right:20px;bottom:28px;gap:10px">
+  <a href="PU_FimForm.dc.html" class="btn" style="height:64px;background:var(--warn);color:#0A0A0B">Encerrar treino</a>
+  <a href="PU_RoundPausado.dc.html" class="btn2" style="height:52px">Foi só desconforto · voltar</a>
+</div>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

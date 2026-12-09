@@ -1,0 +1,52 @@
+/* PunchUp — tokens do módulo de boxe (v1)
+ * Importe depois de design/tokens.css (Loadup).
+ * Dentro do módulo, aplique data-module="punchup" no container raiz (ou no <html>):
+ * o destaque do Loadup (limão) é trocado pelo carmim; o resto do sistema não muda.
+ */
+
+:root,
+[data-theme="dark"] {
+  --lu-box: #E0193F;         /* Carmim: preenchimento (branco sobre ele: 4,8:1) */
+  --lu-on-box: #FFFFFF;
+  --lu-box-text: #FF5C7A;    /* texto/ícone sobre o fundo (6,7:1 no carvão) */
+  --lu-box-muted: #4A1220;   /* trilhos, segmentos feitos, fundo de chip */
+  --lu-box-stripe: #B5102F;  /* listra do segmento de explosão */
+}
+
+[data-theme="light"] {
+  --lu-box: #C8102E;         /* branco sobre ele: 5,9:1 */
+  --lu-on-box: #FFFFFF;
+  --lu-box-text: #A50E2A;    /* 6,9:1 no #F2F2EE, 7,8:1 no branco */
+  --lu-box-muted: #F6D3DA;
+  --lu-box-stripe: #9E0C25;
+}
+
+/* Fases do round em modo distância (fundo da tela inteira) */
+:root {
+  --pu-work-bg: var(--lu-bg);         --pu-work-ink: var(--lu-text);
+  --pu-burst-bg: var(--lu-box);       --pu-burst-ink: #FFFFFF;
+  --pu-rest-bg: #7CC8FF;              --pu-rest-ink: #0A0A0B;       /* 10,9:1 */
+  --pu-last10-border: var(--lu-box);  /* borda de 10 px na tela */
+  --pu-pause-bg: var(--lu-surface-2);
+  --pu-pain-bg: var(--lu-warn-bg);    --pu-pain-accent: #FFB020;    /* dor = âmbar, nunca vermelho */
+}
+
+/* Troca do destaque dentro do módulo, com transição de 280 ms ao entrar e sair */
+@property --lu-brand { syntax: "<color>"; inherits: true; initial-value: #D4FF3A; }
+@property --lu-brand-text { syntax: "<color>"; inherits: true; initial-value: #D4FF3A; }
+
+[data-module] { transition: --lu-brand var(--lu-dur-sheet) var(--lu-ease), --lu-brand-text var(--lu-dur-sheet) var(--lu-ease); }
+
+[data-module="punchup"] {
+  --lu-brand: var(--lu-box);
+  --lu-on-brand: var(--lu-on-box);
+  --lu-brand-text: var(--lu-box-text);
+  --lu-brand-muted: var(--lu-box-muted);
+}
+
+/* Perigo dentro do módulo: nunca só cor. Use com ícone de alerta e verbo de perda. */
+[data-module="punchup"] .lu-danger {
+  border: 1.5px dashed var(--lu-danger-line);
+  background: var(--lu-danger-bg);
+  color: var(--lu-danger-text);
+}

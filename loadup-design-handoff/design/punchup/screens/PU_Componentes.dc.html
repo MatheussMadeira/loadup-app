@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>PunchUp — Componentes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+:root{--bg:#0A0A0B;--sf:#141416;--sf2:#1C1C1F;--ln:#2A2A2E;--ln2:#3A3A40;--tx:#F4F4F1;--tx2:#A6A6A0;--tx3:#8A8A85;--nav:#C8C8C2;
+--brand:#D4FF3A;--onbrand:#0A0A0B;--btext:#D4FF3A;
+--box:#E0193F;--onbox:#FFFFFF;--boxt:#FF5C7A;--boxm:#4A1220;
+--ice:#7CC8FF;--icet:#7CC8FF;--warn:#FFB020;--warnt:#FFB020;--warnbg:#241C0B;
+--dng:#FF5A4E;--dngt:#FF8A80;--dngbg:#1F1110;--dngln:#5A2622;
+--glass:rgba(28,28,31,.55);--glassb:rgba(255,255,255,.12);--glassh:inset 0 1px 0 rgba(255,255,255,.14),0 12px 32px rgba(0,0,0,.5);
+--brand:var(--box);--onbrand:var(--onbox);--btext:var(--boxt)}
+body{margin:0}
+a{color:var(--boxt)}a:hover{opacity:.85}
+button,input,textarea{font-family:inherit}
+.ph{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;box-sizing:border-box}
+.d{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-style:italic;text-transform:uppercase;line-height:.92;margin:0}
+.n{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-variant-numeric:tabular-nums;line-height:.9}
+.m{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.06em}
+.mu{color:var(--tx2)}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:22px;box-sizing:border-box}
+.btn{height:56px;border:0;border-radius:14px;background:var(--box);color:var(--onbox);font-family:'Barlow Condensed',sans-serif;font-weight:800;font-style:italic;font-size:22px;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;text-decoration:none;box-sizing:border-box}
+.btn2{min-height:48px;border:1px solid var(--ln2);border-radius:14px;background:transparent;color:var(--tx);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;text-decoration:none;box-sizing:border-box}
+.ib{width:44px;height:44px;flex-shrink:0;border-radius:999px;border:1px solid var(--ln);background:var(--sf);color:var(--tx);display:flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;letter-spacing:.05em;box-sizing:border-box;white-space:nowrap}
+.glass{background:var(--glass);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border:1px solid var(--glassb);box-shadow:var(--glassh)}
+.row{display:flex;align-items:center}
+.col{display:flex;flex-direction:column}
+
+</style>
+</helmet>
+<div style="width:1440px;height:1240px;box-sizing:border-box;padding:64px 72px;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:28px">
+  <div class="row" style="justify-content:space-between;align-items:flex-end">
+    <div class="row" style="gap:14px"><svg width="48" height="48" viewBox="0 0 64 64" aria-hidden="true"><path d="M16 6H60L48 58H4Z" style="fill:var(--box)"/><g style="fill:#FFFFFF;stroke:var(--box)" stroke-width="2" transform="translate(7.5,0) skewX(-13)"><path d="M24 36 V20 C24 12 30 9 36 9 C44 9 48 14 48 22 V36 Z"/><rect x="17.5" y="21" width="11" height="17" rx="5.5"/><rect x="22.5" y="35" width="24" height="16" rx="3"/></g><g style="fill:var(--box)"><polygon points="23.6,49 27.2,49 28.3,44.4 24.7,44.4"/><polygon points="29.6,49 33.2,49 35,41.4 31.4,41.4"/><polygon points="35.6,49 39.2,49 41.7,38.4 38.1,38.4"/></g></svg><h1 class="d" style="font-size:56px">Componentes do PunchUp</h1></div>
+    <span class="m mu">Botões, cards, chips e inputs são os do Loadup com o destaque carmim</span>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:24px">
+    <div class="card col" style="grid-column:span 5;padding:24px;gap:16px">
+      <span class="m mu">CRONÔMETRO DE ROUND · MODO DISTÂNCIA</span>
+      <div class="col" style="gap:12px;padding:20px;border-radius:18px;background:var(--bg);border:1px solid var(--ln)">
+        <div class="row" style="justify-content:space-between"><span class="d" style="font-size:28px">Round 3/6</span><span class="m" style="color:var(--boxt)">TRABALHO</span></div>
+        <div class="n" style="font-size:200px;text-align:center">2:14</div>
+        <div style="position:relative;display:flex;gap:3px;height:14px"><span style="flex:150;border-radius:6px;background:var(--ln2)"></span><span style="flex:30;border-radius:6px;background:repeating-linear-gradient(135deg,var(--box) 0 8px,#B5102F 8px 14px)"></span><span aria-hidden="true" style="position:absolute;top:-5px;bottom:-5px;left:52%;width:3px;border-radius:2px;background:var(--tx)"></span></div>
+        <div class="row" style="justify-content:space-between"><span class="m mu">LIVRE · ATÉ 2:30</span><span class="m mu">EXPLOSÃO · 0:30</span></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+        <div class="col" style="gap:4px;padding:12px;border-radius:14px;background:var(--box);color:var(--onbox)"><span class="m">EXPLOSÃO</span><span class="n" style="font-size:48px">0:24</span></div>
+        <div class="col" style="gap:4px;padding:12px;border-radius:14px;background:var(--ice);color:#0A0A0B"><span class="m">DESCANSO</span><span class="n" style="font-size:48px">0:41</span></div>
+        <div class="col" style="gap:4px;padding:12px;border-radius:14px;background:var(--bg);border:3px solid var(--box);box-sizing:border-box"><span class="m" style="color:var(--boxt)">ÚLTIMOS 10 S</span><span class="n" style="font-size:48px;color:var(--boxt)">0:08</span></div>
+      </div>
+      <p style="margin:0;font-size:13px;line-height:1.5" class="mu">A fase muda o fundo inteiro, para ser lida a 2 m: carvão no trabalho, carmim listrado na explosão, gelo no descanso, borda grossa nos últimos 10 s.</p>
+    </div>
+
+    <div class="col" style="grid-column:span 7;gap:24px">
+      <div class="card col" style="padding:24px;gap:16px">
+        <span class="m mu">BARRA DE SEGMENTOS</span>
+        <div class="col" style="gap:6px"><div class="row" style="justify-content:space-between;font-size:13px"><b>2:30 livre + 0:30 explosão</b><span class="m mu">3:00</span></div><div style="position:relative;display:flex;gap:3px;height:16px"><span style="flex:150;border-radius:6px;background:var(--ln2)"></span><span style="flex:30;border-radius:6px;background:repeating-linear-gradient(135deg,var(--box) 0 8px,#B5102F 8px 14px)"></span></div></div>
+        <div class="col" style="gap:6px"><div class="row" style="justify-content:space-between;font-size:13px"><b>30 s × 6 alternando combo e livre</b><span class="m mu">3:00</span></div><div style="position:relative;display:flex;gap:3px;height:16px"><span style="flex:30;border-radius:6px;background:var(--boxm);box-shadow:inset 0 0 0 2px var(--boxt)"></span><span style="flex:30;border-radius:6px;background:var(--ln2)"></span><span style="flex:30;border-radius:6px;background:var(--boxm);box-shadow:inset 0 0 0 2px var(--boxt)"></span><span style="flex:30;border-radius:6px;background:var(--ln2)"></span><span style="flex:30;border-radius:6px;background:var(--boxm);box-shadow:inset 0 0 0 2px var(--boxt)"></span><span style="flex:30;border-radius:6px;background:var(--ln2)"></span></div></div>
+        <div class="col" style="gap:6px"><div class="row" style="justify-content:space-between;font-size:13px"><b>Tabata 20/10 × 8</b><span class="m mu">4:00</span></div><div style="position:relative;display:flex;gap:3px;height:16px"><span style="flex:20;border-radius:6px;background:repeating-linear-gradient(135deg,var(--box) 0 8px,#B5102F 8px 14px)"></span><span style="flex:10;border-radius:6px;background:var(--ice)"></span><span style="flex:20;border-radius:6px;background:repeating-linear-gradient(135deg,var(--box) 0 8px,#B5102F 8px 14px)"></span><span style="flex:10;border-radius:6px;background:var(--ice)"></span><span style="flex:20;border-radius:6px;background:repeating-linear-gradient(135deg,var(--box) 0 8px,#B5102F 8px 14px)"></span><span style="flex:10;border-radius:6px;background:var(--ice)"></span><span style="flex:20;border-radius:6px;background:repeating-linear-gradient(135deg,var(--box) 0 8px,#B5102F 8px 14px)"></span><span style="flex:10;border-radius:6px;background:var(--ice)"></span><span style="flex:20;border-radius:6px;background:repeating-linear-gradient(135deg,var(--box) 0 8px,#B5102F 8px 14px)"></span><span style="flex:10;border-radius:6px;background:var(--ice)"></span><span style="flex:20;border-radius:6px;background:repeating-linear-gradient(135deg,var(--box) 0 8px,#B5102F 8px 14px)"></span><span style="flex:10;border-radius:6px;background:var(--ice)"></span><span style="flex:20;border-radius:6px;background:repeating-linear-gradient(135deg,var(--box) 0 8px,#B5102F 8px 14px)"></span><span style="flex:10;border-radius:6px;background:var(--ice)"></span><span style="flex:20;border-radius:6px;background:repeating-linear-gradient(135deg,var(--box) 0 8px,#B5102F 8px 14px)"></span><span style="flex:10;border-radius:6px;background:var(--ice)"></span></div></div>
+        <div class="row" style="gap:18px;flex-wrap:wrap;font-size:13px">
+          <span class="row" style="gap:6px"><span style="width:22px;height:12px;border-radius:4px;background:var(--ln2)"></span>Livre</span>
+          <span class="row" style="gap:6px"><span style="width:22px;height:12px;border-radius:4px;background:var(--boxm);box-shadow:inset 0 0 0 2px var(--boxt)"></span>Combo chamado</span>
+          <span class="row" style="gap:6px"><span style="width:22px;height:12px;border-radius:4px;background:repeating-linear-gradient(135deg,var(--box) 0 8px,#B5102F 8px 14px)"></span>Explosão (listrado)</span>
+          <span class="row" style="gap:6px"><span style="width:22px;height:12px;border-radius:4px;background:var(--ice)"></span>Descanso</span>
+          <span class="row" style="gap:6px"><span style="width:3px;height:16px;border-radius:2px;background:var(--tx)"></span>Agora</span>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;flex-grow:1">
+        <div class="card col" style="padding:24px;gap:16px">
+          <span class="m mu">CHIP DE COMBO</span>
+          <div role="img" aria-label="Combo 1-2-3" style="display:flex;align-items:center;gap:6px"><span class="n" style="min-width:76px;height:76px;padding:0 9px;box-sizing:border-box;border-radius:12px;background:var(--box);color:var(--onbox);font-size:56px;line-height:1;display:flex;align-items:center;justify-content:center">1</span><span aria-hidden="true" style="width:10px;height:3px;border-radius:2px;background:var(--boxt)"></span><span class="n" style="min-width:76px;height:76px;padding:0 9px;box-sizing:border-box;border-radius:12px;background:var(--box);color:var(--onbox);font-size:56px;line-height:1;display:flex;align-items:center;justify-content:center">2</span><span aria-hidden="true" style="width:10px;height:3px;border-radius:2px;background:var(--boxt)"></span><span class="n" style="min-width:76px;height:76px;padding:0 9px;box-sizing:border-box;border-radius:12px;background:var(--box);color:var(--onbox);font-size:56px;line-height:1;display:flex;align-items:center;justify-content:center">3</span></div>
+          <div role="img" aria-label="Combo 1-1-2" style="display:flex;align-items:center;gap:4px"><span class="n" style="min-width:40px;height:40px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--box);color:var(--onbox);font-size:28px;line-height:1;display:flex;align-items:center;justify-content:center">1</span><span aria-hidden="true" style="width:6px;height:3px;border-radius:2px;background:var(--boxt)"></span><span class="n" style="min-width:40px;height:40px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--box);color:var(--onbox);font-size:28px;line-height:1;display:flex;align-items:center;justify-content:center">1</span><span aria-hidden="true" style="width:6px;height:3px;border-radius:2px;background:var(--boxt)"></span><span class="n" style="min-width:40px;height:40px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--box);color:var(--onbox);font-size:28px;line-height:1;display:flex;align-items:center;justify-content:center">2</span></div>
+          <div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip" style="background:var(--boxm);color:var(--boxt)">1-2-3-2</span><span class="chip" style="background:var(--boxm);color:var(--boxt)">SLIP · 2</span><span class="chip" style="background:var(--boxm);color:var(--boxt)">ROLL · 3</span></div>
+          <span style="font-size:13px" class="mu">Grande no round, pequeno em listas. Defesas entram por nome no chip.</span>
+        </div>
+        <div class="card col" style="padding:24px;gap:14px">
+          <span class="m mu">BARRA DE XP</span>
+          <div class="row" style="justify-content:space-between"><span class="d" style="font-size:28px">Iniciante</span><span class="n" style="font-size:20px">340<span class="mu" style="font-size:15px"> / 600 XP</span></span></div>
+          <div role="progressbar" aria-valuenow="340" aria-valuemax="600" aria-label="XP do nível" style="position:relative;height:12px;border-radius:12px;background:var(--sf2);overflow:hidden"><span style="position:absolute;left:0;top:0;bottom:0;width:56.7%;background:var(--box);border-radius:12px"></span></div>
+          <div class="row" style="justify-content:space-between;margin-top:6px"><span style="font-size:13px;font-weight:600">Depois do treino</span><span class="n" style="font-size:20px;color:var(--boxt)">+120 XP</span></div>
+          <div role="progressbar" aria-valuenow="460" aria-valuemax="600" aria-label="XP do nível" style="position:relative;height:12px;border-radius:12px;background:var(--sf2);overflow:hidden"><span style="position:absolute;left:0;top:0;bottom:0;width:56.7%;background:var(--box);border-radius:12px"></span><span style="position:absolute;left:56.7%;top:0;bottom:0;width:20.0%;background:repeating-linear-gradient(135deg,var(--boxt) 0 4px,transparent 4px 8px)"></span></div>
+          <span style="font-size:13px" class="mu">O ganho aparece listrado e só depois se funde à barra, na tela de fim de treino.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:24px;flex-grow:1">
+    <div class="card col" style="grid-column:span 4;padding:24px;gap:12px">
+      <span class="m mu">CARD DE NÍVEL</span>
+      <div class="col" style="gap:10px;padding:16px;border-radius:18px;background:var(--sf2);border:1.5px solid var(--box)">
+        <div class="row" style="justify-content:space-between"><span class="d" style="font-size:28px">Iniciante</span><span class="chip" style="background:var(--box);color:var(--onbox)">ATUAL</span></div>
+        <span style="font-size:13px" class="mu">Sessão 5 de 7 · prova no fim</span>
+        <div role="progressbar" aria-valuenow="340" aria-valuemax="600" aria-label="XP do nível" style="position:relative;height:12px;border-radius:12px;background:var(--sf2);overflow:hidden"><span style="position:absolute;left:0;top:0;bottom:0;width:56.7%;background:var(--box);border-radius:12px"></span></div>
+      </div>
+      <div class="row" style="gap:12px;padding:14px 16px;border-radius:18px;border:1px dashed var(--ln2)">
+        <span class="mu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="col"><b style="font-size:15px">Intermediário</b><span style="font-size:13px" class="mu">Libera ao passar na prova</span></span>
+      </div>
+    </div>
+    <div class="card col" style="grid-column:span 4;padding:24px;gap:12px">
+      <span class="m mu">CARD DE CONQUISTA</span>
+      <div class="row" style="gap:14px;padding:14px;border-radius:18px;background:var(--sf2)"><span style="width:56px;height:56px;flex-shrink:0;border-radius:16px;background:var(--box);color:var(--onbox);display:flex;align-items:center;justify-content:center;transform:skewX(-8deg)"><span style="transform:skewX(8deg);display:flex"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></span></span><span class="col" style="gap:2px"><b style="font-size:15px">Doze rounds</b><span style="font-size:13px" class="mu">12 rounds acumulados · ontem</span></span></div>
+      <div class="row" style="gap:14px;padding:14px;border-radius:18px;border:1px dashed var(--ln2)"><span style="width:56px;height:56px;flex-shrink:0;border-radius:16px;border:1.5px dashed var(--ln2);display:flex;align-items:center;justify-content:center;color:var(--tx3)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="col" style="gap:2px"><b style="font-size:15px" class="mu">Prova de fogo</b><span style="font-size:13px" class="mu">Passe na primeira sessão prova</span></span></div>
+      <span style="font-size:13px" class="mu">Desbloqueada: carmim inclinado. Bloqueada: tracejado com cadeado e a meta escrita.</span>
+    </div>
+    <div class="card col" style="grid-column:span 4;padding:24px;gap:12px">
+      <div class="row" style="justify-content:space-between"><span class="m mu">DIAGRAMA DE GOLPE</span>
+        <div role="radiogroup" aria-label="Guarda" class="row" style="gap:2px;padding:3px;border-radius:999px;background:var(--sf2)"><span role="radio" aria-checked="true" style="padding:4px 10px;border-radius:999px;background:var(--tx);color:var(--bg);font-size:13px;font-weight:600">Destro</span><span role="radio" aria-checked="false" style="padding:4px 10px;font-size:13px;font-weight:600" class="mu">Canhoto</span></div></div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><div class="col" style="gap:6px;align-items:center;padding:10px;border-radius:14px;background:var(--sf2)"><div class="row" style="gap:6px;align-self:flex-start"><span class="n" style="width:26px;height:26px;border-radius:7px;background:var(--box);color:var(--onbox);font-size:20px;display:flex;align-items:center;justify-content:center">1</span><span style="font-size:13px;font-weight:600">Jab</span></div><svg width="96" height="96" viewBox="0 0 80 80" role="img" aria-label="Jab, vista de cima, guarda destra"><defs><marker id="ac1" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--boxt)"/></marker></defs><ellipse cx="40" cy="55" rx="21" ry="8" transform="rotate(-24 40 55)" style="fill:var(--ln2)"/><circle cx="40" cy="50" r="7.5" style="fill:var(--tx3)"/><circle cx="30" cy="36" r="5.5" style="fill:var(--tx2)"/><circle cx="49" cy="42" r="5.5" style="fill:var(--tx2)"/><path d="M30 31 L30 9" fill="none" style="stroke:var(--boxt)" stroke-width="3" stroke-linecap="round"  marker-end="url(#ac1)"/></svg></div><div class="col" style="gap:6px;align-items:center;padding:10px;border-radius:14px;background:var(--sf2)"><div class="row" style="gap:6px;align-self:flex-start"><span class="n" style="width:26px;height:26px;border-radius:7px;background:var(--box);color:var(--onbox);font-size:20px;display:flex;align-items:center;justify-content:center">2</span><span style="font-size:13px;font-weight:600">Direto</span></div><svg width="96" height="96" viewBox="0 0 80 80" role="img" aria-label="Direto, vista de cima, guarda destra"><defs><marker id="ac2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--boxt)"/></marker></defs><ellipse cx="40" cy="55" rx="21" ry="8" transform="rotate(-24 40 55)" style="fill:var(--ln2)"/><circle cx="40" cy="50" r="7.5" style="fill:var(--tx3)"/><circle cx="30" cy="36" r="5.5" style="fill:var(--tx2)"/><circle cx="49" cy="42" r="5.5" style="fill:var(--tx2)"/><path d="M49 37 L41 9" fill="none" style="stroke:var(--boxt)" stroke-width="3" stroke-linecap="round"  marker-end="url(#ac2)"/></svg></div><div class="col" style="gap:6px;align-items:center;padding:10px;border-radius:14px;background:var(--sf2)"><div class="row" style="gap:6px;align-self:flex-start"><span class="n" style="width:26px;height:26px;border-radius:7px;background:var(--box);color:var(--onbox);font-size:20px;display:flex;align-items:center;justify-content:center">3</span><span style="font-size:13px;font-weight:600">Gancho de frente</span></div><svg width="96" height="96" viewBox="0 0 80 80" role="img" aria-label="Gancho de frente, vista de cima, guarda destra"><defs><marker id="ac3" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--boxt)"/></marker></defs><ellipse cx="40" cy="55" rx="21" ry="8" transform="rotate(-24 40 55)" style="fill:var(--ln2)"/><circle cx="40" cy="50" r="7.5" style="fill:var(--tx3)"/><circle cx="30" cy="36" r="5.5" style="fill:var(--tx2)"/><circle cx="49" cy="42" r="5.5" style="fill:var(--tx2)"/><path d="M30 31 C14 26 16 12 36 10" fill="none" style="stroke:var(--boxt)" stroke-width="3" stroke-linecap="round"  marker-end="url(#ac3)"/></svg></div></div>
+      <span style="font-size:13px" class="mu">Silhueta original vista de cima: cabeça, ombros e as duas luvas. Seta cheia para golpes retos e curvos; tracejada com círculo para uppercut (de baixo para cima). Canhoto espelha o desenho.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

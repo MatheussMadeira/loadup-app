@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boxe em casa</title>
+<meta name="claude:search" content="Roteiro de um treino de boxe em casa, em cinco blocos na ordem de execução: aquecimento, corda, shadowboxing, circuito e desaquecimento. Um cronômetro de rounds com sino, que pede um toque para reativar o som quando o celular o suspende, alterna 3 minutos de trabalho e 1 de descanso, cada round pode ser marcado como feito e uma barra mostra o progresso da sessão. Visual escuro e esportivo, com tipografia condensada e destaque verde-limão, parecido com um cartão de treino de academia.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: técnico e direto, como um treinador ditando o roteiro na academia.
+   IDEA: a ficha de treino presa na parede do ginásio de boxe, lida entre rounds.
+   PICTURE: a linha do tempo da sessão em blocos proporcionais aos minutos.
+   COLOUR/TYPE: carvão, verde-limão Loadup, gelo para aquecer/desaquecer, âmbar no circuito; Barlow Condensed itálico + Inter.
+   LAYOUT: barra do tempo no topo, depois os 5 blocos em ordem, cada round marcável. */
+:root{color-scheme:light dark;
+--bg:light-dark(#F2F2EE,#0A0A0B);--card:light-dark(#FFFFFF,#141416);--soft:light-dark(#E9E9E4,#1C1C1F);
+--line:light-dark(#DADAD4,#2A2A2E);--ink:light-dark(#0A0A0B,#F4F4F1);--ink2:light-dark(#55554F,#A6A6A0);
+--brand:#D4FF3A;--onb:#0A0A0B;--btext:light-dark(#3F5C00,#D4FF3A);
+--ice:light-dark(#0B6FB8,#7CC8FF);--icef:#7CC8FF;--amb:light-dark(#8A5A00,#FFB020);--ambf:#FFB020}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(4vw,16px)}
+h1,h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-style:italic;font-weight:800;text-transform:uppercase;line-height:.95;margin:0;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:clamp(28px,5vw,56px) 0 20px}
+.top h1{font-size:clamp(44px,9vw,72px)}
+.ctx{margin:12px 0 0;color:var(--ink2);max-width:60ch}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.facts span{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.facts b{color:var(--btext)}
+.tl{margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px}
+.tlh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.tlh strong{font-size:15px}
+.tlh .prog{font-size:14px;color:var(--ink2)}
+.bar{display:flex;gap:4px;height:44px}
+.seg{border-radius:10px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font:700 15px "Barlow Condensed",sans-serif;color:var(--onb);text-decoration:none}
+.seg i{position:absolute;inset:0 auto 0 0;background:rgba(10,10,11,.28);width:0;transition:width .3s}
+.seg span{position:relative}
+.legend{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:8px;font-size:12px;color:var(--ink2)}
+@media(max-width:600px){.legend{display:none}}
+</style>
+<header class="wrap top">
+  <h1>Boxe em casa</h1>
+  <p class="ctx">Treino técnico e de condicionamento específico para o dia do treino A. Ele conta como dia de boxe, não como cardio a mais. Siga os blocos na ordem e marque cada etapa ao terminar.</p>
+  <div class="facts">
+    <span>Timer de rounds: <b>3 min</b> de trabalho · <b>1 min</b> de descanso</span>
+    <span>Corda</span><span>Espaço 2×2 m</span><span>Espelho ajuda</span>
+  </div>
+  <div class="tl">
+    <div class="tlh"><strong id="total"></strong><span class="prog" id="prog"></span></div>
+    <div class="bar" id="bar"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+</header>
+
+<style>
+.timer{position:sticky;top:8px;z-index:5;width:calc(100% - 2*max(4vw,16px));max-width:calc(860px - 2*max(4vw,16px));margin:4px auto 0;background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:center;box-shadow:0 12px 32px rgba(0,0,0,.28)}
+.timer[data-phase=work]{border-color:var(--brand)}
+.timer[data-phase=rest],.timer[data-phase=prep]{border-color:var(--icef)}
+.tph{font:800 italic 24px/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.timer[data-phase=work] .tph{color:var(--btext)}
+.timer[data-phase=rest] .tph,.timer[data-phase=prep] .tph{color:var(--ice)}
+.tsub{font-size:14px;color:var(--ink2);margin-top:4px}
+.tclock{font:700 clamp(56px,15vw,84px)/.9 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--soft);overflow:hidden}
+.tbar i{display:block;height:100%;width:0;background:var(--brand)}
+.timer[data-phase=rest] .tbar i,.timer[data-phase=prep] .tbar i{background:var(--icef)}
+.tbtns{grid-column:1/-1;display:flex;gap:8px}
+.tbtns button{min-height:48px;border-radius:14px;font:600 15px Inter,sans-serif;cursor:pointer;padding:0 14px}
+.tbtns button:focus-visible{outline:2px solid var(--btext);outline-offset:2px}
+.tbtns button:disabled{opacity:.4;cursor:default}
+#tgo{flex:1;border:0;background:var(--brand);color:var(--onb);font:800 italic 22px "Barlow Condensed",sans-serif;text-transform:uppercase}
+.ghost{border:1px solid var(--line);background:transparent;color:var(--ink)}
+.tsnd{grid-column:1/-1;min-height:48px;border-radius:14px;border:1.5px solid var(--ambf);background:transparent;color:var(--amb);font:600 15px Inter,sans-serif;cursor:pointer}
+.tsnd[hidden]{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+<section class="timer" id="timer" data-phase="idle" aria-label="Cronômetro de rounds">
+  <div><div class="tph" id="tph">Cronômetro de rounds</div><div class="tsub" id="tsub">3 min de trabalho · 1 min de descanso, em sequência</div></div>
+  <div class="tclock" id="tclock" role="timer">3:00</div>
+  <div class="tbar"><i id="tfill"></i></div>
+  <div class="tbtns"><button type="button" id="tgo">Iniciar</button><button type="button" class="ghost" id="tskip" disabled>Pular fase</button><button type="button" class="ghost" id="tstop" disabled>Parar</button></div>
+  <button type="button" class="tsnd" id="tsound" hidden>Som pausado pelo celular · toque para reativar</button>
+  <p class="sr" id="tlive" aria-live="assertive"></p>
+</section>
+
+<style>
+.blk{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;scroll-margin-top:16px}
+.bh{display:flex;gap:14px;align-items:center;padding:18px 18px 14px}
+.num{flex:none;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:800 italic 26px "Barlow Condensed",sans-serif;color:var(--onb)}
+.bh h2{font-size:clamp(26px,5vw,34px)}
+.bh p{margin:2px 0 0;font-size:14px;color:var(--ink2)}
+ol.rs{list-style:none;margin:0;padding:0 8px 8px}
+.r{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 10px;border-top:1px solid var(--line);cursor:pointer;border-radius:12px}
+.r:first-child{border-top:0}
+.r input{appearance:none;margin:0;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);background:var(--soft);cursor:pointer;display:grid;place-items:center;margin-top:2px}
+.r input:checked{background:var(--brand);border-color:var(--brand)}
+.r input:checked::after{content:"";width:12px;height:7px;border:3px solid var(--onb);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.r input:focus-visible{outline:2px solid var(--btext);outline-offset:3px}
+.rt{font-weight:600}
+.rd{display:block;color:var(--ink2);font-size:15px;margin-top:2px}
+.rm{font:700 18px "Barlow Condensed",sans-serif;white-space:nowrap;color:var(--btext);padding-top:2px}
+.r:has(input:checked) .rt,.r:has(input:checked) .rd{opacity:.5}
+.r:has(input:checked) .rt{text-decoration:line-through}
+.note{margin:0 18px 18px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:14px;color:var(--ink2)}
+.note b{color:var(--ink)}
+</style>
+<main class="wrap" id="blocks"></main>
+
+<style>
+.tips{margin-top:22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:600px){.tips{grid-template-columns:minmax(0,1fr)}}
+.tip{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;font-size:15px}
+.tip b{display:block;font:800 italic 20px "Barlow Condensed",sans-serif;text-transform:uppercase;margin-bottom:2px;color:var(--btext)}
+.sec{margin-top:36px}
+.sec>h2{font-size:clamp(28px,5vw,36px);margin-bottom:12px}
+.fit{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:6px 18px}
+.fit div{display:grid;grid-template-columns:9em minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.fit div:first-child{border-top:0}
+.fit dt{font-weight:700}
+.fit dd{margin:0;color:var(--ink2)}
+@media(max-width:600px){.fit div{grid-template-columns:minmax(0,1fr);gap:2px}}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:28px 0 48px;font-size:14px;color:var(--ink2)}
+.reset{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.reset:focus-visible{outline:2px solid var(--btext);outline-offset:2px}
+</style>
+<section class="wrap sec">
+  <h2>Detalhes que fazem diferença</h2>
+  <div class="tips">
+    <div class="tip"><b>Guarda</b>A mão volta para a guarda pelo mesmo caminho por onde saiu. Queixo baixo.</div>
+    <div class="tip"><b>Respiração</b>Solte o ar curto a cada golpe ("tss").</div>
+    <div class="tip"><b>Força do chão</b>Gire o pé e o quadril no direto e no cruzado.</div>
+    <div class="tip"><b>Base</b>Mantenha a base o tempo todo. Se perder o equilíbrio, desacelere.</div>
+  </div>
+</section>
+
+<section class="wrap sec">
+  <h2>Como encaixar na semana</h2>
+  <dl class="fit">
+    <div><dt>Conta como boxe</dt><dd>Musculação nunca antes no mesmo dia, ou com 6 h ou mais de intervalo.</dd></div>
+    <div><dt>Quando evitar</dt><dd>Na véspera do treino A e no dia seguinte a um boxe pesado.</dd></div>
+    <div><dt>Versão leve</dt><dd>25 min para dias de recuperação: aquecimento, 2 rounds de corda e 4 rounds de shadow (temas 1, 2, 4 e 5), sem o circuito.</dd></div>
+    <div><dt>Progressão</dt><dd>A cada 2 semanas, +1 round de shadow (até 8) ou descanso de 45 s. Só uma das duas mudanças por vez.</dd></div>
+    <div><dt>Sinal de alerta</dt><dd>Se a velocidade ou o footwork caírem no boxe da academia, reduza este treino primeiro.</dd></div>
+  </dl>
+  <div class="foot"><span>As marcações ficam salvas só neste navegador.</span><button class="reset" id="reset" type="button">Recomeçar o treino</button></div>
+</section>
+
+<script>
+{
+const B=[
+ {n:1,t:"Aquecimento",min:8,c:"var(--icef)",sub:"8 min, contínuo",items:[
+  ["Corda leve","Pulo básico, solto, na ponta dos pés.","3 min"],
+  ["Mobilidade","Círculos de tornozelo e quadril, rotação de tronco, círculos de ombro, pescoço (sim, não, inclinar), abrir e fechar as mãos.","3 min"],
+  ["Shadow leve","Só se movimentar e soltar jabs a 50%.","2 min"]]},
+ {n:2,t:"Corda",min:15,c:"var(--brand)",sub:"4 rounds de 3 min · 1 min de descanso",items:[
+  ["Round 1 · Pulo básico","Ritmo constante, respiração pelo nariz.","3 min"],
+  ["Round 2 · Boxer skip","Trocando o peso de um pé para o outro, ombros relaxados.","3 min"],
+  ["Round 3 · Variações","Pés alternados (corridinha), lado a lado, frente e trás.","3 min"],
+  ["Round 4 · Intervalado","20 s no máximo, 10 s leve, repetido o round inteiro.","3 min"]],
+  note:"<b>Panturrilha cansada do agachamento de hoje?</b> Faça só 3 rounds."},
+ {n:3,t:"Shadowboxing",min:23,c:"#A9D42A",sub:"6 rounds de 3 min · 1 min de descanso · trabalhe com intenção, como se tivesse alguém na sua frente",items:[
+  ["Round 1 · Jab e footwork","Jab simples, duplo e triplo. Entrar, sair, girar para os dois lados. Nunca cruzar os pés.","3 min"],
+  ["Round 2 · 1-2 + ângulo","Jab-direto e sair em ângulo (pivô ou passo lateral). Nunca sair em linha reta para trás.","3 min"],
+  ["Round 3 · Corpo e cabeça","Jab no corpo, direto na cabeça. 1-2-3 no corpo. Abaixar com as pernas, não com a cintura.","3 min"],
+  ["Round 4 · Defesa e contra","Slip e direto. Roll e cruzado. Bloqueio e 2-3. A cada golpe que você solta, imagine uma resposta.","3 min"],
+  ["Round 5 · Combinações","Sequências de 4 a 6 golpes (ex.: 1-2-3-2, 1-1-2-3-2-uppercut). Termine sempre saindo da linha.","3 min"],
+  ["Round 6 · Pressão","2:30 de volume alto, andando para frente. Nos últimos 30 s, golpes retos rápidos sem parar.","3 min"]]},
+ {n:4,t:"Circuito de boxe",min:8,c:"var(--ambf)",sub:"3 voltas · 60 s entre voltas · marque cada volta ao fechar a sequência",items:[
+  ["Sprawl","Descer até o chão e voltar para a guarda.","8"],
+  ["Flexão com rotação (T push-up)","","6/lado"],
+  ["Golpes rápidos em base","Socos curtos e rápidos.","20 s"],
+  ["Prancha com toque no ombro","","10/lado"],
+  ["Dead bug","","8/lado"],
+  ["Russian twist","Girando o tronco, não só os braços.","12/lado"],
+  ["Volta 1 concluída","","1/3"],["Volta 2 concluída","","2/3"],["Volta 3 concluída","","3/3"]],
+  note:"<b>Semana pesada?</b> Este circuito é a primeira coisa a cortar, como o circuito do treino C."},
+ {n:5,t:"Desaquecimento",min:5,c:"var(--icef)",sub:"5 min",items:[
+  ["Shadow bem leve","","1 min"],
+  ["Alongamento","Panturrilha, flexores de quadril, peitoral, ombros e antebraços.",""],
+  ["Respiração lenta","Termine soltando o ar devagar.",""]]}
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KEY="loadup-boxe-casa-v1";
+let done={};try{done=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){done={}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}};
+const total=B.reduce((a,b)=>a+b.min,0);
+document.getElementById("total").textContent="≈ "+total+" min com descansos";
+document.getElementById("bar").innerHTML=B.map(b=>`<a class="seg" href="#b${b.n}" style="flex:${b.min};background:${b.c}" aria-label="${esc(b.t)}, ${b.min} minutos"><i id="f${b.n}"></i><span>${b.n}</span></a>`).join("");
+document.getElementById("legend").innerHTML=B.map(b=>`<span style="flex:${b.min}">${esc(b.t)} · ${b.min}′</span>`).join("");
+document.getElementById("legend").style.gridTemplateColumns=B.map(b=>`minmax(0,${b.min}fr)`).join(" ");
+document.getElementById("blocks").innerHTML=B.map(b=>`<section class="blk" id="b${b.n}">
+ <div class="bh"><span class="num" style="background:${b.c}">${b.n}</span><div><h2>${esc(b.t)}</h2><p>${esc(b.sub)}</p></div></div>
+ <ol class="rs">${b.items.map((it,i)=>{const id=`c${b.n}-${i}`;return `<li><label class="r" for="${id}"><input type="checkbox" id="${id}" ${done[id]?"checked":""}><span><span class="rt">${esc(it[0])}</span>${it[1]?`<span class="rd">${esc(it[1])}</span>`:""}</span><span class="rm">${esc(it[2])}</span></label></li>`}).join("")}</ol>
+ ${b.note?`<p class="note">${b.note}</p>`:""}
+</section>`).join("");
+const count=B.reduce((a,b)=>a+b.items.length,0);
+function update(){
+ let all=0;
+ B.forEach(b=>{let k=0;b.items.forEach((_,i)=>{if(done[`c${b.n}-${i}`])k++});all+=k;
+  const f=document.getElementById("f"+b.n);if(f)f.style.width=(k/b.items.length*100)+"%"});
+ document.getElementById("prog").textContent=all===count?"Treino concluído":`${all} de ${count} etapas feitas`;
+}
+document.getElementById("blocks").addEventListener("change",e=>{const t=e.target;if(t.type==="checkbox"){if(t.checked)done[t.id]=1;else delete done[t.id];save();update()}});
+document.getElementById("reset").addEventListener("click",()=>{done={};save();document.querySelectorAll("#blocks input").forEach(i=>i.checked=false);update()});
+update();
+}
+</script>
+<script>
+{
+// Cronômetro de rounds: 5 s para se preparar, depois 3 min de trabalho e 1 min de descanso em sequência, até tocar em Parar.
+// Conta por hora de fim (Date.now), então não atrasa se o navegador desacelerar a aba.
+const DUR={prep:5,work:180,rest:60};
+const el=id=>document.getElementById(id);
+const box=el("timer"),tph=el("tph"),tsub=el("tsub"),tclock=el("tclock"),tfill=el("tfill"),tgo=el("tgo"),tskip=el("tskip"),tstop=el("tstop"),tlive=el("tlive"),tsound=el("tsound");
+let st={phase:"idle",round:0,end:0,paused:false,left:0,lastSec:null},iv=null,ctx=null,lock=null;
+
+function ac(){try{if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(A){ctx=new A();ctx.onstatechange=()=>render(Date.now())}}if(ctx&&ctx.state!=="running"&&ctx.state!=="closed")ctx.resume().catch(()=>{})}catch(e){}return ctx}
+// Ao sair do app, o celular suspende o áudio. Dentro de um toque, troca o contexto parado por um novo.
+function revive(){try{if(ctx&&ctx.state==="running")return;if(ctx){try{ctx.close()}catch(e){}}ctx=null;ac()}catch(e){}}
+function tone(f,t0,dur,vol,type){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type||"sine";o.frequency.value=f;g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);o.connect(g);g.connect(ctx.destination);o.start(t0);o.stop(t0+dur+0.05)}
+function bell(n){if(!ac())return;const t=ctx.currentTime+0.03;for(let k=0;k<n;k++){const s=t+k*0.38;[[830,.45],[1245,.25],[1660,.16],[2490,.1]].forEach(([f,v])=>tone(f,s,1.5,v))}}
+function beep(){if(!ac())return;tone(660,ctx.currentTime+0.01,0.16,0.3,"square")}
+function clack(){if(!ac())return;const t=ctx.currentTime+0.01;tone(1900,t,0.06,0.5,"triangle");tone(1900,t+0.18,0.06,0.5,"triangle")}
+
+async function keepAwake(){try{if("wakeLock" in navigator&&!lock){lock=await navigator.wakeLock.request("screen");lock.addEventListener("release",()=>{lock=null})}}catch(e){lock=null}}
+function sleepOk(){try{if(lock)lock.release()}catch(e){}lock=null}
+
+function enter(phase,at,sound){
+  if(phase==="work"&&st.phase!=="prep")st.round++;
+  if(phase==="work"&&st.phase==="prep")st.round=1;
+  st.phase=phase;st.end=at+DUR[phase]*1000;st.lastSec=null;
+  if(sound){if(phase==="work")bell(1);if(phase==="rest")bell(3)}
+  tlive.textContent=phase==="work"?`Round ${st.round}, trabalho`:phase==="rest"?"Descanso":"";
+}
+function advance(at,sound){enter(st.phase==="work"?"rest":"work",at,sound)}
+const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+
+function render(now){
+  box.dataset.phase=st.phase;
+  if(st.phase==="idle"){tph.textContent="Cronômetro de rounds";tsub.textContent="3 min de trabalho · 1 min de descanso, em sequência";tclock.textContent="3:00";tfill.style.width="0";tgo.textContent="Iniciar";tskip.disabled=tstop.disabled=true;return}
+  const ms=st.paused?st.left:Math.max(0,st.end-now),sec=Math.ceil(ms/1000);
+  tclock.textContent=fmt(sec);
+  tfill.style.width=(100-ms/(DUR[st.phase]*10))+"%";
+  tph.textContent=st.phase==="prep"?"Prepare-se":st.phase==="work"?`Round ${st.round} · Trabalho`:`Descanso · round ${st.round} feito`;
+  tsub.textContent=st.paused?"Pausado":st.phase==="prep"?"O round 1 começa no sino":st.phase==="work"?"Dois toques secos: faltam 10 s":`Round ${st.round+1} começa no sino`;
+  tgo.textContent=st.paused?"Continuar":"Pausar";tskip.disabled=tstop.disabled=false;
+  tsound.hidden=st.paused||!!(ctx&&ctx.state==="running");
+}
+function tick(){
+  if(st.phase==="idle"||st.paused)return;
+  const now=Date.now();
+  if(now>=st.end){while(now>=st.end)advance(st.end,false);if(st.phase==="work")bell(1);else bell(3)}
+  const sec=Math.ceil((st.end-now)/1000);
+  if(sec!==st.lastSec){st.lastSec=sec;if(st.phase==="work"&&sec===10)clack();if(st.phase!=="work"&&sec>=1&&sec<=3)beep()}
+  render(now);
+}
+function startLoop(){clearInterval(iv);iv=setInterval(tick,200)}
+
+tgo.addEventListener("click",()=>{
+  ac();
+  if(st.phase==="idle"){st={phase:"prep",round:0,end:Date.now()+DUR.prep*1000,paused:false,left:0,lastSec:null};tlive.textContent="Prepare-se";keepAwake();startLoop();tick();return}
+  if(st.paused){st.paused=false;st.end=Date.now()+st.left;keepAwake();startLoop()}
+  else{st.paused=true;st.left=Math.max(0,st.end-Date.now());clearInterval(iv)}
+  render(Date.now());
+});
+tskip.addEventListener("click",()=>{ac();if(st.phase==="idle")return;st.paused=false;advance(Date.now(),true);startLoop();render(Date.now())});
+tstop.addEventListener("click",()=>{clearInterval(iv);st={phase:"idle",round:0,end:0,paused:false,left:0,lastSec:null};sleepOk();tlive.textContent="Cronômetro parado";tsound.hidden=true;render(Date.now())});
+tsound.addEventListener("click",()=>{revive();setTimeout(()=>{beep();render(Date.now())},60)});
+document.addEventListener("pointerdown",()=>{if(st.phase!=="idle")revive()},{capture:true,passive:true});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&st.phase!=="idle"){ac();if(!st.paused){keepAwake();tick()}render(Date.now())}});
+render(Date.now());
+}
+</script>
+</body>
+</html>
