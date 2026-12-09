@@ -9,6 +9,7 @@ import { Button, Card, DisplayTitle, Eyebrow, Skeleton } from "@/components/ui";
 import { useTodayCalendar } from "@/hooks/useCalendar";
 import { useHistory, useWeekSummary } from "@/hooks/useInsights";
 import { useTrainingSheet } from "@/hooks/useTrainingSheet";
+import { useWorkoutInProgress } from "@/hooks/useWorkoutInProgress";
 import { todayIso } from "@/lib/formatDate";
 import { compactSeries, estimateMinutes } from "@/lib/homeView";
 import type { DayOfWeek } from "@/types";
@@ -26,6 +27,7 @@ export default function SheetHome() {
   const router = useRouter();
   const sheet = useTrainingSheet();
   const today = useTodayCalendar();
+  const running = useWorkoutInProgress();
   const week = useWeekSummary();
   const history = useHistory();
   const todayDow = today.data?.dayOfWeek ?? null;
@@ -56,7 +58,9 @@ export default function SheetHome() {
   const exercises = day?.exercises ?? [];
   const sessionStatus = viewingToday ? today.data?.recordedSession?.status : undefined;
   const done = sessionStatus === "completed" || sessionStatus === "skipped";
-  const inProgress = viewingToday && !!today.data?.recordedSession && !done && (today.data?.recordedSession?.recordCount ?? 0) > 0;
+  // Também conta o treino começado sem séries ainda (cronômetro rodando).
+  const inProgress =
+    viewingToday && !done && (running.inProgress || (!!today.data?.recordedSession && (today.data?.recordedSession?.recordCount ?? 0) > 0));
   const lastSession = history.data?.sessions.find((s) => s.day !== todayIso() || s.status === "completed");
 
   return (

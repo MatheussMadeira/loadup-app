@@ -49,3 +49,14 @@ export function formatElapsed(totalSeconds: number): string {
 export function hidesFloatingWorkout(pathname: string): boolean {
   return isWorkoutMode(pathname);
 }
+
+export type StartDecision = "start" | "continue" | "blocked";
+
+/**
+ * Tocar em começar um treino com outro já em andamento hoje: o mesmo treino
+ * continua; outro fica bloqueado até concluir (um treino por vez no dia).
+ */
+export function startDecision(running: Pick<TrainingSession, "workoutId"> | null | undefined, workoutId: string): StartDecision {
+  if (!running) return "start";
+  return !running.workoutId || running.workoutId === workoutId ? "continue" : "blocked";
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TrainingSession } from "@/types/trainingSession";
 
-import { formatElapsed, hidesFloatingWorkout, workoutElapsedSeconds, workoutInProgress } from "./workoutInProgress";
+import { formatElapsed, hidesFloatingWorkout, startDecision, workoutElapsedSeconds, workoutInProgress } from "./workoutInProgress";
 
 const session = (o: Partial<TrainingSession>): TrainingSession => ({
   _id: "s1",
@@ -45,5 +45,14 @@ describe("Treino em andamento", () => {
     expect(hidesFloatingWorkout("/home")).toBe(false);
     expect(hidesFloatingWorkout("/queue")).toBe(false);
     expect(hidesFloatingWorkout("/session/2026-12-01")).toBe(false);
+  });
+});
+
+describe("Começar com treino em andamento", () => {
+  it("o mesmo continua, outro fica bloqueado, sem treino começa", () => {
+    expect(startDecision(null, "w-a")).toBe("start");
+    expect(startDecision({ workoutId: "w-a" }, "w-a")).toBe("continue");
+    expect(startDecision({ workoutId: "w-a" }, "w-b")).toBe("blocked");
+    expect(startDecision({ workoutId: null }, "w-b")).toBe("continue");
   });
 });
