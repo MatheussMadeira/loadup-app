@@ -16,6 +16,7 @@ import { trainingSheetService } from "@/services/trainingSheetService";
 import { AddRecordResponse, DayOfWeek, Exercise, LoggedSet, Series } from "@/types";
 
 import NumPad from "../NumPad";
+import { formatMMSS } from "@/lib/formatMMSS";
 
 export interface SeriesInputRowHandle {
   check: () => Promise<boolean>;
@@ -138,7 +139,7 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
   const defaultRir = series.rirTarget ?? weekRirTarget ?? null;
   const [rir, setRir] = useState<number | null>(defaultRir);
 
-  const [numpadTarget, setNumpadTarget] = useState<"weight" | "reps" | "amount" | null>(null);
+  const [numpadTarget, setNumpadTarget] = useState<"weight" | "reps" | "amount" | "rest" | null>(null);
 
   const adjust = (value: string, delta: number, min = 0) =>
     String(Math.round(Math.max(min, (parseFloat(value) || 0) + delta) * 100) / 100);
@@ -256,7 +257,7 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
   if (loggedSet) {
     return (
       <StyledLogged>
-        Série já registrada: <strong>{loggedSummary(loggedSet)}</strong>. Para corrigir, use o menu do treino.
+        Série já registrada: <strong>{loggedSummary(loggedSet)}</strong>. Para corrigir, use o lápis no topo (editar séries).
       </StyledLogged>
     );
   }
@@ -300,16 +301,31 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
         )}
       </StyledGrid>
 
+      {/* Descanso desta série, ajustável antes de concluir (restaurado do app anterior). */}
+      <Stepper
+        label="Descanso"
+        value={formatMMSS(Math.max(0, parseInt(rest, 10) || 0))}
+        stepLabel="15 segundos"
+        onDecrement={() => setRest(adjust(rest, -REST_STEP_SEC, 0))}
+        onIncrement={() => setRest(adjust(rest, REST_STEP_SEC, 0))}
+        decrementDisabled={(parseInt(rest, 10) || 0) <= 0}
+        onValueClick={() => setNumpadTarget("rest")}
+        compact
+      />
+
       {showRir && <RirSelector value={rir} onChange={setRir} />}
 
       {numpadTarget && (
         <NumPad
-          value={numpadTarget === "weight" ? weight : numpadTarget === "reps" ? reps : amount}
-          label={numpadTarget === "weight" ? weightLabel : numpadTarget === "reps" ? "Reps" : amountLabel}
+          value={numpadTarget === "weight" ? weight : numpadTarget === "reps" ? reps : numpadTarget === "rest" ? rest : amount}
+          label={
+            numpadTarget === "weight" ? weightLabel : numpadTarget === "reps" ? "Reps" : numpadTarget === "rest" ? "Descanso (segundos)" : amountLabel
+          }
           allowDecimal={numpadTarget === "weight" || (numpadTarget === "amount" && measure === "distance")}
           onConfirm={(val) => {
             if (numpadTarget === "weight") setWeight(val);
             else if (numpadTarget === "reps") setReps(val);
+            else if (numpadTarget === "rest") setRest(String(Math.min(3600, parseInt(val, 10) || 0)));
             else setAmount(val);
           }}
           onClose={() => setNumpadTarget(null)}
@@ -320,6 +336,8 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
 });
 
 export default SeriesInputRow;
+
+const REST_STEP_SEC = 15;
 
 const StyledInputs = styled.div`
   display: flex;

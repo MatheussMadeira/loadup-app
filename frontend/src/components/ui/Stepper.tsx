@@ -14,6 +14,8 @@ interface StepperProps {
   onValueClick?: () => void;
   disabled?: boolean;
   decrementDisabled?: boolean;
+  /** Linha baixa (rótulo · número · − +), para valores secundários como o descanso. */
+  compact?: boolean;
 }
 
 /** Card de ajuste (SPEC): rótulo mono, número display 48 px tabular, − e + de 44 px. */
@@ -27,6 +29,7 @@ export function Stepper({
   onValueClick,
   disabled,
   decrementDisabled,
+  compact = false,
 }: StepperProps) {
   const number = (
     <>
@@ -35,7 +38,7 @@ export function Stepper({
     </>
   );
   return (
-    <StyledCard>
+    <StyledCard $compact={compact}>
       <StyledLabel>{label}</StyledLabel>
       {onValueClick && !disabled ? (
         <StyledValueButton type="button" onClick={onValueClick} aria-label={`${label}: ${value}${unit ? ` ${unit}` : ""}. Toque para digitar`}>
@@ -60,7 +63,7 @@ export function Stepper({
   );
 }
 
-const StyledCard = styled.div`
+const StyledCard = styled.div<{ $compact: boolean }>`
   background: var(--lu-surface-2);
   border-radius: var(--lu-radius-md);
   padding: 14px 10px;
@@ -69,6 +72,19 @@ const StyledCard = styled.div`
   align-items: center;
   gap: 6px;
   min-width: 0;
+
+  ${({ $compact }) =>
+    $compact &&
+    `
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 6px 8px 6px 14px;
+    gap: 10px;
+    & > button:first-of-type, & > div:nth-of-type(1) {
+      font-size: 24px;
+      min-height: 44px;
+    }
+  `}
 `;
 
 const StyledLabel = styled.span`
