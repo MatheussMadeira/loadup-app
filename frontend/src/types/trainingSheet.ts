@@ -73,12 +73,17 @@ export interface TrainingSheet {
   updatedAt: string;
 }
 
+/** Série da ficha: por repetições (repsMin/repsMax) ou por tempo (durationSec). */
 export interface SeriesPayload {
   type: SeriesType;
-  repsMin: number;
-  repsMax: number;
+  repsMin?: number;
+  repsMax?: number;
+  durationSec?: number;
   restTime?: number;
 }
+
+/** Tipos de medida aceitos na ficha semanal. */
+export type FichaMeasureType = "load_reps" | "bodyweight_reps" | "time";
 
 export interface CreateExercisePayload {
   name: string;
@@ -86,6 +91,7 @@ export interface CreateExercisePayload {
   series: SeriesPayload[];
   videoUrl?: string;
   tip?: string;
+  measureType?: FichaMeasureType;
 }
 
 export interface UpdateExercisePayload {
@@ -94,4 +100,5 @@ export interface UpdateExercisePayload {
   series?: SeriesPayload[];
   videoUrl?: string;
   tip?: string;
+  measureType?: FichaMeasureType;
 }

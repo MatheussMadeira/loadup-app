@@ -9,10 +9,17 @@ import { toast } from "sonner";
 import Modal from "@/components/Modal";
 import { strings } from "@/constants/strings";
 import { useAddExercise } from "@/hooks/useExercises";
+import {
+  convertFichaSeries,
+  FICHA_MEASURE_OPTIONS,
+  fichaSeriesPayload,
+  newFichaSeries,
+} from "@/lib/fichaMeasure";
 import { formatMMSS } from "@/lib/formatMMSS";
 import {
   CreateExercisePayload,
   DayOfWeek,
+  FichaMeasureType,
   MuscleGroup,
   Series,
   SeriesType,
@@ -85,6 +92,7 @@ export default function AddExerciseModal({
   const [seriesList, setSeriesList] = useState<Series[]>([
     { type: "work", repsMin: 8, repsMax: 12 },
   ]);
+  const [measure, setMeasure] = useState<FichaMeasureType>("load_reps");
 
   const handleExerciseSelect = (result: SearchResult) => {
     setName(result.name);
@@ -100,6 +108,7 @@ export default function AddExerciseModal({
     setVideoUrl(undefined);
     setTip(undefined);
     setSeriesList([{ type: "work", repsMin: 8, repsMax: 12 }]);
+    setMeasure("load_reps");
     setActiveTab("search");
   };
   const handleClose = () => {
@@ -107,14 +116,18 @@ export default function AddExerciseModal({
     onClose();
   };
   const handleAddSeries = () =>
-    setSeriesList((prev) => [...prev, { type: "work", repsMin: 8, repsMax: 12 }]);
+    setSeriesList((prev) => [...prev, newFichaSeries(measure)]);
+  const handleMeasureChange = (next: FichaMeasureType) => {
+    setSeriesList((prev) => convertFichaSeries(prev, next));
+    setMeasure(next);
+  };
   const handleRemoveSeries = (i: number) => {
     if (seriesList.length === 1) return;
     setSeriesList((prev) => prev.filter((_, idx) => idx !== i));
   };
   const handleSeriesChange = (
     i: number,
-    field: "type" | "repsMin" | "repsMax" | "restTime",
+    field: "type" | "repsMin" | "repsMax" | "durationSec" | "restTime",
     value: string | number,
   ) => {
     setSeriesList((prev) =>
@@ -125,7 +138,8 @@ export default function AddExerciseModal({
           return { ...s, restTime: value === "" || n <= 0 ? undefined : n };
         }
         if (field === "type") return { ...s, type: value as SeriesType };
-        return { ...s, [field]: Math.max(1, Number(value) || 1) };
+        const cap = field === "durationSec" ? 3600 : 200;
+        return { ...s, [field]: Math.min(cap, Math.max(1, Number(value) || 1)) };
       }),
     );
   };
@@ -135,12 +149,8 @@ export default function AddExerciseModal({
     const payload: CreateExercisePayload = {
       name: name.trim(),
       muscleGroup,
-      series: seriesList.map((s) => ({
-        type: s.type,
-        repsMin: s.repsMin,
-        repsMax: s.repsMax,
-        ...(s.restTime != null ? { restTime: s.restTime } : {}),
-      })),
+      series: fichaSeriesPayload(seriesList, measure),
+      ...(measure !== "load_reps" && { measureType: measure }),
       ...(videoUrl && { videoUrl }),
       ...(tip && { tip }),
     };
@@ -215,6 +225,25 @@ export default function AddExerciseModal({
               </StyledMuscleGrid>
             </StyledFieldGroup>
 
+            <StyledFieldGroup role="radiogroup" aria-label="Tipo de medida">
+              <StyledLabel as="span">Tipo de medida</StyledLabel>
+              <StyledMuscleGrid>
+                {FICHA_MEASURE_OPTIONS.map((opt) => (
+                  <StyledMuscleChip
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={measure === opt.value}
+                    $selected={measure === opt.value}
+                    onClick={() => handleMeasureChange(opt.value)}
+                  >
+                    {opt.label}
+                  </StyledMuscleChip>
+                ))}
+              </StyledMuscleGrid>
+              <StyledRestTimeHint>{FICHA_MEASURE_OPTIONS.find((o) => o.value === measure)?.hint}</StyledRestTimeHint>
+            </StyledFieldGroup>
+
             <StyledFieldGroup>
               <StyledLabel>{strings.exercises.seriesLabel}</StyledLabel>
               {seriesList.map((series, i) => (
@@ -243,6 +272,21 @@ export default function AddExerciseModal({
                     </StyledRemoveBtn>
                   </StyledSeriesTopRow>
                   <StyledSeriesBottomRow>
+                    {measure === "time" ? (
+                      <StyledSeriesInputGroup>
+                        <StyledRepsInput
+                          type="number"
+                          min={1}
+                          max={3600}
+                          value={series.durationSec ?? ""}
+                          onChange={(e) =>
+                            handleSeriesChange(i, "durationSec", e.target.value)
+                          }
+                          aria-label={`Série ${i + 1} duração em segundos`}
+                        />
+                        <StyledSeriesInputLabel>s de execução</StyledSeriesInputLabel>
+                      </StyledSeriesInputGroup>
+                    ) : (
                     <StyledSeriesInputGroup>
                       <StyledRepsInput
                         type="number"
@@ -267,6 +311,7 @@ export default function AddExerciseModal({
                       />
                       <StyledSeriesInputLabel>reps</StyledSeriesInputLabel>
                     </StyledSeriesInputGroup>
+                    )}
                     <StyledSeriesInputLabel>·</StyledSeriesInputLabel>
                     <StyledSeriesInputGroup $primary>
                       <Timer

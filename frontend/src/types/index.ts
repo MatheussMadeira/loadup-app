@@ -11,6 +11,8 @@ export type {
   TrainingSheet,
   CreateExercisePayload,
   UpdateExercisePayload,
+  SeriesPayload,
+  FichaMeasureType,
 } from "./trainingSheet";
 
 export type {

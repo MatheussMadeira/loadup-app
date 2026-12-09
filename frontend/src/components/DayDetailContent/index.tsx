@@ -1,6 +1,7 @@
 "use client";
 
 import { strings } from "@/constants/strings";
+import { seriesGoalLabel } from "@/lib/program";
 import { recordValueText } from "@/lib/program";
 import { DayRecord, Exercise } from "@/types";
 
@@ -58,9 +59,7 @@ export default function DayDetailContent({
                 {ex.series.map((s, i) => (
                   <StyledSeriesChip key={i}>
                     {strings.exercises.seriesType[s.type]} ·{" "}
-                    {s.repsMin === s.repsMax
-                      ? `${s.repsMin} rep`
-                      : `${s.repsMin}–${s.repsMax} reps`}
+                    {seriesGoalLabel(s)}
                   </StyledSeriesChip>
                 ))}
               </StyledSeriesRow>
