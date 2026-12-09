@@ -9,11 +9,26 @@ import { BackPill, Display, Mono, PuCard, PuPage, Row, Text, ToggleChip } from "
 import { useProgram, useWorkouts } from "@/hooks/useProgram";
 import { usePunchupContent, usePunchupProgress, useUpdatePunchupSettings } from "@/hooks/usePunchup";
 import { getPunchupAudio } from "@/lib/punchup/audio";
+import { DEFAULT_CADENCE } from "@/lib/punchup/calls";
 import { LEVEL_LABEL } from "@/lib/punchup/plan";
 import { getPunchupVoice } from "@/lib/punchup/voice";
 import type { PunchupEquipment, PunchupLevel } from "@/types/punchup";
 
 import { LoadingState, OfflineEmpty } from "../components/common";
+
+/** Cadência das chamadas (P4): a do nível (treinador ou padrão) ou uma faixa fixa. */
+const CADENCE_OPTIONS: Array<{ value: string; label: string; min: number | null; max: number | null }> = [
+  { value: "level", label: "Nível", min: null, max: null },
+  { value: "2-3", label: "2–3 s", min: 2, max: 3 },
+  { value: "3-4", label: "3–4 s", min: 3, max: 4 },
+  { value: "4-5", label: "4–5 s", min: 4, max: 5 },
+  { value: "5-6", label: "5–6 s", min: 5, max: 6 },
+];
+
+function cadenceValue(min?: number | null, max?: number | null): string {
+  if (typeof min !== "number" || typeof max !== "number") return "level";
+  return CADENCE_OPTIONS.find((o) => o.min === min && o.max === max)?.value ?? "level";
+}
 
 /** Configurações do PunchUp (PU_Config). Entra pelo Perfil e pela engrenagem do Hub. */
 export default function PunchupSettingsPage() {
@@ -48,6 +63,7 @@ export default function PunchupSettingsPage() {
   const eq = s.equipment ?? [];
   const toggleEq = (item: PunchupEquipment) => save({ equipment: eq.includes(item) ? eq.filter((e) => e !== item) : [...eq, item] });
   const heavy = s.heavyLegWorkoutIds ?? [];
+  const levelCadence = content.data?.cadence?.[p.level] ?? DEFAULT_CADENCE[p.level];
 
   return (
     <PuPage>
@@ -63,17 +79,20 @@ export default function PunchupSettingsPage() {
           </button>
         </SwitchRow>
         {!hasPt && <Text $muted $size={13}>Sem voz em português neste aparelho: o combo aparece na tela do mesmo jeito.</Text>}
-        <Mono>Frequência</Mono>
+        <Mono>Cadência das chamadas</Mono>
         <Segmented
-          ariaLabel="Frequência da voz"
-          options={[
-            { value: "10", label: "10 s" },
-            { value: "7", label: "7 s" },
-            { value: "4", label: "4 s" },
-          ]}
-          value={String(s.voiceEverySec ?? 7) as "10" | "7" | "4"}
-          onChange={(v) => save({ voiceEverySec: Number(v) as 10 | 7 | 4 })}
+          ariaLabel="Cadência das chamadas"
+          options={CADENCE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+          value={cadenceValue(s.cadenceMinSec, s.cadenceMaxSec)}
+          onChange={(v) => {
+            const o = CADENCE_OPTIONS.find((x) => x.value === v)!;
+            save({ cadenceMinSec: o.min, cadenceMaxSec: o.max });
+          }}
         />
+        <Text $muted $size={13}>
+          Uma chamada a cada {levelCadence.minSec}–{levelCadence.maxSec} s no nível {LEVEL_LABEL[p.level]}
+          {cadenceValue(s.cadenceMinSec, s.cadenceMaxSec) === "level" ? "" : ", mas você escolheu outra"}. Combos longos ganham mais tempo.
+        </Text>
       </Section>
 
       <Section>

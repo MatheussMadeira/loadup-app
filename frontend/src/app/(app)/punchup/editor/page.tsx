@@ -16,6 +16,8 @@ import { LoadingState, OfflineEmpty, PrimaryButton, SecondaryButton } from "../c
 
 const TYPES: Array<{ value: SegmentType; label: string }> = [
   { value: "free", label: "Livre" },
+  { value: "footwork", label: "Footwork" },
+  { value: "defense", label: "Defesa" },
   { value: "combo", label: "Combo" },
   { value: "burst", label: "Explosão" },
   { value: "rest", label: "Descanso" },

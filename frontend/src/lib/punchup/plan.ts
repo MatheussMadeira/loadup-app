@@ -142,11 +142,15 @@ export function editorTemplateId(slug: string, from: number, to: number): string
 }
 
 export const EDITOR_PRESETS: Array<{ id: string; label: string; segments: RoundTemplate["segments"]; rest: number }> = [
+  // P4: blocos de 30–45 s alternando tipos; nenhum round no mesmo estímulo do começo ao fim.
   {
     id: "p-230",
     label: "2:30 + 0:30",
     segments: [
-      { type: "combo", durationSec: 150, intensity: 2 },
+      { type: "combo", durationSec: 40, intensity: 2 },
+      { type: "footwork", durationSec: 30, intensity: 2 },
+      { type: "combo", durationSec: 40, intensity: 2 },
+      { type: "defense", durationSec: 40, intensity: 2 },
       { type: "burst", durationSec: 30, intensity: 3 },
     ],
     rest: 60,
@@ -171,5 +175,15 @@ export const EDITOR_PRESETS: Array<{ id: string; label: string; segments: RoundT
     ),
     rest: 60,
   },
-  { id: "p-3free", label: "3:00 livre", segments: [{ type: "free", durationSec: 180, intensity: 2 }], rest: 60 },
+  {
+    id: "p-3free",
+    label: "3:00 livre",
+    segments: [
+      { type: "free", durationSec: 45, intensity: 2 },
+      { type: "footwork", durationSec: 45, intensity: 2 },
+      { type: "free", durationSec: 45, intensity: 2 },
+      { type: "footwork", durationSec: 45, intensity: 2 },
+    ],
+    rest: 60,
+  },
 ];
