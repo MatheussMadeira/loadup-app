@@ -174,6 +174,8 @@ export default function SessionView({
   const showAdvancingFeedback = useDelayedFlag(isAdvancing);
 
   const seriesInputRef = useRef<SeriesInputRowHandle>(null);
+  // Carga × reps sem carga anterior começa vazia: concluir só depois de preencher.
+  const [seriesReady, setSeriesReady] = useState(true);
   const hasInitialized = useRef(false);
 
   useEffect(() => {
@@ -817,7 +819,7 @@ export default function SessionView({
           previousReps={previousSeriesReps}
           previousRestTime={previousSeriesRestTime}
           dayOfWeek={program ? undefined : dayOfWeek}
-          allowBodyweight={!!program}
+          onReadyChange={setSeriesReady}
           weekRirTarget={weekRirTarget}
         />
 
@@ -910,7 +912,7 @@ export default function SessionView({
                 onClick={() => {
                   void handleSeriesConclude();
                 }}
-                disabled={actionsDisabled}
+                disabled={actionsDisabled || !seriesReady}
                 busy={showAdvancingFeedback}
               >
                 {!showAdvancingFeedback && (

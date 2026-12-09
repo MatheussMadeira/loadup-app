@@ -142,3 +142,44 @@ export function lastTimeLine(
       : null;
   return { text, hint };
 }
+
+type MeasureTypeLike = string | null | undefined;
+type SeriesMeasureLike = "reps" | "time" | "distance";
+
+/**
+ * Carga obrigatória? Só em carga × reps (ou exercício sem tipo, da ficha):
+ * peso do corpo usa carga extra (0 vale), tempo e distância têm carga opcional.
+ */
+export function weightRequired(measureType: MeasureTypeLike, measure: SeriesMeasureLike = "reps"): boolean {
+  if (measure !== "reps") return false;
+  return !measureType || measureType === "load_reps";
+}
+
+/** Carga mínima aceita: 0,5 kg quando é obrigatória; 0 nos demais casos. */
+export function minWeightFor(measureType: MeasureTypeLike, measure: SeriesMeasureLike = "reps"): number {
+  return weightRequired(measureType, measure) ? 0.5 : 0;
+}
+
+/**
+ * Valor inicial do campo de carga. Com carga anterior ou sugestão, ela;
+ * sem nenhuma, vazio quando a carga é obrigatória (nada de 0,5 kg
+ * inventado) e 0 nos demais casos.
+ */
+export function initialWeightValue(
+  resolved: number | null | undefined,
+  measureType: MeasureTypeLike,
+  measure: SeriesMeasureLike = "reps",
+): string {
+  if (resolved != null && Number.isFinite(resolved)) return String(resolved);
+  return weightRequired(measureType, measure) ? "" : "0";
+}
+
+/** A série pode ser concluída com esta carga? Vazio só vale quando ela é opcional. */
+export function weightReady(value: string, measureType: MeasureTypeLike, measure: SeriesMeasureLike = "reps"): boolean {
+  const trimmed = value.trim();
+  const required = weightRequired(measureType, measure);
+  if (trimmed === "") return !required;
+  const parsed = parseFloat(trimmed.replace(",", "."));
+  if (!Number.isFinite(parsed) || parsed > 500) return false;
+  return parsed >= minWeightFor(measureType, measure);
+}
