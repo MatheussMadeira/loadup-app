@@ -92,3 +92,13 @@ export function quickSuggestions(exerciseName?: string | null): string[] {
 
 export const COACH_NOT_CONFIGURED = "Coach ainda não configurado.";
 export const COACH_OFFLINE = "Sem conexão: o Coach precisa de internet. O treino continua normal.";
+
+/**
+ * Título do cartão de troca: a troca muda o treino de vez (próximas vezes
+ * também), então o título nomeia o treino e não fala em "hoje".
+ */
+export function swapCardLabel(workoutTitle?: string | null): string {
+  const title = workoutTitle?.trim();
+  if (!title) return "ALTERAR ESTE TREINO?";
+  return /^treino\b/i.test(title) ? `ALTERAR O ${title.toUpperCase()}?` : `ALTERAR O TREINO ${title.toUpperCase()}?`;
+}

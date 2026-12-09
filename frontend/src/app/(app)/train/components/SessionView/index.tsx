@@ -923,6 +923,7 @@ export default function SessionView({
             onClose={() => setShowCoach(false)}
             context={currentExercise ? `${titleLabel} · ${currentExercise.name.toUpperCase()}` : titleLabel}
             workoutId={program?.workoutId}
+            workoutTitle={program?.title}
             exerciseName={currentExercise?.name}
           />
 

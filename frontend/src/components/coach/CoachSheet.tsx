@@ -5,7 +5,7 @@ import styled, { keyframes } from "styled-components";
 
 import { ConfirmCard, GlassSheet, IconButton } from "@/components/ui";
 import { CoachNotice, StreamingReply, useCoach } from "@/hooks/useCoach";
-import { boldSegments, COACH_NOT_CONFIGURED, COACH_OFFLINE, paragraphs, quickSuggestions, usageHeader } from "@/lib/coach";
+import { boldSegments, COACH_NOT_CONFIGURED, COACH_OFFLINE, paragraphs, quickSuggestions, swapCardLabel, usageHeader } from "@/lib/coach";
 import type { CoachMessage, CoachProposal } from "@/types/coach";
 
 interface CoachSheetProps {
@@ -15,6 +15,8 @@ interface CoachSheetProps {
   context?: string;
   /** Treino aberto na Execução: o Coach usa os ids dele para propor trocas. */
   workoutId?: string;
+  /** "Treino A": título do cartão de troca ("ALTERAR O TREINO A?"). */
+  workoutTitle?: string;
   /** Exercício na tela quando o Coach foi aberto. */
   exerciseName?: string;
 }
@@ -24,7 +26,7 @@ interface CoachSheetProps {
  * Resposta em stream, indicador do que foi lido, aviso de dor em warn e
  * escrita só pelo cartão de confirmação (nada muda sem o "Trocar").
  */
-export function CoachSheet({ open, onClose, context, workoutId, exerciseName }: CoachSheetProps) {
+export function CoachSheet({ open, onClose, context, workoutId, workoutTitle, exerciseName }: CoachSheetProps) {
   const coach = useCoach(open, { workoutId, exerciseName });
   const [draft, setDraft] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
@@ -91,7 +93,7 @@ export function CoachSheet({ open, onClose, context, workoutId, exerciseName }: 
                 </CoachBubble>
               )}
               {coach.messages.map((m) => (
-                <MessageView key={m._id} message={m} onDecide={(id, confirm) => coach.decide.mutate({ id, confirm })} deciding={coach.decide.isPending ? coach.decide.variables?.id : undefined} />
+                <MessageView key={m._id} message={m} workoutTitle={m.proposal?.workoutId === workoutId ? workoutTitle : undefined} onDecide={(id, confirm) => coach.decide.mutate({ id, confirm })} deciding={coach.decide.isPending ? coach.decide.variables?.id : undefined} />
               ))}
               {coach.reply && <ReplyView reply={coach.reply} />}
             </>
@@ -148,8 +150,10 @@ function MessageView({
   message,
   onDecide,
   deciding,
+  workoutTitle,
 }: {
   message: CoachMessage;
+  workoutTitle?: string;
   onDecide: (id: string, confirm: boolean) => void;
   deciding?: string;
 }) {
@@ -160,7 +164,9 @@ function MessageView({
         <ToolLine key={t} label={t} />
       ))}
       {message.content && <AnswerBubble content={message.content} />}
-      {message.proposal && <ProposalView proposal={message.proposal} onDecide={onDecide} busy={deciding === message.proposal.id} />}
+      {message.proposal && (
+        <ProposalView proposal={message.proposal} workoutTitle={workoutTitle} onDecide={onDecide} busy={deciding === message.proposal.id} />
+      )}
     </>
   );
 }
@@ -202,18 +208,29 @@ function renderBold(text: string) {
   return boldSegments(text).map((s, i) => (s.bold ? <b key={i}>{s.text}</b> : <span key={i}>{s.text}</span>));
 }
 
-function ProposalView({ proposal, onDecide, busy }: { proposal: CoachProposal; onDecide: (id: string, confirm: boolean) => void; busy: boolean }) {
+function ProposalView({
+  proposal,
+  onDecide,
+  busy,
+  workoutTitle,
+}: {
+  proposal: CoachProposal;
+  onDecide: (id: string, confirm: boolean) => void;
+  busy: boolean;
+  workoutTitle?: string;
+}) {
   if (proposal.status === "pending" || proposal.status === "applying") {
     return (
       <StyledProposal>
         <ConfirmCard
+          label={swapCardLabel(workoutTitle)}
           before={proposal.before}
           after={proposal.after}
           busy={busy || proposal.status === "applying"}
           onKeep={() => onDecide(proposal.id, false)}
           onConfirm={() => onDecide(proposal.id, true)}
         />
-        <StyledMuted>A troca vale para o treino, também nas próximas vezes.</StyledMuted>
+        <StyledMuted>Vale para este treino nas próximas vezes também, não só hoje.</StyledMuted>
       </StyledProposal>
     );
   }

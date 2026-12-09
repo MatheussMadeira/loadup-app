@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CoachEvent } from "@/types/coach";
 
-import { boldSegments, createSseParser, paragraphs, profileCoachValue, quickSuggestions, usageHeader } from "./coach";
+import { boldSegments, createSseParser, paragraphs, profileCoachValue, quickSuggestions, swapCardLabel, usageHeader } from "./coach";
 
 describe("Coach", () => {
   it("lê o stream mesmo com linhas partidas entre pedaços", () => {
@@ -56,5 +56,14 @@ describe("Coach", () => {
   it("sugestões com o exercício da tela", () => {
     expect(quickSuggestions("Afundo búlgaro")).toEqual(["Quanto de carga hoje?", "Trocar afundo búlgaro", "Boxe me cansou", "Estou com dor"]);
     expect(quickSuggestions()).toEqual(["Quanto de carga hoje?", "Boxe me cansou", "Estou com dor"]);
+  });
+});
+
+describe("Cartão de troca", () => {
+  it("o título nomeia o treino e não fala em hoje (a troca é permanente)", () => {
+    expect(swapCardLabel("Treino A")).toBe("ALTERAR O TREINO A?");
+    expect(swapCardLabel("B")).toBe("ALTERAR O TREINO B?");
+    expect(swapCardLabel(undefined)).toBe("ALTERAR ESTE TREINO?");
+    expect(swapCardLabel("  ")).toBe("ALTERAR ESTE TREINO?");
   });
 });
