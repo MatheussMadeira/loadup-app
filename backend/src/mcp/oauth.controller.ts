@@ -2,15 +2,31 @@ import { Body, Controller, Get, HttpCode, Post, Query, Req, Res, UseGuards } fro
 import type { Request, Response } from 'express';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard';
 import { authorizePage, errorPage } from './authorize-page';
-import { AuthorizeParams, MCP_SCOPE, OAuthError, OAuthService, ValidAuthorize } from './oauth.service';
+import {
+  AuthorizeParams,
+  MCP_SCOPE,
+  OAuthError,
+  OAuthService,
+  ValidAuthorize,
+} from './oauth.service';
 import { publicBaseUrl } from './public-url';
 
 const MINUTE = 60_000;
-const AUTHORIZE_KEYS = ['response_type', 'client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'state', 'scope', 'resource'] as const;
+const AUTHORIZE_KEYS = [
+  'response_type',
+  'client_id',
+  'redirect_uri',
+  'code_challenge',
+  'code_challenge_method',
+  'state',
+  'scope',
+  'resource',
+] as const;
 
 function pick(source: Record<string, unknown>): AuthorizeParams {
   const out: Record<string, string> = {};
-  for (const key of AUTHORIZE_KEYS) if (typeof source[key] === 'string') out[key] = source[key] as string;
+  for (const key of AUTHORIZE_KEYS)
+    if (typeof source[key] === 'string') out[key] = source[key] as string;
   return out;
 }
 
@@ -81,7 +97,11 @@ export class OAuthController {
     const params = pick(query);
     try {
       const request = await this.oauth.validateAuthorize(params);
-      this.html(res, request, authorizePage({ clientName: request.client.clientName, params: { ...params } }));
+      this.html(
+        res,
+        request,
+        authorizePage({ clientName: request.client.clientName, params: { ...params } }),
+      );
     } catch (err) {
       this.authorizeError(res, err);
     }
@@ -102,7 +122,16 @@ export class OAuthController {
       const code = email && password ? await this.oauth.approve(request, email, password) : null;
       if (!code) {
         res.status(401);
-        return this.html(res, request, authorizePage({ clientName: request.client.clientName, params: { ...params }, email, error: 'Email ou senha incorretos.' }));
+        return this.html(
+          res,
+          request,
+          authorizePage({
+            clientName: request.client.clientName,
+            params: { ...params },
+            email,
+            error: 'Email ou senha incorretos.',
+          }),
+        );
       }
       const target = new URL(request.redirectUri);
       target.searchParams.set('code', code);
@@ -134,7 +163,9 @@ export class OAuthController {
 
   /** HTML com CSP própria: estilo inline e envio do formulário para cá e para o redirect do cliente. */
   private html(res: Response, request: Pick<ValidAuthorize, 'redirectUri'> | null, html: string) {
-    const formTargets = ["'self'", ...(request ? [new URL(request.redirectUri).origin] : [])].join(' ');
+    const formTargets = ["'self'", ...(request ? [new URL(request.redirectUri).origin] : [])].join(
+      ' ',
+    );
     res.setHeader(
       'Content-Security-Policy',
       `default-src 'none'; style-src 'unsafe-inline'; form-action ${formTargets}; frame-ancestors 'none'; base-uri 'none'`,

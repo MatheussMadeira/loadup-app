@@ -97,6 +97,43 @@ describe('PunchUp (e2e)', () => {
     expect(progress.body.next.slug).toBe('beg-1');
   });
 
+  it('pular round: registra os rounds, tira só o trabalho deles e não vira parcial; encerrar antes vira', async () => {
+    const user = await registerUser(ctx);
+    const full = plan('beg-3');
+    const less = full.workSec - 2 * 180;
+    const skippedRounds = [
+      { blockIndex: 2, kind: 'shadow', round: 3, title: 'Shadow livre' },
+      { blockIndex: 2, kind: 'shadow', round: 4 },
+      { blockIndex: 2, kind: 'shadow', round: 4 },
+    ];
+    const done = await complete(user, 'beg-3', {
+      workSec: less,
+      shadowRoundsDone: full.shadowRounds - 2,
+      completedAll: true,
+      endedEarly: false,
+      skippedRounds,
+    }).expect(201);
+    expect(done.body.session.feedback.completedAll).toBe(false);
+    expect(done.body.session.endedEarly).toBe(false);
+    expect(done.body.session.skippedRounds).toEqual([
+      { blockIndex: 2, kind: 'shadow', round: 3, title: 'Shadow livre' },
+      { blockIndex: 2, kind: 'shadow', round: 4 },
+    ]);
+    const fullBase = sessionXp({ level: 'beginner', workSec: less, completedAll: true, short: false });
+    expect(done.body.xp.total).toBe(fullBase);
+
+    const early = await complete(user, 'beg-4', { workSec: 600, completedAll: false, endedEarly: true }).expect(201);
+    expect(early.body.xp.total).toBe(sessionXp({ level: 'beginner', workSec: 600, completedAll: false, short: false }));
+
+    const history = await callTool(ctx.app.get(TrainingDomainService), user.id, 'get_punchup_history', {});
+    const text = JSON.stringify(JSON.parse(history!.content[0].text));
+    expect(text).toContain('"skippedRounds":[{"kind":"shadow","round":4,"title":"Shadow livre"},{"kind":"shadow","round":5}]');
+    expect(text).toContain('"endedEarly":true');
+
+    const bad = await complete(user, 'beg-1', { skippedRounds: [{ blockIndex: 1, kind: 'warmup', round: 0 }] }).expect(400);
+    expect(bad.body.message).toBeTruthy();
+  });
+
   it('conclusão offline sem o início chegar; data até 3 dias atrás', async () => {
     const user = await registerUser(ctx);
     const old = saoPauloDayKey(new Date(Date.now() - 5 * 86_400_000));
@@ -176,6 +213,13 @@ describe('PunchUp (e2e)', () => {
     }
     expect(progress.body).toMatchObject({ testUnlocked: true, next: { slug: 'beg-test', isTest: true } });
 
+    // Pulou um round: reprova mesmo marcando "completei" e notas boas.
+    const skip = await complete(user, 'beg-test', {
+      technique: 9,
+      breath: 9,
+      skippedRounds: [{ blockIndex: 2, kind: 'shadow', round: 1 }],
+    }).expect(201);
+    expect(skip.body).toMatchObject({ testPassed: false, levelUp: null });
     // Reprovada (técnica 5): sem bônus, sem subir.
     const fail = await complete(user, 'beg-test', { technique: 5 }).expect(201);
     expect(fail.body).toMatchObject({ testPassed: false, levelUp: null });

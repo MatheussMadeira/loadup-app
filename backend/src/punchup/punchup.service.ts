@@ -109,6 +109,13 @@ export interface CompleteInput extends SessionChoice {
   effort: number;
   note?: string;
   pain?: { outcome: 'stopped' | 'discomfort'; at?: string; note?: string };
+  skippedRounds?: Array<{
+    blockIndex: number;
+    kind: 'rope' | 'shadow';
+    round: number;
+    title?: string;
+  }>;
+  endedEarly?: boolean;
 }
 
 export interface GymBoxingInput {
@@ -161,6 +168,17 @@ export interface TemplateInput {
 const bad = (code: string, message: string) => new BadRequestException({ code, message });
 
 /** true/false (versão antiga do campo) viram sim/não. */
+/** Um registro por round (o app pode mandar repetido ao desfazer e pular de novo). */
+function uniqueSkips<T extends { blockIndex: number; round: number }>(list: T[]): T[] {
+  const seen = new Set<string>();
+  return list.filter((r) => {
+    const key = `${r.blockIndex}:${r.round}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function gymProgress(value: GymProgress | boolean | null | undefined): GymProgress | null {
   if (value === true) return 'yes';
   if (value === false) return 'no';
@@ -856,7 +874,12 @@ export class PunchupService {
       };
     }
     const stoppedForPain = session.pain?.outcome === 'stopped';
-    const completedAll = input.completedAll && !stoppedForPain;
+    const skipped = uniqueSkips(input.skippedRounds ?? []);
+    // Round pulado: não completou todos (e reprova a prova), mas a sessão não vira "parcial".
+    const completedAll = input.completedAll && !stoppedForPain && skipped.length === 0;
+    // Fator 0,5 só para quem encerra antes do fim. App antigo (sem endedEarly): "não completei" vale como antes.
+    const partial =
+      stoppedForPain || input.endedEarly === true || (!input.completedAll && skipped.length === 0);
     const { est } = await this.plan(userId, {
       slug: session.slug,
       short: session.short,
@@ -887,6 +910,7 @@ export class PunchupService {
       level: session.level,
       workSec,
       completedAll,
+      partial,
       short: session.short,
       testPassed: !!passed,
     });
@@ -898,6 +922,13 @@ export class PunchupService {
     session.workSec = workSec;
     session.durationSec = input.durationSec;
     session.shadowRoundsDone = shadowRoundsDone;
+    session.skippedRounds = skipped.map((r) => ({
+      blockIndex: r.blockIndex,
+      kind: r.kind,
+      round: r.round,
+      ...(r.title?.trim() && { title: r.title.trim() }),
+    }));
+    session.endedEarly = input.endedEarly ?? null;
     session.feedback = {
       completedAll,
       breath: input.breath,
@@ -1002,6 +1033,12 @@ export class PunchupService {
         workMinutes: Math.round(s.workSec / 60),
         durationMinutes: Math.round(s.durationSec / 60),
         shadowRounds: `${s.shadowRoundsDone}/${s.shadowRoundsPlanned}`,
+        skippedRounds: (s.skippedRounds ?? []).map((r) => ({
+          kind: r.kind,
+          round: r.round + 1,
+          ...(r.title && { title: r.title }),
+        })),
+        endedEarly: s.endedEarly ?? null,
         feedback: s.feedback,
         pain: s.pain,
         xp: s.xp?.total ?? 0,

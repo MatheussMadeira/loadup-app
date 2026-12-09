@@ -85,6 +85,28 @@ export class PunchupPainDto {
   note?: string;
 }
 
+/** Round pulado no treino (corda ou shadow), para o Coach e o treinador verem o padrão. */
+export class PunchupSkippedRoundDto {
+  @IsInt()
+  @Min(0)
+  @Max(30)
+  blockIndex: number;
+
+  @IsIn(['rope', 'shadow'])
+  kind: 'rope' | 'shadow';
+
+  /** Índice do round no bloco, a partir de 0. */
+  @IsInt()
+  @Min(0)
+  @Max(30)
+  round: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  title?: string;
+}
+
 /** Conclusão com o feedback. Leva a escolha da sessão para funcionar mesmo se o início não chegou. */
 export class CompletePunchupSessionDto extends SessionChoiceDto {
   @IsOptional()
@@ -134,6 +156,19 @@ export class CompletePunchupSessionDto extends SessionChoiceDto {
   @ValidateNested()
   @Type(() => PunchupPainDto)
   pain?: PunchupPainDto;
+
+  /** Rounds pulados (app novo). Ausente no app antigo. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(60)
+  @ValidateNested({ each: true })
+  @Type(() => PunchupSkippedRoundDto)
+  skippedRounds?: PunchupSkippedRoundDto[];
+
+  /** Encerrou o treino antes do fim ("Encerrar treino aqui"). Só o app novo manda. */
+  @IsOptional()
+  @IsBoolean()
+  endedEarly?: boolean;
 }
 
 export class GymBoxingDto {

@@ -143,6 +143,9 @@ describe('PunchUp: conteúdo (P0)', () => {
     expect(sessionXp({ level: 'intermediate', workSec: 16 * 60, completedAll: true, short: true })).toBe(92);
     expect(sessionXp({ level: 'intermediate', workSec: 10 * 60, completedAll: false, short: false })).toBe(70);
     expect(sessionXp({ level: 'beginner', workSec: 20 * 60, completedAll: true, short: false, testPassed: true })).toBe(220);
+    // Round pulado: não completou, mas não é parcial (base cheia, só o trabalho cai).
+    expect(sessionXp({ level: 'intermediate', workSec: 30 * 60, completedAll: false, partial: false, short: false })).toBe(160);
+    expect(sessionXp({ level: 'intermediate', workSec: 30 * 60, completedAll: true, partial: true, short: false })).toBe(110);
     for (const level of LEVELS) {
       const list = PUNCHUP_SESSIONS.filter((s) => s.level === level && !s.isTest);
       const total = list.reduce(

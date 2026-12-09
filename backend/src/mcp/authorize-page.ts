@@ -1,7 +1,10 @@
 /** Tela de login/consentimento do conector (HTML simples servido pela API). */
 
 const escape = (value: string) =>
-  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  value.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
 
 const STYLE = `
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0e0f11;color:#f2f2f2;font:16px/1.5 system-ui,-apple-system,sans-serif}
@@ -17,7 +20,12 @@ function page(title: string, body: string) {
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escape(title)}</title><style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
 }
 
-export function authorizePage(input: { clientName: string; params: Record<string, string | undefined>; error?: string; email?: string }) {
+export function authorizePage(input: {
+  clientName: string;
+  params: Record<string, string | undefined>;
+  error?: string;
+  email?: string;
+}) {
   const hidden = Object.entries(input.params)
     .filter(([, v]) => typeof v === 'string')
     .map(([k, v]) => `<input type="hidden" name="${escape(k)}" value="${escape(v!)}">`)

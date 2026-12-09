@@ -239,6 +239,8 @@ export interface PunchupHistoryLike {
     status: string;
     short: boolean;
     shadowRounds: string;
+    skippedRounds?: Array<{ kind: string; round: number; title?: string }>;
+    endedEarly?: boolean | null;
     workMinutes: number;
     feedback: {
       completedAll: boolean;
@@ -275,6 +277,16 @@ export function punchupSummary(
         ? `${s.shadowRounds} rounds, ${s.workMinutes} min de trabalho`
         : 'não concluída',
     ];
+    if (s.skippedRounds?.length)
+      parts.push(
+        `pulou ${s.skippedRounds
+          .map(
+            (r) =>
+              `${r.kind === 'rope' ? 'corda' : 'shadow'} ${r.round}${r.title ? ` (${r.title})` : ''}`,
+          )
+          .join(', ')}`,
+      );
+    if (s.endedEarly) parts.push('encerrou antes do fim');
     if (f)
       parts.push(
         `${f.completedAll ? 'completou' : 'não completou'} · fôlego ${f.breath} · técnica ${f.technique} · esforço ${f.effort}${f.note ? ` · "${f.note.slice(0, 80)}"` : ''}`,

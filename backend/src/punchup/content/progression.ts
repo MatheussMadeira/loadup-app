@@ -40,13 +40,19 @@ export interface SessionXpInput {
   /** Segundos de trabalho efetivamente feitos (o motor do round mede). */
   workSec: number;
   completedAll: boolean;
+  /**
+   * Encerrou antes do fim (fator 0,5). Ausente: vale !completedAll, como antes.
+   * Round pulado não é parcial: só deixa de somar o trabalho dele.
+   */
+  partial?: boolean;
   short: boolean;
   testPassed?: boolean;
 }
 
 export function sessionXp(input: SessionXpInput): number {
   const base = SESSION_BASE_XP[input.level];
-  const factor = !input.completedAll ? PARTIAL_BASE_FACTOR : input.short ? SHORT_BASE_FACTOR : 1;
+  const partial = input.partial ?? !input.completedAll;
+  const factor = partial ? PARTIAL_BASE_FACTOR : input.short ? SHORT_BASE_FACTOR : 1;
   const work = Math.floor(Math.max(0, input.workSec) / 60) * XP_PER_WORK_MINUTE;
   return Math.round(base * factor) + work + (input.testPassed ? TEST_PASSED_BONUS_XP : 0);
 }
