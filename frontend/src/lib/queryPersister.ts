@@ -43,6 +43,8 @@ export function shouldPersistQuery(query: Query): boolean {
   // Status do Coach (configurado, uso do dia) só vale fresco: um "não
   // configurado" antigo no disco escondia o Coach depois da chave entrar.
   if (root === "coach" && query.queryKey[1] === "status") return false;
+  // Avisos do "Antes do treino" dependem do dia: um de ontem no disco engana.
+  if (root === "punchup" && query.queryKey[1] === "precheck") return false;
 
   return true;
 }

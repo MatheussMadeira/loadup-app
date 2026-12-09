@@ -6,6 +6,7 @@ import StyledComponentsRegistry from "@/lib/registry";
 import splashScreens from "@/lib/pwaSplashScreens.json";
 import { THEME_BOOT_SCRIPT } from "@/styles/themePreference";
 import "@/styles/tokens.css";
+import "@/styles/tokens-punchup.css";
 import Providers from "./providers";
 
 // next/font baixa as fontes no build e serve do próprio app: sem Google Fonts

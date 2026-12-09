@@ -9,6 +9,7 @@ import { tokenStorage } from "@/lib/tokenStorage";
 import { StartProgramSessionResponse } from "@/types";
 
 import { PROGRAM_NEXT_KEY } from "./useProgram";
+import { PUNCHUP_PROGRESS_KEY } from "./usePunchup";
 import { mergePending, TODAY_KEY } from "./useSession";
 
 const RETRY_INTERVAL_MS = 20_000;
@@ -101,6 +102,20 @@ export function useOfflineSync(): OfflineSync {
         const session = (event.result as StartProgramSessionResponse).session;
         void mergePending(session).then((merged) => qc.setQueryData(TODAY_KEY, merged));
         void qc.invalidateQueries({ queryKey: PROGRAM_NEXT_KEY });
+        return;
+      }
+      if (item.kind === "punchup") {
+        void qc.invalidateQueries({ queryKey: PUNCHUP_PROGRESS_KEY });
+        void qc.invalidateQueries({ queryKey: PROGRAM_NEXT_KEY });
+        if (event.type === "dropped") {
+          const reason = event.error instanceof Error ? event.error.message : "";
+          toast.error(`Um registro do PunchUp foi recusado pelo servidor${reason ? ` (${reason})` : ""}.`, {
+            id: `punchup-dropped-${item.clientId}`,
+            duration: 8000,
+          });
+        } else if (item.attempts > 0 && (item.payload as { op?: string }).op === "complete") {
+          toast.success("Treino de boxe sincronizado.", { id: "punchup-synced" });
+        }
         return;
       }
       if (event.type === "sent") {

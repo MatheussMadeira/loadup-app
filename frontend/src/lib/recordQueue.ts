@@ -3,6 +3,7 @@
 import { get, set } from "idb-keyval";
 
 import { programService } from "@/services/programService";
+import { punchupService } from "@/services/punchupService";
 import { sessionService } from "@/services/sessionService";
 import {
   Activity,
@@ -16,6 +17,12 @@ import {
   TrainingSession,
   UpdateRecordPayload,
 } from "@/types";
+import type {
+  CompletePunchupPayload,
+  GymBoxingPayload,
+  PunchupPain,
+  SessionChoice,
+} from "@/types/punchup";
 
 import {
   isLocalSessionId,
@@ -50,6 +57,23 @@ export interface ActivityQueuePayload {
   date: string;
 }
 
+/**
+ * PunchUp: início, dor e conclusão da sessão (sessionClientId = clientId da
+ * sessão no backend) e o boxe na academia. Vão na ordem em que entraram.
+ */
+export type PunchupQueuePayload =
+  | { op: "start"; sessionClientId: string; choice: SessionChoice }
+  | { op: "pain"; sessionClientId: string; pain: PunchupPain }
+  | { op: "complete"; sessionClientId: string; payload: CompletePunchupPayload }
+  | { op: "gym"; payload: GymBoxingPayload };
+
+export type QueuedPunchup = QueuedRecord<PunchupQueuePayload>;
+export const isPunchupItem = (item: QueuedItem): item is QueuedPunchup => item.kind === "punchup";
+
+/** Ids dos itens do PunchUp na fila (o da sessão vai no payload). */
+export const punchupQueueId = (op: "start" | "pain" | "complete", sessionClientId: string) =>
+  `pu-${op}-${sessionClientId}`;
+
 /** Notas do check-in na tela de concluído (PATCH /:sessionId/ratings). */
 export type RatingsQueuePayload = SessionRatings;
 
@@ -59,13 +83,15 @@ export type QueuePayload =
   | CompleteSessionPayload
   | StartQueuePayload
   | ActivityQueuePayload
-  | UpdateQueuePayload;
+  | UpdateQueuePayload
+  | PunchupQueuePayload;
 export type QueueResponse =
   | AddRecordResponse
   | CompleteSessionResponse
   | StartProgramSessionResponse
   | Activity
-  | TrainingSession;
+  | TrainingSession
+  | unknown;
 export type QueuedItem = QueuedRecord<QueuePayload>;
 export type QueuedSet = QueuedRecord<AddRecordPayload>;
 export type QueuedStart = QueuedRecord<StartQueuePayload>;
@@ -198,6 +224,7 @@ export const recordQueue = createOfflineQueue<QueuePayload, QueueResponse>({
       const payload = item.payload as ActivityQueuePayload;
       return programService.logActivity({ type: payload.type, date: payload.date });
     }
+    if (item.kind === "punchup") return sendPunchup(item.payload as PunchupQueuePayload);
     const sessionId = await targetSessionId(item);
     if (item.kind === "complete") {
       const rejected = await getRejected(item.userId, item.sessionId);
@@ -233,6 +260,19 @@ export const recordQueue = createOfflineQueue<QueuePayload, QueueResponse>({
     emit({ type: "dropped", item, error });
   },
 });
+
+function sendPunchup(payload: PunchupQueuePayload): Promise<unknown> {
+  switch (payload.op) {
+    case "start":
+      return punchupService.startSession(payload.sessionClientId, payload.choice);
+    case "pain":
+      return punchupService.reportPain(payload.sessionClientId, payload.pain);
+    case "complete":
+      return punchupService.completeSession(payload.sessionClientId, payload.payload);
+    case "gym":
+      return punchupService.logGym(payload.payload);
+  }
+}
 
 async function recordRejection(item: QueuedSet, error: unknown) {
   await addRejected({
