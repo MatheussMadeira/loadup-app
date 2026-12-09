@@ -8,15 +8,25 @@ export const NAV_TABS = [
 
 /** Rotas que pertencem a cada aba além da própria (a ficha mora no Início). */
 const TAB_ALIASES: Record<string, string[]> = {
-  "/home": ["/training-plan", "/session"],
+  "/home": ["/training-plan", "/session", "/punchup"],
   "/queue": ["/program"],
   "/progress": [],
   "/profile": ["/friends", "/history"],
 };
 
-/** Modo treino (Execução, Timer, Coach, Concluído): a barra some. */
+/** Modo treino (Execução, Timer, Coach, Concluído; treino do PunchUp): a barra some. */
 export function isWorkoutMode(pathname: string): boolean {
-  return pathname === "/train" || pathname.startsWith("/train/") || pathname === "/session/completed";
+  return (
+    pathname === "/train" ||
+    pathname.startsWith("/train/") ||
+    pathname === "/session/completed" ||
+    pathname === "/punchup/treino"
+  );
+}
+
+/** Módulo do PunchUp: o destaque troca de limão para carmim (data-module no <html>). */
+export function moduleOf(pathname: string): "punchup" | "loadup" {
+  return pathname === "/punchup" || pathname.startsWith("/punchup/") ? "punchup" : "loadup";
 }
 
 export function activeTab(pathname: string): string | null {

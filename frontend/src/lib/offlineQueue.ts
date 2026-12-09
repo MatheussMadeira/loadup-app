@@ -23,9 +23,11 @@ export interface QueuedRecord<P = unknown> {
    * 'complete' (a conclusão do treino, que precisa ir depois das séries da
    * mesma sessão), 'start' (início de sessão do modo programa, sessionId
    * local), 'activity' (ex.: "fiz boxe hoje") ou 'update' (edição de uma
-   * série; um item por série: a edição seguinte substitui a anterior).
+   * série; um item por série: a edição seguinte substitui a anterior) ou
+   * 'punchup' (início, dor e conclusão de sessão do PunchUp e boxe na
+   * academia, pelo clientId da sessão).
    */
-  kind?: "record" | "complete" | "start" | "activity" | "update" | "ratings";
+  kind?: "record" | "complete" | "start" | "activity" | "update" | "ratings" | "punchup";
   clientId: string;
   sessionId: string;
   userId: string;

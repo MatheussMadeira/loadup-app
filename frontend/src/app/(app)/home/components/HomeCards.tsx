@@ -31,28 +31,13 @@ export function CycleCard({ cycle }: { cycle: CycleInfo }) {
 }
 
 /** Semana (N/meta) e a fila A B C D com estados. */
-export function WeekQueueCards({ week, queue }: { week?: WeekSummary; queue?: ProgramQueue }) {
+/**
+ * Metas da semana e fila. Com `boxing` (PunchUp, PU_EntradaInicio): Força e
+ * Boxe lado a lado e separados; a fila vai abaixo, inteira.
+ */
+export function WeekQueueCards({ week, queue, boxing }: { week?: WeekSummary; queue?: ProgramQueue; boxing?: React.ReactNode }) {
   const blocked = queue?.queue.find((q) => q.state === "next" && q.reason) ?? queue?.queue.find((q) => q.state === "blocked");
-  return (
-    <StyledTwo>
-      <Card style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
-        <Eyebrow>Semana</Eyebrow>
-        {week ? (
-          <>
-            <StyledBig>
-              {week.done}
-              <span>/{week.target} treinos</span>
-            </StyledBig>
-            <StyledBars style={{ gridTemplateColumns: `repeat(${Math.max(1, week.target)}, minmax(0, 1fr))` }} aria-hidden="true">
-              {Array.from({ length: Math.max(1, week.target) }, (_, i) => (
-                <span key={i} data-on={i < week.done} />
-              ))}
-            </StyledBars>
-          </>
-        ) : (
-          <StyledMuted>…</StyledMuted>
-        )}
-      </Card>
+  const queueCard = (
       <Card as={Link} href="/queue" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 8, textDecoration: "none", color: "inherit" }}>
         <Eyebrow>Fila</Eyebrow>
         {queue ? (
@@ -70,7 +55,32 @@ export function WeekQueueCards({ week, queue }: { week?: WeekSummary; queue?: Pr
           <StyledMuted>…</StyledMuted>
         )}
       </Card>
+  );
+  return (
+    <>
+    <StyledTwo>
+      <Card style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
+        <Eyebrow>{boxing ? "Força" : "Semana"}</Eyebrow>
+        {week ? (
+          <>
+            <StyledBig>
+              {week.done}
+              <span>/{week.target} treinos</span>
+            </StyledBig>
+            <StyledBars style={{ gridTemplateColumns: `repeat(${Math.max(1, week.target)}, minmax(0, 1fr))` }} aria-hidden="true">
+              {Array.from({ length: Math.max(1, week.target) }, (_, i) => (
+                <span key={i} data-on={i < week.done} />
+              ))}
+            </StyledBars>
+          </>
+        ) : (
+          <StyledMuted>…</StyledMuted>
+        )}
+      </Card>
+      {boxing ?? queueCard}
     </StyledTwo>
+    {boxing && queue && queueCard}
+    </>
   );
 }
 

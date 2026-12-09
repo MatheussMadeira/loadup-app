@@ -1,0 +1,272 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { PuCard, PuPage, Text } from "@/components/punchup/ui";
+import { drainSoon, queuePunchupPain, useCompletePunchup, usePunchupContent, usePunchupProgress } from "@/hooks/usePunchup";
+import { getPunchupAudio } from "@/lib/punchup/audio";
+import { buildTimeline, elapsedSec, roundsDoneAt, workSecAt } from "@/lib/punchup/engine";
+import { estimateXp, itemSeconds, resolveBlocks, templateMap } from "@/lib/punchup/plan";
+import {
+  completeLap,
+  completionPayload,
+  endEarly,
+  finishBlock,
+  FinishForm as FinishFormValues,
+  isRoundBlock,
+  loadRun,
+  pauseRun,
+  PunchupRun,
+  resumeRun,
+  saveRun,
+  skipNextBlock,
+  startNextBlock,
+  toggleItem,
+} from "@/lib/punchup/run";
+import { createWakeLock } from "@/lib/punchup/wakeLock";
+import { tokenStorage } from "@/lib/tokenStorage";
+import type { PunchupPain } from "@/types/punchup";
+
+import { Checklist } from "./Checklist";
+import { FinishForm, FinishResult, FinishXp } from "./Finish";
+import { PainScreen, PausedScreen, TransitionScreen } from "./Overlays";
+import { RoundRunner } from "./RoundRunner";
+
+const DEFAULT_SETTINGS = { voice: true, voiceEverySec: 7 as const, bellVolume: 0.8 };
+
+/**
+ * Treino do PunchUp: blocos em sequência (itens ou rounds), troca de bloco,
+ * pausa, dor e fim. O estado mora no aparelho (lib/punchup/run) e o início,
+ * a dor e a conclusão vão pela fila offline.
+ */
+export default function PunchupWorkoutPage() {
+  const router = useRouter();
+  const content = usePunchupContent();
+  const progress = usePunchupProgress();
+  const complete = useCompletePunchup();
+  const [run, setRunState] = useState<PunchupRun | null | undefined>(undefined);
+  const [painOpen, setPainOpen] = useState(false);
+  const [outcome, setOutcome] = useState<FinishResult | null>(null);
+  const [online, setOnline] = useState(true);
+  const [wakeActive, setWakeActive] = useState(false);
+  const wake = useRef(createWakeLock());
+
+  useEffect(() => {
+    setRunState(loadRun(tokenStorage.getUserId()));
+    const update = () => setOnline(navigator.onLine !== false);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+
+  const setRun = useCallback((next: PunchupRun | null) => {
+    saveRun(next);
+    setRunState(next);
+  }, []);
+
+  const session = run ? content.data?.sessions.find((s) => s.slug === run.slug) : undefined;
+  const templates = useMemo(() => templateMap(content.data?.templates ?? []), [content.data]);
+  const blocks = useMemo(
+    () => (session && run ? resolveBlocks(session, { short: run.short, equipment: run.equipment }) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [session, run?.short, run?.equipment.join(",")],
+  );
+  const block = run ? blocks[run.blockIndex] : undefined;
+  const timeline = useMemo(() => (block && isRoundBlock(block) ? buildTimeline(block, templates) : null), [block, templates]);
+  const settings = progress.data?.settings ?? DEFAULT_SETTINGS;
+
+  // Tela acesa enquanto há treino; solta no fim.
+  const training = !!run && run.stage !== "finish";
+  useEffect(() => {
+    const lock = wake.current;
+    const stop = lock.keepOnVisible(setWakeActive);
+    if (training) void lock.acquire();
+    else void lock.release();
+    return () => {
+      stop();
+    };
+  }, [training]);
+  useEffect(() => () => void wake.current.release(), []);
+
+  if (run === undefined) return null;
+
+  if (!run && !outcome) {
+    return (
+      <PuPage $nav={false}>
+        <PuCard $dashed>
+          <Text>Nenhum treino do PunchUp em andamento.</Text>
+          <Link href="/punchup" className="inline-link">
+            Ir para o PunchUp ›
+          </Link>
+        </PuCard>
+      </PuPage>
+    );
+  }
+
+  if (outcome) {
+    return (
+      <PuPage $nav={false}>
+        <FinishXp outcome={outcome} onDone={() => router.replace("/punchup")} />
+      </PuPage>
+    );
+  }
+
+  const r = run!;
+  if (!content.data || !session || !block) {
+    return (
+      <PuPage $nav={false}>
+        <PuCard $dashed>
+          <Text>{content.isLoading ? "Carregando a sessão…" : "Sessão indisponível neste aparelho."}</Text>
+          <Link href="/punchup" className="inline-link">
+            Voltar ao PunchUp
+          </Link>
+        </PuCard>
+      </PuPage>
+    );
+  }
+
+  /** O que já foi feito do bloco atual (encerrar no meio). */
+  const partial = () => {
+    if (timeline && r.clock) {
+      const t = elapsedSec(r.clock, Date.now());
+      return { workSec: workSecAt(timeline, t), shadowRounds: block.kind === "shadow" ? roundsDoneAt(timeline, t) : 0 };
+    }
+    const lapSec = block.kind === "circuit" ? r.checked.reduce((s, i) => s + itemSeconds(block.items![i]), 0) : 0;
+    return { workSec: lapSec, shadowRounds: 0 };
+  };
+
+  const reportPain = (outcome: PunchupPain["outcome"]) => {
+    const pain: PunchupPain = { outcome, at: new Date().toISOString() };
+    void queuePunchupPain(r.clientId, pain).then(drainSoon);
+    return pain;
+  };
+
+  const onPainStop = () => {
+    const pain = reportPain("stopped");
+    setPainOpen(false);
+    setRun(endEarly({ ...r, pain }, partial(), Date.now()));
+  };
+  const onPainDiscomfort = () => {
+    const pain = reportPain("discomfort");
+    setPainOpen(false);
+    setRun({ ...r, pain: r.pain?.outcome === "stopped" ? r.pain : pain });
+  };
+
+  const plannedShadow = blocks.filter((b) => b.kind === "shadow").reduce((n, b) => n + (b.rounds?.length ?? 0), 0);
+
+  if (r.stage === "finish") {
+    const submit = (form: FinishFormValues) => {
+      const payload = completionPayload(r, form);
+      complete.mutate(
+        { sessionClientId: r.clientId, payload },
+        {
+          onSuccess: (res) => {
+            setRun(null);
+            if (res.kind === "done") setOutcome({ kind: "done", result: res.result });
+            else {
+              setOutcome({
+                kind: "queued",
+                estimate: estimateXp(content.data!.xpRules, {
+                  level: r.level,
+                  workSec: payload.workSec,
+                  completedAll: payload.completedAll,
+                  short: r.short,
+                }),
+                progress: progress.data,
+              });
+            }
+          },
+          onError: (e) => toast.error(e instanceof Error ? e.message : "Não deu para salvar o treino."),
+        },
+      );
+    };
+    return (
+      <PuPage $nav={false}>
+        <FinishForm run={r} plannedShadowRounds={plannedShadow} busy={complete.isPending} onSubmit={submit} />
+      </PuPage>
+    );
+  }
+
+  if (r.stage === "transition") {
+    const next = blocks[r.blockIndex + 1];
+    return (
+      <TransitionScreen
+        done={block}
+        next={next}
+        nextNumber={r.blockIndex + 2}
+        total={blocks.length}
+        templates={templates}
+        endsAt={r.transitionEndsAt ?? Date.now()}
+        onStart={() => {
+          void getPunchupAudio().unlock();
+          setRun(startNextBlock(r, blocks, Date.now()));
+        }}
+        onSkip={() => setRun(skipNextBlock(r, blocks, Date.now()))}
+      />
+    );
+  }
+
+  const info = `${session.title} · bloco ${r.blockIndex + 1} de ${blocks.length}`;
+
+  if (timeline && r.clock) {
+    return (
+      <>
+        <RoundRunner
+          key={r.blockIndex}
+          run={r}
+          block={block}
+          templates={templates}
+          settings={settings}
+          online={online}
+          wakeLockActive={wakeActive}
+          onPause={() => setRun(pauseRun(r, Date.now()))}
+          onChangeClock={(clock) => setRun({ ...r, clock })}
+          onBlockDone={(done) => setRun(finishBlock(loadRun(r.userId) ?? r, blocks, done, Date.now()))}
+        />
+        {r.clock.pausedAt !== null && !painOpen && (
+          <PausedScreen
+            info={info}
+            onResume={() => {
+              void getPunchupAudio().unlock();
+              setRun(resumeRun(r, Date.now()));
+            }}
+            onPain={() => setPainOpen(true)}
+            onEnd={() => setRun(endEarly(r, partial(), Date.now()))}
+          />
+        )}
+        {painOpen && <PainScreen onStop={onPainStop} onDiscomfort={onPainDiscomfort} />}
+      </>
+    );
+  }
+
+  return (
+    <PuPage $nav={false}>
+      <Checklist
+        run={r}
+        block={block}
+        blockNumber={r.blockIndex + 1}
+        blockCount={blocks.length}
+        glossary={content.data.glossary}
+        online={online}
+        onToggle={(i) => setRun(toggleItem(loadRun(r.userId) ?? r, i))}
+        onCompleteLap={() => {
+          const lapSec = block.kind === "circuit" ? r.checked.reduce((s, i) => s + itemSeconds(block.items![i]), 0) : 0;
+          const withWork = { ...r, workSecDone: r.workSecDone + lapSec };
+          const lap = completeLap(withWork, block, Date.now());
+          setRun(lap.blockDone ? finishBlock(lap.run, blocks, { workSec: 0, shadowRounds: 0 }, Date.now()) : lap.run);
+        }}
+        onSkipRest={() => setRun({ ...r, lapRestEndsAt: null })}
+        onPain={() => setPainOpen(true)}
+        onEnd={() => setRun(endEarly(r, partial(), Date.now()))}
+      />
+      {painOpen && <PainScreen onStop={onPainStop} onDiscomfort={onPainDiscomfort} />}
+    </PuPage>
+  );
+}

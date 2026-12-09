@@ -16,6 +16,8 @@ import { todayIso } from "@/lib/formatDate";
 import { compactSeries, estimateMinutes, inProgressLine, workoutLetter } from "@/lib/homeView";
 import { homeSession, uniqueWarnings, warningText, workoutTitle } from "@/lib/program";
 
+import { BoxingWeekCard, PunchupHomeCard } from "@/components/punchup/HomeEntry";
+
 import { CycleCard, LastSessionCard, WeekQueueCards } from "../HomeCards";
 
 const PREVIEW = 3;
@@ -188,7 +190,9 @@ export default function ProgramHome() {
         </Card>
       )}
 
-      <WeekQueueCards week={week.data} queue={queue.data} />
+      <PunchupHomeCard />
+
+      <WeekQueueCards week={week.data} queue={queue.data} boxing={<BoxingWeekCard />} />
 
       {lastSession && <LastSessionCard session={lastSession} />}
 

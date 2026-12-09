@@ -18,7 +18,7 @@ import { toast, Toaster } from "sonner";
 
 import { setWakeUpNotifier } from "@/lib/apiClient";
 import { useTheme } from "@/styles/ThemeProvider";
-import { isWorkoutMode } from "@/lib/navigation";
+import { isWorkoutMode, moduleOf } from "@/lib/navigation";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -60,6 +60,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       toast.dismiss("server-waking");
     };
   }, []);
+
+  // PunchUp: troca o destaque (limão → carmim) no <html>, com a transição de
+  // 280 ms das variáveis registradas em tokens-punchup.css, ao entrar e ao sair.
+  useEffect(() => {
+    document.documentElement.dataset.module = moduleOf(pathname);
+  }, [pathname]);
 
   // O container de rolagem vive no layout e sobrevive a navegacao, entao ele
   // manteria o scroll da tela anterior ao trocar de rota (o browser so faz

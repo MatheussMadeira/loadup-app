@@ -100,6 +100,7 @@ export default function ProfilePage() {
             value: active && cycle.data ? `C${cycle.data.cycle} · S${cycle.data.week}` : active ? "" : "Montar programa",
           },
           { label: "Unidades e incrementos", value: "kg · por exercício", onClick: () => setSheet("units") },
+          { label: "PunchUp (boxe em casa)", href: "/punchup/config", value: "Voz, sino, guarda" },
           {
             label: "Coach IA",
             value:

@@ -12,7 +12,7 @@ import { dateLabel, streakLine, unreadBadge } from "@/lib/homeView";
 export default function HomeHeader({ userName, onBellClick }: { userName: string; onBellClick: () => void }) {
   const unread = useUnreadCount().data?.count ?? 0;
   const badge = unreadBadge(unread);
-  const streak = streakLine(useProgressionSummary().data?.workoutStreak.currentWeeks);
+  const streak = streakLine(useProgressionSummary().data?.workoutStreak?.currentWeeks);
   const first = userName.trim().split(/\s+/)[0] || userName;
   return (
     <StyledHeader>
