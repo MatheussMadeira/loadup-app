@@ -7,6 +7,7 @@ import styled from "styled-components";
 import { toast } from "sonner";
 
 import { Button, Card, DisplayTitle, Eyebrow, GlassSheet, Skeleton } from "@/components/ui";
+import { COMPLETED_REVIEW_PATH } from "@/lib/completedView";
 import { useCycle, useHistory, useQueue, useWeekSummary } from "@/hooks/useInsights";
 import { useLogBoxing, useProgramNext, useUndoBoxing } from "@/hooks/useProgram";
 import { useTodaySessionCache } from "@/hooks/useSession";
@@ -128,7 +129,7 @@ export default function ProgramHome() {
           <Eyebrow $tone="brand">Treino de hoje concluído</Eyebrow>
           <DisplayTitle $size={40}>{title}</DisplayTitle>
           <StyledText>O próximo da fila fica para amanhã. Descanse bem.</StyledText>
-          <Button variant="secondary" onClick={() => router.push("/session/completed")}>
+          <Button variant="secondary" onClick={() => router.push(COMPLETED_REVIEW_PATH)}>
             Ver o resumo
           </Button>
         </Card>

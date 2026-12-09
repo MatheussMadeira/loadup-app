@@ -6,6 +6,7 @@ import { useState } from "react";
 import styled from "styled-components";
 
 import { Button, Card, DisplayTitle, Eyebrow, Skeleton } from "@/components/ui";
+import { COMPLETED_REVIEW_PATH } from "@/lib/completedView";
 import { useTodayCalendar } from "@/hooks/useCalendar";
 import { useHistory, useWeekSummary } from "@/hooks/useInsights";
 import { useTrainingSheet } from "@/hooks/useTrainingSheet";
@@ -116,7 +117,7 @@ export default function SheetHome() {
           </Button>
         )}
         {done && viewingToday && (
-          <Button variant="secondary" onClick={() => router.push("/session/completed")}>
+          <Button variant="secondary" onClick={() => router.push(COMPLETED_REVIEW_PATH)}>
             Ver o resumo
           </Button>
         )}

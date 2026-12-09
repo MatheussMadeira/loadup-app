@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useId, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQueries } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -16,6 +16,7 @@ import { useTrainingSheet } from "@/hooks/useTrainingSheet";
 import {
   CheckInState,
   completedDateLabel,
+  completedPageMode,
   durationMinutes,
   findNewRecord,
   ratingsToSend,
@@ -32,11 +33,22 @@ const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", 
 /** Recorde: no máximo tantos exercícios consultados (um GET cada). */
 const MAX_PROGRESS_LOOKUPS = 10;
 
-export default function CompletedWorkoutPage() {
+export default function CompletedWorkoutPageRoute() {
+  return (
+    <Suspense fallback={null}>
+      <CompletedWorkoutPage />
+    </Suspense>
+  );
+}
+
+function CompletedWorkoutPage() {
   const router = useRouter();
   const session = useTodaySession();
   const data = session.data;
   const isProgram = !!data?.workoutId;
+  // "Ver o resumo" (Início): treino já finalizado, modo leitura.
+  const review = useSearchParams()?.get("resumo") === "1";
+  const mode = completedPageMode({ review, isProgram, ratings: data?.ratings });
 
   const sheet = useTrainingSheet();
   const workouts = useWorkouts(isProgram);
@@ -100,7 +112,7 @@ export default function CompletedWorkoutPage() {
 
   const finish = async () => {
     const ratings = ratingsToSend({ ...checkIn, hadBoxing });
-    if (isProgram && data?._id && Object.keys(ratings).length) {
+    if (mode.showCheckIn && data?._id && Object.keys(ratings).length) {
       try {
         const outcome = await rate.mutateAsync(ratings);
         if (outcome === "queued") toast.info("Sem conexão: as notas vão quando a conexão voltar.", { id: "ratings-queued" });
@@ -172,7 +184,7 @@ export default function CompletedWorkoutPage() {
           </S.RecordCard>
         )}
 
-        {isProgram && (
+        {mode.showCheckIn && (
           <CheckInForm
             state={checkIn}
             hadBoxing={hadBoxing}
@@ -184,7 +196,7 @@ export default function CompletedWorkoutPage() {
 
         <S.Actions>
           <S.RichButton type="button" onClick={finish} disabled={rate.isPending}>
-            {rate.isPending ? "Salvando..." : "Finalizar treino"}
+            {rate.isPending ? "Salvando..." : mode.primaryLabel}
           </S.RichButton>
           <S.LinkRow>
             <Button variant="ghost" block={false} onClick={() => setShowSets(true)} disabled={!records.length}>
