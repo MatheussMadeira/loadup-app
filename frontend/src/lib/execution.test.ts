@@ -37,9 +37,19 @@ const rec = (order: number, extra: Partial<LoggedSet> = {}): LoggedSet => ({
 
 describe("execução", () => {
   it("passo da carga pelo nome do exercício", () => {
-    expect(weightStepFor("Supino inclinado c/ halteres")).toBe(2);
-    expect(weightStepFor("Kettlebell swing")).toBe(4);
-    expect(weightStepFor("Agachamento livre na barra")).toBe(2.5);
+    expect(weightStepFor({ name: "Supino inclinado c/ halteres" })).toBe(2);
+    expect(weightStepFor({ name: "Kettlebell swing" })).toBe(4);
+    expect(weightStepFor({ name: "Agachamento livre na barra" })).toBe(2.5);
+  });
+
+  it("weightStepFor usa o incremento do exercício quando preenchido", () => {
+    expect(weightStepFor({ name: "Supino inclinado c/ halteres", increment: 1 })).toBe(1);
+    expect(weightStepFor({ name: "Agachamento livre na barra", increment: 5 })).toBe(5);
+    expect(weightStepFor({ name: "Kettlebell swing", increment: null })).toBe(4);
+    expect(weightStepFor({ name: "Kettlebell swing", increment: 0 })).toBe(4);
+    // Peso do corpo: o incremento é +1 rep, não 1 kg.
+    expect(weightStepFor({ name: "Barra fixa", increment: 1, measureType: "bodyweight_reps" })).toBe(2.5);
+    expect(weightStepFor({ name: "Supino", increment: 1.25, measureType: "load_reps" })).toBe(1.25);
   });
 
   it("linha do alvo", () => {

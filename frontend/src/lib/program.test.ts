@@ -5,6 +5,7 @@ import type { Exercise, Series } from "@/types";
 import {
   buildLocalSession,
   executionOrder,
+  nextStepIndex,
   expandCircuit,
   measureOf,
   programPlanCards,
@@ -222,5 +223,24 @@ describe("aba Plano no modo programa", () => {
 
   it("sem treinos: lista vazia", () => {
     expect(programPlanCards({ options: [] })).toEqual([]);
+  });
+});
+
+describe("nextStepIndex (pular exercício)", () => {
+  it("pula todas as etapas dos exercícios pulados, inclusive nas voltas do circuito", () => {
+    const steps = [
+      { exerciseIndex: 0, seriesIndex: 0 },
+      { exerciseIndex: 0, seriesIndex: 1 },
+      { exerciseIndex: 1, seriesIndex: 0, round: 1, rounds: 2 },
+      { exerciseIndex: 2, seriesIndex: 0, round: 1, rounds: 2 },
+      { exerciseIndex: 1, seriesIndex: 1, round: 2, rounds: 2 },
+      { exerciseIndex: 2, seriesIndex: 1, round: 2, rounds: 2 },
+    ];
+    expect(nextStepIndex(steps, 0, new Set())).toBe(1);
+    expect(nextStepIndex(steps, 0, new Set([0]))).toBe(2);
+    expect(nextStepIndex(steps, 2, new Set([1]))).toBe(3);
+    expect(nextStepIndex(steps, 3, new Set([1]))).toBe(5);
+    expect(nextStepIndex(steps, 3, new Set([1, 2]))).toBe(-1);
+    expect(nextStepIndex(steps, 5, new Set())).toBe(-1);
   });
 });

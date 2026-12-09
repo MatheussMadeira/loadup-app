@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   completedDateLabel,
+  completedPageMode,
   durationMinutes,
   findNewRecord,
   ratingsToSend,
@@ -123,5 +124,18 @@ describe("ratingsToSend", () => {
   });
   it("boxe só com o boxe marcado", () => {
     expect(ratingsToSend({ effort: null, sleep: 7, boxing: 5, hadBoxing: true })).toEqual({ sleep: 7, boxing: 5 });
+  });
+});
+
+describe("completedPageMode", () => {
+  it("logo após o treino: Finalizar com check-in (programa)", () => {
+    expect(completedPageMode({ review: false, isProgram: true })).toEqual({ primaryLabel: "Finalizar treino", showCheckIn: true });
+    expect(completedPageMode({ review: false, isProgram: false })).toEqual({ primaryLabel: "Finalizar treino", showCheckIn: false });
+  });
+
+  it("revendo um treino finalizado: só Fechar; notas só se ainda não foram dadas", () => {
+    expect(completedPageMode({ review: true, isProgram: true, ratings: null })).toEqual({ primaryLabel: "Fechar", showCheckIn: true });
+    expect(completedPageMode({ review: true, isProgram: true, ratings: { effort: 7 } })).toEqual({ primaryLabel: "Fechar", showCheckIn: false });
+    expect(completedPageMode({ review: true, isProgram: false })).toEqual({ primaryLabel: "Fechar", showCheckIn: false });
   });
 });

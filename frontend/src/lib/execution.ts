@@ -9,12 +9,16 @@ export function formatNumberBR(value: number): string {
 }
 
 /**
- * Passo do + / − da carga (SPEC: vem do exercício). O catálogo não guarda o
- * equipamento, então o nome decide: halter 2 kg, kettlebell 4 kg, o resto
- * (barra, máquina, polia) 2,5 kg. O teclado numérico cobre o resto.
+ * Passo do + / − da carga (SPEC: vem do exercício). Usa o incremento do
+ * exercício no treino quando ele está preenchido; vazio, o nome decide:
+ * halter 2 kg, kettlebell 4 kg, o resto (barra, máquina, polia) 2,5 kg.
+ * O teclado numérico cobre o resto.
  */
-export function weightStepFor(exerciseName: string): number {
-  const name = exerciseName.toLowerCase();
+export function weightStepFor(exercise: { name: string; increment?: number | null; measureType?: string }): number {
+  // Em peso do corpo, tempo ou distância o incremento é rep, s ou m: não serve de passo em kg.
+  const incrementInKg = !exercise.measureType || exercise.measureType === "load_reps";
+  if (incrementInKg && typeof exercise.increment === "number" && exercise.increment > 0) return exercise.increment;
+  const name = exercise.name.toLowerCase();
   if (/halter|dumbbell|\bdb\b/.test(name)) return 2;
   if (/kettlebell|\bkb\b/.test(name)) return 4;
   return 2.5;
@@ -137,4 +141,45 @@ export function lastTimeLine(
       ? `subir para ${formatNumberBR(suggestedWeight)}`
       : null;
   return { text, hint };
+}
+
+type MeasureTypeLike = string | null | undefined;
+type SeriesMeasureLike = "reps" | "time" | "distance";
+
+/**
+ * Carga obrigatória? Só em carga × reps (ou exercício sem tipo, da ficha):
+ * peso do corpo usa carga extra (0 vale), tempo e distância têm carga opcional.
+ */
+export function weightRequired(measureType: MeasureTypeLike, measure: SeriesMeasureLike = "reps"): boolean {
+  if (measure !== "reps") return false;
+  return !measureType || measureType === "load_reps";
+}
+
+/** Carga mínima aceita: 0,5 kg quando é obrigatória; 0 nos demais casos. */
+export function minWeightFor(measureType: MeasureTypeLike, measure: SeriesMeasureLike = "reps"): number {
+  return weightRequired(measureType, measure) ? 0.5 : 0;
+}
+
+/**
+ * Valor inicial do campo de carga. Com carga anterior ou sugestão, ela;
+ * sem nenhuma, vazio quando a carga é obrigatória (nada de 0,5 kg
+ * inventado) e 0 nos demais casos.
+ */
+export function initialWeightValue(
+  resolved: number | null | undefined,
+  measureType: MeasureTypeLike,
+  measure: SeriesMeasureLike = "reps",
+): string {
+  if (resolved != null && Number.isFinite(resolved)) return String(resolved);
+  return weightRequired(measureType, measure) ? "" : "0";
+}
+
+/** A série pode ser concluída com esta carga? Vazio só vale quando ela é opcional. */
+export function weightReady(value: string, measureType: MeasureTypeLike, measure: SeriesMeasureLike = "reps"): boolean {
+  const trimmed = value.trim();
+  const required = weightRequired(measureType, measure);
+  if (trimmed === "") return !required;
+  const parsed = parseFloat(trimmed.replace(",", "."));
+  if (!Number.isFinite(parsed) || parsed > 500) return false;
+  return parsed >= minWeightFor(measureType, measure);
 }

@@ -13,14 +13,17 @@ interface RepRangeAlertSheetProps {
   currentWeight: number;
   onConfirm: (newWeight: number) => void;
   onDismiss: () => void;
+  /** Incremento do exercício no treino (fase 2e); vazio, o passo sai do nome. */
+  increment?: number | null;
+  measureType?: string;
   /** Ex.: "2 de 3" — quando há mais de um alerta na fila de fim de sessão. */
   queueLabel?: string;
 }
 
 /** Faixa de reps estourada (ou não alcançada) em todas as séries: sugere a carga nova. */
-export default function RepRangeAlertSheet({ alert, currentWeight, onConfirm, onDismiss, queueLabel }: RepRangeAlertSheetProps) {
+export default function RepRangeAlertSheet({ alert, currentWeight, onConfirm, onDismiss, increment, measureType, queueLabel }: RepRangeAlertSheetProps) {
   useScrollLock();
-  const step = weightStepFor(alert.exerciseName);
+  const step = weightStepFor({ name: alert.exerciseName, increment, measureType });
   const isExceeded = alert.alertType === "exceeded";
   const [weight, setWeight] = useState(Math.max(step, currentWeight + (isExceeded ? step : -step)));
 

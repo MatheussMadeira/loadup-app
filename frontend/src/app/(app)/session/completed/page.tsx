@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useId, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQueries } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -10,12 +10,14 @@ import type { ShareCardExercise } from "./components/WorkoutShareCard";
 import * as S from "./styles";
 
 import { Button, Eyebrow, GlassSheet, Skeleton } from "@/components/ui";
+import { CountUp } from "@/components/motion/CountUp";
 import { useProgramNext, useWorkouts } from "@/hooks/useProgram";
 import { useRateSession, useTodaySession } from "@/hooks/useSession";
 import { useTrainingSheet } from "@/hooks/useTrainingSheet";
 import {
   CheckInState,
   completedDateLabel,
+  completedPageMode,
   durationMinutes,
   findNewRecord,
   ratingsToSend,
@@ -32,11 +34,22 @@ const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", 
 /** Recorde: no máximo tantos exercícios consultados (um GET cada). */
 const MAX_PROGRESS_LOOKUPS = 10;
 
-export default function CompletedWorkoutPage() {
+export default function CompletedWorkoutPageRoute() {
+  return (
+    <Suspense fallback={null}>
+      <CompletedWorkoutPage />
+    </Suspense>
+  );
+}
+
+function CompletedWorkoutPage() {
   const router = useRouter();
   const session = useTodaySession();
   const data = session.data;
   const isProgram = !!data?.workoutId;
+  // "Ver o resumo" (Início): treino já finalizado, modo leitura.
+  const review = useSearchParams()?.get("resumo") === "1";
+  const mode = completedPageMode({ review, isProgram, ratings: data?.ratings });
 
   const sheet = useTrainingSheet();
   const workouts = useWorkouts(isProgram);
@@ -100,7 +113,7 @@ export default function CompletedWorkoutPage() {
 
   const finish = async () => {
     const ratings = ratingsToSend({ ...checkIn, hadBoxing });
-    if (isProgram && data?._id && Object.keys(ratings).length) {
+    if (mode.showCheckIn && data?._id && Object.keys(ratings).length) {
       try {
         const outcome = await rate.mutateAsync(ratings);
         if (outcome === "queued") toast.info("Sem conexão: as notas vão quando a conexão voltar.", { id: "ratings-queued" });
@@ -144,13 +157,15 @@ export default function CompletedWorkoutPage() {
         <S.Stats>
           <S.Stat>
             <S.StatValue>
-              {minutes ?? "—"}
+              {minutes === null ? "—" : <CountUp value={minutes} from={0} />}
               {minutes !== null && <S.StatUnit> min</S.StatUnit>}
             </S.StatValue>
             <S.StatLabel>duração</S.StatLabel>
           </S.Stat>
           <S.Stat>
-            <S.StatValue>{workSets}</S.StatValue>
+            <S.StatValue>
+              <CountUp value={workSets} from={0} />
+            </S.StatValue>
             <S.StatLabel>{workSets === 1 ? "série de trabalho" : "séries de trabalho"}</S.StatLabel>
           </S.Stat>
           <S.Stat>
@@ -172,7 +187,7 @@ export default function CompletedWorkoutPage() {
           </S.RecordCard>
         )}
 
-        {isProgram && (
+        {mode.showCheckIn && (
           <CheckInForm
             state={checkIn}
             hadBoxing={hadBoxing}
@@ -184,7 +199,7 @@ export default function CompletedWorkoutPage() {
 
         <S.Actions>
           <S.RichButton type="button" onClick={finish} disabled={rate.isPending}>
-            {rate.isPending ? "Salvando..." : "Finalizar treino"}
+            {rate.isPending ? "Salvando..." : mode.primaryLabel}
           </S.RichButton>
           <S.LinkRow>
             <Button variant="ghost" block={false} onClick={() => setShowSets(true)} disabled={!records.length}>
@@ -192,6 +207,9 @@ export default function CompletedWorkoutPage() {
             </Button>
             <Button variant="ghost" block={false} onClick={() => setShowShare(true)} disabled={!records.length}>
               Compartilhar
+            </Button>
+            <Button variant="ghost" block={false} onClick={() => router.push("/progress")}>
+              Ver histórico
             </Button>
           </S.LinkRow>
         </S.Actions>

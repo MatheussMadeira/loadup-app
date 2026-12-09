@@ -101,8 +101,14 @@ const StyledButton = styled.button<{ $variant: ButtonVariant; $block: boolean }>
   -webkit-tap-highlight-color: transparent;
   ${({ $variant }) => variants[$variant]}
 
+  /* Resposta tátil: encolhe ao tocar (some com reduced motion). */
   &:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: scale(0.96);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled) {
+      transform: none;
+    }
   }
   &:disabled {
     opacity: 0.45;
@@ -181,7 +187,12 @@ const StyledIconButton = styled.button<{ $size: number; $glass: boolean; $tone: 
     `}
 
   &:active:not(:disabled) {
-    transform: scale(0.95);
+    transform: scale(0.92);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled) {
+      transform: none;
+    }
   }
   &:disabled {
     opacity: 0.4;

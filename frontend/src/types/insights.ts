@@ -69,7 +69,7 @@ export interface HistorySession {
   completedAt: string | null;
   totalSets: number;
   totalVolume: number;
-  exercises: Array<{ name: string; exerciseId?: string | null; sets?: number }>;
+  exercises: Array<{ name: string; exerciseId?: string | null; sets?: Array<{ type: string; weight?: number; reps?: number }> | number }>;
 }
 
 export interface History {
@@ -77,6 +77,8 @@ export interface History {
   to: string;
   totals: { sessions: number; sets: number; volume: number };
   sessions: HistorySession[];
+  /** Atividades do período (boxe). */
+  activities?: Array<{ _id: string; date: string; day: string; type: string }>;
 }
 
 export interface ProgressPoint {

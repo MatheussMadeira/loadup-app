@@ -114,3 +114,23 @@ export function ratingsToSend(state: CheckInState): SessionRatings {
   if (state.hadBoxing && state.boxing !== null) out.boxing = state.boxing;
   return out;
 }
+
+/** "Ver o resumo" do Início abre a conclusão em modo leitura. */
+export const COMPLETED_REVIEW_PATH = "/session/completed?resumo=1";
+
+/**
+ * Tela de conclusão: logo depois do treino, "Finalizar treino" com o
+ * check-in; revendo um treino já finalizado, só "Fechar", com as notas
+ * editáveis apenas se ainda não foram dadas.
+ */
+export function completedPageMode(input: {
+  review: boolean;
+  isProgram: boolean;
+  ratings?: SessionRatings | null;
+}): { primaryLabel: string; showCheckIn: boolean } {
+  const rated = ["effort", "sleep", "boxing"].some(
+    (k) => typeof (input.ratings as Record<string, unknown> | null | undefined)?.[k] === "number",
+  );
+  if (!input.review) return { primaryLabel: "Finalizar treino", showCheckIn: input.isProgram };
+  return { primaryLabel: "Fechar", showCheckIn: input.isProgram && !rated };
+}

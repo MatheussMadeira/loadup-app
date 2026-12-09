@@ -12,6 +12,7 @@ import { useStartWorkout } from "@/hooks/useStartWorkout";
 import { todayIso } from "@/lib/formatDate";
 import { estimateMinutes, queueStatusLine, restRuleLines, rirLabel, workoutLetter } from "@/lib/homeView";
 import { workoutTitle } from "@/lib/program";
+import { startDecision } from "@/lib/workoutInProgress";
 import type { QueueItem } from "@/types/insights";
 
 /** Fila (Fila.dc.html): A → B → C → D com feito, próximo, bloqueado e opcional. */
@@ -22,7 +23,7 @@ export default function QueuePage() {
   const queue = useQueue(active);
   const next = useProgramNext(active);
   const workouts = useWorkouts(active);
-  const { startWorkout, isPending } = useStartWorkout();
+  const { startWorkout, isPending, running } = useStartWorkout();
   const [picked, setPicked] = useState<QueueItem | null>(null);
 
   const byId = useMemo(() => new Map((workouts.data ?? []).map((w) => [w._id, w])), [workouts.data]);
@@ -67,9 +68,15 @@ export default function QueuePage() {
   const rules = restRuleLines(program.data?.restRules ?? [], labels);
   const todaySession = next.data?.todaySession;
   const trainedToday = todaySession?.status === "completed";
+  // Treino em andamento hoje: "Continuar" no lugar de "Iniciar"; os outros esperam.
+  const runningLetter = running
+    ? (running.workoutId && labels.get(running.workoutId)) || workoutLetter({ name: running.workoutName ?? "Treino" })
+    : null;
+  const nextItem = queue.data?.queue.find((q) => q.state === "next");
+  const showRunningCard = !!running && (!running.workoutId || running.workoutId !== nextItem?.workoutId);
 
   return (
-    <Screen>
+    <Screen className="lu-stagger">
       <StyledHead>
         <div>
           <DisplayTitle $size={48}>Fila</DisplayTitle>
@@ -85,6 +92,16 @@ export default function QueuePage() {
         </Button>
       </StyledHead>
 
+      {showRunningCard && (
+        <Card $accent style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <Eyebrow $tone="brand">Em andamento</Eyebrow>
+          <StyledLine>Termine este antes de começar outro treino hoje.</StyledLine>
+          <Button onClick={() => router.push("/train")} style={{ height: 52, fontSize: 20 }}>
+            Continuar treino {runningLetter}
+          </Button>
+        </Card>
+      )}
+
       {queue.isLoading && !queue.data ? (
         <Skeleton $h={320} />
       ) : !queue.data || queue.data.queue.length === 0 ? (
@@ -95,7 +112,7 @@ export default function QueuePage() {
           </p>
         </Card>
       ) : (
-        <StyledList>
+        <StyledList className="lu-stagger">
           {queue.data.queue.map((item) => {
             const workout = byId.get(item.workoutId);
             const count = workout?.exercises.length;
@@ -117,11 +134,21 @@ export default function QueuePage() {
                       {item.reason && <StyledLine $warn>{item.reason}</StyledLine>}
                     </StyledInfo>
                   </StyledTop>
-                  {!trainedToday && (
-                    <Button onClick={() => (item.reason ? setPicked(item) : startItem(item))} busy={isPending} style={{ height: 52, fontSize: 20 }}>
-                      Iniciar treino {letter}
-                    </Button>
-                  )}
+                  {!trainedToday &&
+                    (startDecision(running, item.workoutId) === "continue" ? (
+                      <Button onClick={() => router.push("/train")} style={{ height: 52, fontSize: 20 }}>
+                        Continuar treino {letter}
+                      </Button>
+                    ) : (
+                      <Button
+                        onClick={() => (item.reason ? setPicked(item) : startItem(item))}
+                        busy={isPending}
+                        disabled={!!running}
+                        style={{ height: 52, fontSize: 20 }}
+                      >
+                        Iniciar treino {letter}
+                      </Button>
+                    ))}
                 </StyledItem>
               );
             }
@@ -194,16 +221,24 @@ export default function QueuePage() {
             {picked.reason && <StyledLine $warn>{picked.reason}. A regra de descanso é um aviso: você decide.</StyledLine>}
             {picked.state === "optional" && <StyledLine>Treino opcional: entra quando sobra energia.</StyledLine>}
             {picked.state === "pending" && <StyledLine>Fora da ordem da fila: o próximo continua sendo o marcado.</StyledLine>}
-            <Button
-              onClick={() => {
-                const item = picked;
-                setPicked(null);
-                startItem(item);
-              }}
-              busy={isPending}
-            >
-              Começar o treino {picked.label || workoutLetter(picked)}
-            </Button>
+            {startDecision(running, picked.workoutId) === "continue" ? (
+              <Button onClick={() => router.push("/train")}>Continuar treino {picked.label || workoutLetter(picked)}</Button>
+            ) : (
+              <>
+                {running && <StyledLine $warn>Treino {runningLetter} em andamento: conclua antes de começar outro.</StyledLine>}
+                <Button
+                  onClick={() => {
+                    const item = picked;
+                    setPicked(null);
+                    startItem(item);
+                  }}
+                  busy={isPending}
+                  disabled={!!running}
+                >
+                  Começar o treino {picked.label || workoutLetter(picked)}
+                </Button>
+              </>
+            )}
             <Button variant="secondary" onClick={() => router.push(`/program/workouts/${picked.workoutId}`)}>
               Ver e editar o treino
             </Button>

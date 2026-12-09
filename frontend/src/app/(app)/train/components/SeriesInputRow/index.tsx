@@ -8,7 +8,14 @@ import { RirSelector, Stepper } from "@/components/ui";
 import { useProgressionChart } from "@/hooks/useProgression";
 import { newClientId, useAddRecord } from "@/hooks/useSession";
 import { recordDroppedToastId } from "@/hooks/useOfflineSync";
-import { formatNumberBR, loggedSummary, weightStepFor } from "@/lib/execution";
+import {
+  formatNumberBR,
+  initialWeightValue,
+  loggedSummary,
+  minWeightFor,
+  weightReady,
+  weightStepFor,
+} from "@/lib/execution";
 import { RecordQueuedError } from "@/lib/offlineQueue";
 import { measureOf } from "@/lib/program";
 import { resolveDisplayValue } from "@/lib/resolveDisplayValue";
@@ -16,6 +23,7 @@ import { trainingSheetService } from "@/services/trainingSheetService";
 import { AddRecordResponse, DayOfWeek, Exercise, LoggedSet, Series } from "@/types";
 
 import NumPad from "../NumPad";
+import { formatMMSS } from "@/lib/formatMMSS";
 
 export interface SeriesInputRowHandle {
   check: () => Promise<boolean>;
@@ -42,10 +50,10 @@ interface SeriesInputRowProps {
   previousRestTime?: number | null;
   dayOfWeek?: DayOfWeek;
   /**
-   * Modo programa: carga mínima 0 (peso do corpo) em vez de 0,5 kg. As
-   * sugestões do treino são sincronizadas pelo backend ao concluir.
+   * Avisa se a carga atual permite concluir a série (carga × reps sem carga
+   * anterior começa vazia e precisa ser preenchida).
    */
-  allowBodyweight?: boolean;
+  onReadyChange?: (ready: boolean) => void;
   /** RIR alvo da semana (programa), pré-selecionado no seletor. */
   weekRirTarget?: number | null;
 }
@@ -67,20 +75,23 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
     previousReps,
     previousRestTime,
     dayOfWeek,
-    allowBodyweight = false,
+    onReadyChange,
     weekRirTarget,
   },
   ref,
 ) {
   const measure = measureOf(series);
-  const minWeight = allowBodyweight ? 0 : 0.5;
-  const weightStep = weightStepFor(exercise.name);
+  const measureType = exercise.measureType;
+  const minWeight = minWeightFor(measureType, measure);
+  const weightStep = weightStepFor(exercise);
   const addRecord = useAddRecord(sessionId);
   const chart = useProgressionChart(exercise.name, series.type);
   const pendingRecordRef = useRef<Promise<AddRecordResponse | null> | null>(null);
 
   const weightInitialized = useRef(false);
-  const [weight, setWeight] = useState<string>(allowBodyweight ? "0" : "0.5");
+  // Sem carga anterior nem sugestão: vazio em carga × reps (nada de 0,5 kg
+  // inventado), 0 em peso do corpo / tempo / distância.
+  const [weight, setWeight] = useState<string>(() => initialWeightValue(null, measureType, measure));
   useEffect(() => {
     if (weightInitialized.current) return;
     const chartLast = chart.data?.chartData[chart.data.chartData.length - 1]?.weight ?? null;
@@ -91,10 +102,15 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
       previousInSession: previousWeight,
     });
     if (resolved != null) {
-      setWeight(String(resolved));
+      setWeight(initialWeightValue(resolved, measureType, measure));
       weightInitialized.current = true;
     }
-  }, [chart.data, series.suggestedWeight, previousWeight, resolvedWeight]);
+  }, [chart.data, series.suggestedWeight, previousWeight, resolvedWeight, measureType, measure]);
+
+  const ready = weightReady(weight, measureType, measure);
+  useEffect(() => {
+    onReadyChange?.(ready || !!loggedSet);
+  }, [ready, loggedSet, onReadyChange]);
 
   const repsInitialized = useRef(false);
   const [reps, setReps] = useState<string>(String(series.repsMax ?? series.repsMin ?? 10));
@@ -138,7 +154,7 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
   const defaultRir = series.rirTarget ?? weekRirTarget ?? null;
   const [rir, setRir] = useState<number | null>(defaultRir);
 
-  const [numpadTarget, setNumpadTarget] = useState<"weight" | "reps" | "amount" | null>(null);
+  const [numpadTarget, setNumpadTarget] = useState<"weight" | "reps" | "amount" | "rest" | null>(null);
 
   const adjust = (value: string, delta: number, min = 0) =>
     String(Math.round(Math.max(min, (parseFloat(value) || 0) + delta) * 100) / 100);
@@ -162,9 +178,11 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
     if (addRecord.isPending) return Promise.resolve(false);
     // Já registrada (voltou a ela): segue; correções pelo menu de edição.
     if (loggedSet) return Promise.resolve(true);
+    // Carga obrigatória vazia ou inválida: não grava nada (o botão já fica desativado).
+    if (!ready) return Promise.resolve(false);
 
-    const parsedWeight = parseFloat(weight);
-    const safeWeight = Math.min(500, parsedWeight >= minWeight ? parsedWeight : minWeight);
+    const parsedWeight = parseFloat(weight) || 0;
+    const safeWeight = Math.min(500, Math.max(minWeight, parsedWeight));
     // Mesmos limites do backend (I6): fora deles a série seria recusada.
     const safeReps = Math.min(200, Math.max(0, parseInt(reps, 10) || 0));
     const safeRest = Math.min(3600, Math.max(0, parseInt(rest, 10) || 0));
@@ -228,6 +246,7 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
   }, [
     addRecord,
     loggedSet,
+    ready,
     weight,
     reps,
     rest,
@@ -247,20 +266,21 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
     () => ({
       check: handleCheck,
       getRestTime: () => Math.max(0, parseInt(rest, 10) || series.restTime || 0),
-      getWeight: () => parseFloat(weight) || minWeight,
+      getWeight: () => parseFloat(weight) || 0,
       getPendingRecordResult: () => pendingRecordRef.current,
     }),
-    [handleCheck, rest, series.restTime, weight, minWeight],
+    [handleCheck, rest, series.restTime, weight],
   );
 
   if (loggedSet) {
     return (
       <StyledLogged>
-        Série já registrada: <strong>{loggedSummary(loggedSet)}</strong>. Para corrigir, use o menu do treino.
+        Série já registrada: <strong>{loggedSummary(loggedSet)}</strong>. Para corrigir, use o lápis no topo (editar séries).
       </StyledLogged>
     );
   }
 
+  const weightEmpty = weight.trim() === "";
   const weightValue = parseFloat(weight) || 0;
   const weightLabel = measure === "reps" ? "Peso" : "Carga";
 
@@ -269,12 +289,12 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
       <StyledGrid>
         <Stepper
           label={weightLabel}
-          value={formatNumberBR(weightValue)}
+          value={weightEmpty ? "—" : formatNumberBR(weightValue)}
           unit="kg"
           stepLabel={`${formatNumberBR(weightStep)} kg`}
           onDecrement={() => setWeight(adjust(weight, -weightStep, minWeight))}
           onIncrement={() => setWeight(adjust(weight, weightStep, minWeight))}
-          decrementDisabled={weightValue <= minWeight}
+          decrementDisabled={weightEmpty || weightValue <= minWeight}
           onValueClick={() => setNumpadTarget("weight")}
         />
         {measure === "reps" ? (
@@ -299,17 +319,37 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
           />
         )}
       </StyledGrid>
+      {!ready && (
+        <StyledHint role="status">
+          {weightEmpty ? "Informe a carga para concluir a série." : `Carga mínima: ${formatNumberBR(minWeight)} kg.`}
+        </StyledHint>
+      )}
+
+      {/* Descanso desta série, ajustável antes de concluir (restaurado do app anterior). */}
+      <Stepper
+        label="Descanso"
+        value={formatMMSS(Math.max(0, parseInt(rest, 10) || 0))}
+        stepLabel="15 segundos"
+        onDecrement={() => setRest(adjust(rest, -REST_STEP_SEC, 0))}
+        onIncrement={() => setRest(adjust(rest, REST_STEP_SEC, 0))}
+        decrementDisabled={(parseInt(rest, 10) || 0) <= 0}
+        onValueClick={() => setNumpadTarget("rest")}
+        compact
+      />
 
       {showRir && <RirSelector value={rir} onChange={setRir} />}
 
       {numpadTarget && (
         <NumPad
-          value={numpadTarget === "weight" ? weight : numpadTarget === "reps" ? reps : amount}
-          label={numpadTarget === "weight" ? weightLabel : numpadTarget === "reps" ? "Reps" : amountLabel}
+          value={numpadTarget === "weight" ? weight : numpadTarget === "reps" ? reps : numpadTarget === "rest" ? rest : amount}
+          label={
+            numpadTarget === "weight" ? weightLabel : numpadTarget === "reps" ? "Reps" : numpadTarget === "rest" ? "Descanso (segundos)" : amountLabel
+          }
           allowDecimal={numpadTarget === "weight" || (numpadTarget === "amount" && measure === "distance")}
           onConfirm={(val) => {
             if (numpadTarget === "weight") setWeight(val);
             else if (numpadTarget === "reps") setReps(val);
+            else if (numpadTarget === "rest") setRest(String(Math.min(3600, parseInt(val, 10) || 0)));
             else setAmount(val);
           }}
           onClose={() => setNumpadTarget(null)}
@@ -321,6 +361,8 @@ const SeriesInputRow = forwardRef<SeriesInputRowHandle, SeriesInputRowProps>(fun
 
 export default SeriesInputRow;
 
+const REST_STEP_SEC = 15;
+
 const StyledInputs = styled.div`
   display: flex;
   flex-direction: column;
@@ -331,6 +373,12 @@ const StyledGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+`;
+
+const StyledHint = styled.p`
+  margin: 0;
+  color: var(--lu-text-2);
+  font-size: 13px;
 `;
 
 const StyledLogged = styled.p`

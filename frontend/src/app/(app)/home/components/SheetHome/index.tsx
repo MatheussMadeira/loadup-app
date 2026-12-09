@@ -6,9 +6,11 @@ import { useState } from "react";
 import styled from "styled-components";
 
 import { Button, Card, DisplayTitle, Eyebrow, Skeleton } from "@/components/ui";
-import { useTodayCalendar } from "@/hooks/useCalendar";
+import { COMPLETED_REVIEW_PATH } from "@/lib/completedView";
+import { useTodayCalendar, useWeeklyCalendar } from "@/hooks/useCalendar";
 import { useHistory, useWeekSummary } from "@/hooks/useInsights";
 import { useTrainingSheet } from "@/hooks/useTrainingSheet";
+import { useWorkoutInProgress } from "@/hooks/useWorkoutInProgress";
 import { todayIso } from "@/lib/formatDate";
 import { compactSeries, estimateMinutes } from "@/lib/homeView";
 import type { DayOfWeek } from "@/types";
@@ -26,6 +28,10 @@ export default function SheetHome() {
   const router = useRouter();
   const sheet = useTrainingSheet();
   const today = useTodayCalendar();
+  const running = useWorkoutInProgress();
+  // Dias da semana com treino feito (restaurado: a faixa marcava os concluídos).
+  const weekCalendar = useWeeklyCalendar();
+  const doneDows = new Set((weekCalendar.data?.days ?? []).filter((d) => d.sessionStatus === "recorded").map((d) => d.dayOfWeek));
   const week = useWeekSummary();
   const history = useHistory();
   const todayDow = today.data?.dayOfWeek ?? null;
@@ -56,7 +62,9 @@ export default function SheetHome() {
   const exercises = day?.exercises ?? [];
   const sessionStatus = viewingToday ? today.data?.recordedSession?.status : undefined;
   const done = sessionStatus === "completed" || sessionStatus === "skipped";
-  const inProgress = viewingToday && !!today.data?.recordedSession && !done && (today.data?.recordedSession?.recordCount ?? 0) > 0;
+  // Também conta o treino começado sem séries ainda (cronômetro rodando).
+  const inProgress =
+    viewingToday && !done && (running.inProgress || (!!today.data?.recordedSession && (today.data?.recordedSession?.recordCount ?? 0) > 0));
   const lastSession = history.data?.sessions.find((s) => s.day !== todayIso() || s.status === "completed");
 
   return (
@@ -71,13 +79,20 @@ export default function SheetHome() {
               type="button"
               role="radio"
               aria-checked={checked}
-              aria-label={`${DAY_FULL_LABELS[dow]}${dow === todayDow ? " (hoje)" : ""}${d?.status === "rest" ? ", descanso" : ""}`}
+              aria-label={`${DAY_FULL_LABELS[dow]}${dow === todayDow ? " (hoje)" : ""}${d?.status === "rest" ? ", descanso" : ""}${doneDows.has(dow) ? ", treino feito" : ""}`}
               $checked={checked}
               $today={dow === todayDow}
               $rest={d?.status === "rest"}
               onClick={() => setPicked(dow === todayDow ? null : dow)}
             >
               {DAY_LABELS[dow]}
+              {doneDows.has(dow) && (
+                <StyledDayDone aria-hidden="true">
+                  <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12l5 5 9-10" />
+                  </svg>
+                </StyledDayDone>
+              )}
             </StyledDay>
           );
         })}
@@ -112,7 +127,7 @@ export default function SheetHome() {
           </Button>
         )}
         {done && viewingToday && (
-          <Button variant="secondary" onClick={() => router.push("/session/completed")}>
+          <Button variant="secondary" onClick={() => router.push(COMPLETED_REVIEW_PATH)}>
             Ver o resumo
           </Button>
         )}
@@ -139,7 +154,22 @@ const StyledDays = styled.div`
   gap: 4px;
 `;
 
+const StyledDayDone = styled.span`
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--lu-brand);
+  color: var(--lu-on-brand);
+  box-shadow: 0 0 0 2px var(--lu-bg);
+`;
+
 const StyledDay = styled.button<{ $checked: boolean; $today: boolean; $rest: boolean }>`
+  position: relative;
   height: 44px;
   border-radius: 12px;
   border: 1px solid ${({ $checked, $today }) => ($checked ? "var(--lu-brand)" : $today ? "var(--lu-line-strong)" : "var(--lu-line)")};

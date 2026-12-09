@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ApiError } from "@/lib/authSession";
+import { startDecision } from "@/lib/workoutInProgress";
 import type { ProgramNext, ProgramOption } from "@/types";
 
 import { useStartProgramSession } from "./useProgram";
+import { useWorkoutInProgress } from "./useWorkoutInProgress";
 
 /** Mensagem para a recusa do início, escolhida pelo code da API. */
 export function startErrorMessage(error: unknown): string {
@@ -32,8 +34,19 @@ export function startErrorMessage(error: unknown): string {
 export function useStartWorkout() {
   const router = useRouter();
   const start = useStartProgramSession();
+  const { session: running } = useWorkoutInProgress();
 
   const startWorkout = (option: Pick<ProgramOption, "workoutId" | "name">, next?: ProgramNext) => {
+    // Treino em andamento hoje: o mesmo continua; outro espera a conclusão.
+    const decision = startDecision(running, option.workoutId);
+    if (decision === "continue") {
+      router.push("/train");
+      return;
+    }
+    if (decision === "blocked") {
+      toast.error("Já há um treino em andamento hoje. Continue ou conclua esse antes de começar outro.");
+      return;
+    }
     start.mutate(
       { option, next },
       {
@@ -51,5 +64,5 @@ export function useStartWorkout() {
     );
   };
 
-  return { startWorkout, isPending: start.isPending };
+  return { startWorkout, isPending: start.isPending, running };
 }

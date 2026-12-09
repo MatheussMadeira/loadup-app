@@ -1,8 +1,12 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styled from "styled-components";
+
+import { isExecution, sheetTransition } from "@/lib/motion";
 
 interface GlassSheetProps {
   open: boolean;
@@ -25,8 +29,11 @@ interface GlassSheetProps {
 const CLOSE_DISTANCE = 96;
 
 /**
- * Sheet de vidro (SPEC): raio 32 no topo, alça 40×5, fecha arrastando para
- * baixo, com Esc e com o botão. Sem backdrop-filter, cai no fundo sólido.
+ * Sheet de vidro (SPEC): raio 32 no topo, alça 40×5. Fecha arrastando para
+ * baixo, tocando fora (se dismissible) ou com Esc; sem botão de fechar. A
+ * alça é um botão para teclado/leitor de tela (Enter/Espaço fecham); o toque
+ * nela não fecha, para não fechar por engano ao começar a arrastar.
+ * Sem backdrop-filter, cai no fundo sólido.
  */
 export function GlassSheet({
   open,
@@ -44,7 +51,9 @@ export function GlassSheet({
   const sheetRef = useRef<HTMLDivElement>(null);
   const dragStart = useRef<number | null>(null);
   const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const pathname = usePathname() ?? "";
 
   useEffect(() => setMounted(true), []);
 
@@ -62,10 +71,15 @@ export function GlassSheet({
     };
   }, [open, onClose]);
 
-  if (!open || !mounted) return null;
+  if (!mounted) return null;
+  // Mola fora do treino; na Execução, tween de até 200 ms. Reduced motion:
+  // o MotionConfig do layout zera o movimento.
+  const transition = sheetTransition(pathname);
+  const fade = { duration: isExecution(pathname) ? 0.15 : 0.2 };
 
   const onPointerDown = (e: React.PointerEvent) => {
     dragStart.current = e.clientY;
+    setDragging(true);
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {
@@ -75,55 +89,81 @@ export function GlassSheet({
   const onPointerUp = () => {
     if (dragStart.current === null) return;
     dragStart.current = null;
+    setDragging(false);
     if (dragY > CLOSE_DISTANCE) onClose();
     setDragY(0);
   };
 
   return createPortal(
-    <StyledLayer>
-      <StyledBackdrop $dimmed={dimmed} onClick={dismissible ? onClose : undefined} aria-hidden="true" />
-      <StyledSheet
-        ref={sheetRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className={`lu-glass${strong ? " lu-glass--strong" : ""}`}
-        style={{
-          maxHeight,
-          transform: dragY ? `translateY(${dragY}px)` : undefined,
-          transition: dragY ? "none" : undefined,
-        }}
-      >
-        <StyledGrab
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-        >
-          <StyledHandle aria-hidden="true" />
-          {header ?? (
-            <StyledHeader $hidden={!!hideTitle}>
-              <StyledTitle id={titleId}>{title}</StyledTitle>
-              <StyledClose type="button" onClick={onClose} aria-label="Fechar">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </StyledClose>
-            </StyledHeader>
-          )}
-          {header && (
-            <StyledSrOnly id={titleId}>{title}</StyledSrOnly>
-          )}
-        </StyledGrab>
-        <StyledBody>{children}</StyledBody>
-      </StyledSheet>
-    </StyledLayer>,
+    <AnimatePresence>
+      {open && (
+        <StyledLayer key="glass-sheet">
+          <StyledBackdrop
+            $dimmed={dimmed}
+            onClick={dismissible ? onClose : undefined}
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={fade}
+          />
+          <StyledSheet
+            ref={sheetRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            tabIndex={-1}
+            className={`lu-glass${strong ? " lu-glass--strong" : ""}`}
+            style={{ maxHeight }}
+            initial={{ y: "100%" }}
+            animate={{ y: dragY }}
+            exit={{ y: "100%" }}
+            transition={dragging ? { duration: 0 } : transition}
+          >
+            <StyledGrab
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+            >
+              <SheetHandle title={title} onClose={onClose} />
+              {header ?? (
+                <StyledHeader $hidden={!!hideTitle}>
+                  <StyledTitle id={titleId}>{title}</StyledTitle>
+                </StyledHeader>
+              )}
+              {header && (
+                <StyledSrOnly id={titleId}>{title}</StyledSrOnly>
+              )}
+            </StyledGrab>
+            <StyledBody>{children}</StyledBody>
+          </StyledSheet>
+        </StyledLayer>
+      )}
+    </AnimatePresence>,
     document.body,
   );
 }
 
-const StyledLayer = styled.div`
+/** Clique vindo do teclado (Enter/Espaço tem detail 0); toque e mouse não. */
+export const isKeyboardClick = (detail: number) => detail === 0;
+
+/** Alça da sheet: botão só para teclado e leitor de tela; o dedo arrasta. */
+export function SheetHandle({ title, onClose }: { title: string; onClose: () => void }) {
+  return (
+    <StyledHandleButton
+      type="button"
+      aria-label={title ? `Fechar: ${title}` : "Fechar"}
+      onClick={(e) => {
+        if (isKeyboardClick(e.detail)) onClose();
+      }}
+    >
+      <StyledHandle aria-hidden="true" />
+    </StyledHandleButton>
+  );
+}
+
+const StyledLayer = styled(motion.div)`
   position: fixed;
   inset: 0;
   z-index: 200;
@@ -132,19 +172,13 @@ const StyledLayer = styled.div`
   justify-content: flex-end;
 `;
 
-const StyledBackdrop = styled.div<{ $dimmed: boolean }>`
+const StyledBackdrop = styled(motion.div)<{ $dimmed: boolean }>`
   position: absolute;
   inset: 0;
   background: ${({ $dimmed }) => ($dimmed ? "rgba(0, 0, 0, 0.45)" : "transparent")};
-  animation: lu-fade var(--lu-dur-sheet) var(--lu-ease);
-  @keyframes lu-fade {
-    from {
-      opacity: 0;
-    }
-  }
 `;
 
-const StyledSheet = styled.div`
+const StyledSheet = styled(motion.div)`
   position: relative;
   width: 100%;
   max-width: 560px;
@@ -156,8 +190,7 @@ const StyledSheet = styled.div`
   padding-bottom: calc(var(--safe-bottom, 0px) + 20px);
   outline: none;
   color: var(--lu-text);
-  transition: transform var(--lu-dur-sheet) var(--lu-ease);
-  animation: lu-sheet-in var(--lu-dur-sheet) var(--lu-ease);
+  will-change: transform;
 
   &.lu-glass--strong {
     background: var(--lu-glass-fallback);
@@ -168,14 +201,6 @@ const StyledSheet = styled.div`
     }
   }
 
-  @keyframes lu-sheet-in {
-    from {
-      transform: translateY(100%);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
 `;
 
 const StyledGrab = styled.div`
@@ -184,12 +209,31 @@ const StyledGrab = styled.div`
   flex-shrink: 0;
 `;
 
-const StyledHandle = styled.div`
+const StyledHandleButton = styled.button`
+  display: block;
+  width: 72px;
+  height: 24px;
+  margin: -6px auto 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 2px;
+  }
+`;
+
+const StyledHandle = styled.span`
+  display: block;
   width: 40px;
   height: 5px;
   border-radius: 999px;
   background: var(--lu-line-strong);
-  margin: 0 auto 8px;
+  margin: 0 auto;
 `;
 
 const StyledHeader = styled.div<{ $hidden: boolean }>`
@@ -209,20 +253,6 @@ const StyledTitle = styled.h2`
   font-size: 26px;
   line-height: 1;
   text-transform: uppercase;
-`;
-
-const StyledClose = styled.button`
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  border: 1px solid var(--lu-line);
-  background: var(--lu-surface);
-  color: var(--lu-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
 `;
 
 const StyledSrOnly = styled.span`

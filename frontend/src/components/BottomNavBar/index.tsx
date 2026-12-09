@@ -1,9 +1,11 @@
 "use client";
 
+import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styled from "styled-components";
 
+import { TAB_INDICATOR_SPRING } from "@/lib/motion";
 import { activeTab, isWorkoutMode, NAV_TABS } from "@/lib/navigation";
 
 function TabIcon({ href }: { href: string }) {
@@ -61,6 +63,8 @@ export default function BottomNavBar() {
         const active = current === tab.href;
         return (
           <StyledTab key={tab.href} href={tab.href} aria-current={active ? "page" : undefined} $active={active}>
+            {/* Indicador que desliza de uma aba para a outra (layoutId). */}
+            {active && <StyledIndicator layoutId="nav-active" transition={TAB_INDICATOR_SPRING} aria-hidden="true" />}
             <TabIcon href={tab.href} />
             <span>{tab.label}</span>
           </StyledTab>
@@ -87,7 +91,17 @@ const StyledNav = styled.nav`
   transform: translateZ(0);
 `;
 
+const StyledIndicator = styled(motion.span)`
+  position: absolute;
+  inset: 0;
+  border-radius: var(--lu-radius-pill);
+  background: color-mix(in srgb, var(--lu-brand) 14%, transparent);
+  z-index: -1;
+`;
+
 const StyledTab = styled(Link)<{ $active: boolean }>`
+  position: relative;
+  isolation: isolate;
   height: 56px;
   margin: 0 2px;
   border-radius: var(--lu-radius-pill);
@@ -103,6 +117,13 @@ const StyledTab = styled(Link)<{ $active: boolean }>`
   font-weight: 600;
   transition: color var(--lu-dur-tap) var(--lu-ease);
   -webkit-tap-highlight-color: transparent;
+
+  &:active svg {
+    transform: scale(0.9);
+  }
+  svg {
+    transition: transform var(--lu-dur-tap) var(--lu-ease);
+  }
 
   &:focus-visible {
     outline: 2px solid var(--lu-brand-text);
