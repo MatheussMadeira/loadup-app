@@ -77,6 +77,8 @@ export interface History {
   to: string;
   totals: { sessions: number; sets: number; volume: number };
   sessions: HistorySession[];
+  /** Atividades do período (boxe). */
+  activities?: Array<{ _id: string; date: string; day: string; type: string }>;
 }
 
 export interface ProgressPoint {
