@@ -79,6 +79,7 @@ export default function ProfilePage() {
             </StyledName>
           )}
           <StyledSub>{profileSubtitle(summary.data?.totalSessionsRecorded, me.data?.createdAt)}</StyledSub>
+          {me.data?.email && <StyledSub>{me.data.email}</StyledSub>}
         </StyledWho>
       </StyledHeader>
 
