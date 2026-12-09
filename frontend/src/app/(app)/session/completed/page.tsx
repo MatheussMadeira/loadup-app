@@ -10,6 +10,7 @@ import type { ShareCardExercise } from "./components/WorkoutShareCard";
 import * as S from "./styles";
 
 import { Button, Eyebrow, GlassSheet, Skeleton } from "@/components/ui";
+import { CountUp } from "@/components/motion/CountUp";
 import { useProgramNext, useWorkouts } from "@/hooks/useProgram";
 import { useRateSession, useTodaySession } from "@/hooks/useSession";
 import { useTrainingSheet } from "@/hooks/useTrainingSheet";
@@ -156,13 +157,15 @@ function CompletedWorkoutPage() {
         <S.Stats>
           <S.Stat>
             <S.StatValue>
-              {minutes ?? "—"}
+              {minutes === null ? "—" : <CountUp value={minutes} from={0} />}
               {minutes !== null && <S.StatUnit> min</S.StatUnit>}
             </S.StatValue>
             <S.StatLabel>duração</S.StatLabel>
           </S.Stat>
           <S.Stat>
-            <S.StatValue>{workSets}</S.StatValue>
+            <S.StatValue>
+              <CountUp value={workSets} from={0} />
+            </S.StatValue>
             <S.StatLabel>{workSets === 1 ? "série de trabalho" : "séries de trabalho"}</S.StatLabel>
           </S.Stat>
           <S.Stat>

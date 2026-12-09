@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import styled, { keyframes } from "styled-components";
 
 import { ConfirmCard, GlassSheet } from "@/components/ui";
+import { CountUp } from "@/components/motion/CountUp";
 import { CoachNotice, StreamingReply, useCoach } from "@/hooks/useCoach";
 import { boldSegments, COACH_NOT_CONFIGURED, COACH_OFFLINE, paragraphs, quickSuggestions, swapCardLabel, usageHeader } from "@/lib/coach";
 import type { CoachMessage, CoachProposal } from "@/types/coach";
@@ -38,6 +39,11 @@ export function CoachSheet({ open, onClose, context, workoutId, workoutTitle, ex
     !coach.online || notConfigured || limitReached || coach.busy || coach.statusLoading || (coach.status?.configured === false && coach.statusFetching);
   const usage = coach.status?.configured ? usageHeader(coach.status) : null;
   const headerLine = [context, usage].filter(Boolean).join(" · ");
+  const usageNode = coach.status?.configured ? (
+    <>
+      <CountUp value={coach.status.usedToday} />/{coach.status.dailyLimit} HOJE
+    </>
+  ) : null;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
@@ -64,7 +70,13 @@ export function CoachSheet({ open, onClose, context, workoutId, workoutTitle, ex
         <StyledHeader>
           <StyledHeading>
             <StyledTitle>Coach</StyledTitle>
-            {headerLine && <StyledContext>{headerLine.toUpperCase()}</StyledContext>}
+            {headerLine && (
+              <StyledContext aria-label={headerLine}>
+                {context?.toUpperCase()}
+                {context && usageNode ? " · " : ""}
+                {usageNode}
+              </StyledContext>
+            )}
           </StyledHeading>
         </StyledHeader>
       }

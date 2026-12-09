@@ -76,7 +76,7 @@ export default function QueuePage() {
   const showRunningCard = !!running && (!running.workoutId || running.workoutId !== nextItem?.workoutId);
 
   return (
-    <Screen>
+    <Screen className="lu-stagger">
       <StyledHead>
         <div>
           <DisplayTitle $size={48}>Fila</DisplayTitle>
@@ -112,7 +112,7 @@ export default function QueuePage() {
           </p>
         </Card>
       ) : (
-        <StyledList>
+        <StyledList className="lu-stagger">
           {queue.data.queue.map((item) => {
             const workout = byId.get(item.workoutId);
             const count = workout?.exercises.length;

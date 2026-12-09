@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
 
 import { BigNumber, Card, DisplayTitle, Eyebrow, Screen, Segmented, Skeleton } from "@/components/ui";
+import { CountUp } from "@/components/motion/CountUp";
 import { useExerciseProgress, useHistory, useWeeklySets } from "@/hooks/useInsights";
 import { useProgram, useWorkouts } from "@/hooks/useProgram";
 import { useProgressionChart } from "@/hooks/useProgression";
@@ -95,7 +96,7 @@ export default function ProgressPage() {
   const loadingPills = (history.isLoading && !history.data) || program.isLoading;
 
   return (
-    <Screen>
+    <Screen className="lu-stagger">
       <DisplayTitle $size={48} style={{ marginTop: 8 }}>
         Progresso
       </DisplayTitle>
@@ -168,7 +169,7 @@ export default function ProgressPage() {
             <>
               <StyledValueRow>
                 <BigNumber $size={48}>
-                  {formatNumberBR(metricValue(latest, effectiveMetric)!)}
+                  <CountUp value={metricValue(latest, effectiveMetric)!} format={(n) => formatNumberBR(Math.round(n * 10) / 10)} />
                   <StyledUnit>
                     {effectiveMetric === "load" ? ` kg × ${latest.bestSet?.reps ?? ""}` : " kg"}
                   </StyledUnit>

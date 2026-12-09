@@ -6,6 +6,7 @@ import styled from "styled-components";
 import { toast } from "sonner";
 
 import { Button, Card, Eyebrow, GlassSheet, ListCard, Screen, Segmented } from "@/components/ui";
+import { CountUp } from "@/components/motion/CountUp";
 import { useLogout } from "@/hooks/useAuth";
 import { useCoachStatus } from "@/hooks/useCoach";
 import { useFriends } from "@/hooks/useFriendship";
@@ -98,7 +99,17 @@ export default function ProfilePage() {
             value: active && cycle.data ? `C${cycle.data.cycle} · S${cycle.data.week}` : active ? "" : "Montar programa",
           },
           { label: "Unidades e incrementos", value: "kg · por exercício", onClick: () => setSheet("units") },
-          { label: "Coach IA", value: profileCoachValue(coach.data, coach.isLoading) },
+          {
+            label: "Coach IA",
+            value:
+              coach.data?.configured ? (
+                <>
+                  <CountUp value={coach.data.usedToday} />/{coach.data.dailyLimit} hoje
+                </>
+              ) : (
+                profileCoachValue(coach.data, coach.isLoading)
+              ),
+          },
         ]}
       />
 

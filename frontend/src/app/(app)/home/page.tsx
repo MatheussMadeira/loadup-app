@@ -22,7 +22,7 @@ export default function HomePage() {
   const userName = authService.getName() || strings.common.defaultUserName;
 
   return (
-    <Screen>
+    <Screen className="lu-stagger">
       <HomeHeader userName={userName} onBellClick={() => setNotificationsOpen(true)} />
       {program.isLoading && !program.data ? (
         <Skeleton $h={340} />

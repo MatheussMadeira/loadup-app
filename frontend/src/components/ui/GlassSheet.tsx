@@ -1,8 +1,12 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styled from "styled-components";
+
+import { isExecution, sheetTransition } from "@/lib/motion";
 
 interface GlassSheetProps {
   open: boolean;
@@ -47,7 +51,9 @@ export function GlassSheet({
   const sheetRef = useRef<HTMLDivElement>(null);
   const dragStart = useRef<number | null>(null);
   const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const pathname = usePathname() ?? "";
 
   useEffect(() => setMounted(true), []);
 
@@ -65,10 +71,15 @@ export function GlassSheet({
     };
   }, [open, onClose]);
 
-  if (!open || !mounted) return null;
+  if (!mounted) return null;
+  // Mola fora do treino; na Execução, tween de até 200 ms. Reduced motion:
+  // o MotionConfig do layout zera o movimento.
+  const transition = sheetTransition(pathname);
+  const fade = { duration: isExecution(pathname) ? 0.15 : 0.2 };
 
   const onPointerDown = (e: React.PointerEvent) => {
     dragStart.current = e.clientY;
+    setDragging(true);
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {
@@ -78,45 +89,58 @@ export function GlassSheet({
   const onPointerUp = () => {
     if (dragStart.current === null) return;
     dragStart.current = null;
+    setDragging(false);
     if (dragY > CLOSE_DISTANCE) onClose();
     setDragY(0);
   };
 
   return createPortal(
-    <StyledLayer>
-      <StyledBackdrop $dimmed={dimmed} onClick={dismissible ? onClose : undefined} aria-hidden="true" />
-      <StyledSheet
-        ref={sheetRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className={`lu-glass${strong ? " lu-glass--strong" : ""}`}
-        style={{
-          maxHeight,
-          transform: dragY ? `translateY(${dragY}px)` : undefined,
-          transition: dragY ? "none" : undefined,
-        }}
-      >
-        <StyledGrab
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-        >
-          <SheetHandle title={title} onClose={onClose} />
-          {header ?? (
-            <StyledHeader $hidden={!!hideTitle}>
-              <StyledTitle id={titleId}>{title}</StyledTitle>
-            </StyledHeader>
-          )}
-          {header && (
-            <StyledSrOnly id={titleId}>{title}</StyledSrOnly>
-          )}
-        </StyledGrab>
-        <StyledBody>{children}</StyledBody>
-      </StyledSheet>
-    </StyledLayer>,
+    <AnimatePresence>
+      {open && (
+        <StyledLayer key="glass-sheet">
+          <StyledBackdrop
+            $dimmed={dimmed}
+            onClick={dismissible ? onClose : undefined}
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={fade}
+          />
+          <StyledSheet
+            ref={sheetRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            tabIndex={-1}
+            className={`lu-glass${strong ? " lu-glass--strong" : ""}`}
+            style={{ maxHeight }}
+            initial={{ y: "100%" }}
+            animate={{ y: dragY }}
+            exit={{ y: "100%" }}
+            transition={dragging ? { duration: 0 } : transition}
+          >
+            <StyledGrab
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+            >
+              <SheetHandle title={title} onClose={onClose} />
+              {header ?? (
+                <StyledHeader $hidden={!!hideTitle}>
+                  <StyledTitle id={titleId}>{title}</StyledTitle>
+                </StyledHeader>
+              )}
+              {header && (
+                <StyledSrOnly id={titleId}>{title}</StyledSrOnly>
+              )}
+            </StyledGrab>
+            <StyledBody>{children}</StyledBody>
+          </StyledSheet>
+        </StyledLayer>
+      )}
+    </AnimatePresence>,
     document.body,
   );
 }
@@ -139,7 +163,7 @@ export function SheetHandle({ title, onClose }: { title: string; onClose: () => 
   );
 }
 
-const StyledLayer = styled.div`
+const StyledLayer = styled(motion.div)`
   position: fixed;
   inset: 0;
   z-index: 200;
@@ -148,19 +172,13 @@ const StyledLayer = styled.div`
   justify-content: flex-end;
 `;
 
-const StyledBackdrop = styled.div<{ $dimmed: boolean }>`
+const StyledBackdrop = styled(motion.div)<{ $dimmed: boolean }>`
   position: absolute;
   inset: 0;
   background: ${({ $dimmed }) => ($dimmed ? "rgba(0, 0, 0, 0.45)" : "transparent")};
-  animation: lu-fade var(--lu-dur-sheet) var(--lu-ease);
-  @keyframes lu-fade {
-    from {
-      opacity: 0;
-    }
-  }
 `;
 
-const StyledSheet = styled.div`
+const StyledSheet = styled(motion.div)`
   position: relative;
   width: 100%;
   max-width: 560px;
@@ -172,8 +190,7 @@ const StyledSheet = styled.div`
   padding-bottom: calc(var(--safe-bottom, 0px) + 20px);
   outline: none;
   color: var(--lu-text);
-  transition: transform var(--lu-dur-sheet) var(--lu-ease);
-  animation: lu-sheet-in var(--lu-dur-sheet) var(--lu-ease);
+  will-change: transform;
 
   &.lu-glass--strong {
     background: var(--lu-glass-fallback);
@@ -184,14 +201,6 @@ const StyledSheet = styled.div`
     }
   }
 
-  @keyframes lu-sheet-in {
-    from {
-      transform: translateY(100%);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
 `;
 
 const StyledGrab = styled.div`

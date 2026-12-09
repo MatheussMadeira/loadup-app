@@ -134,6 +134,27 @@
   :root { --lu-dur-tap: 0ms; --lu-dur-sheet: 0ms; }
 }
 
+/* Listas que entram em sequência (Início, Fila, Progresso). Só opacidade e
+   um deslize curto; fill "backwards" para não deixar transform depois (nada
+   fixo dentro da lista fica preso). Do 9º item em diante entra junto. */
+.lu-stagger > * {
+  animation: lu-rise 320ms var(--lu-ease) backwards;
+}
+.lu-stagger > *:nth-child(2) { animation-delay: 45ms; }
+.lu-stagger > *:nth-child(3) { animation-delay: 90ms; }
+.lu-stagger > *:nth-child(4) { animation-delay: 135ms; }
+.lu-stagger > *:nth-child(5) { animation-delay: 180ms; }
+.lu-stagger > *:nth-child(6) { animation-delay: 225ms; }
+.lu-stagger > *:nth-child(7) { animation-delay: 270ms; }
+.lu-stagger > *:nth-child(8) { animation-delay: 315ms; }
+.lu-stagger > *:nth-child(n + 9) { animation-delay: 360ms; }
+@keyframes lu-rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lu-stagger > * { animation: none; }
+}
+
 /* Vidro com fallback */
 .lu-glass {
   background: var(--lu-glass-fallback);

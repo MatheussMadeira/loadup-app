@@ -7,6 +7,8 @@ import styled from "styled-components";
 
 import BottomNavBar from "@/components/BottomNavBar";
 import WorkoutFloatingButton from "@/components/WorkoutFloatingButton";
+import { PageMotion } from "@/components/motion/PageMotion";
+import { MotionConfig } from "motion/react";
 import { RestAlertsProvider } from "@/app/(app)/train/context/RestAlertsContext";
 import { RestTimerProvider } from "@/context/RestTimerContext";
 import { OfflineSyncProvider, useOfflineSyncState } from "@/context/OfflineSyncContext";
@@ -71,12 +73,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <OfflineSyncProvider>
     <RestAlertsProvider>
       <RestTimerProvider>
         <StyledWrapper>
           <StyledContent id="app-scroll" ref={scrollRef} $workout={isWorkoutMode(pathname)}>
-            {children}
+            <PageMotion>{children}</PageMotion>
           </StyledContent>
           <OfflineSyncBadge hidden={pathname.startsWith("/train")} />
           <WorkoutFloatingButton />
@@ -98,6 +101,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </RestTimerProvider>
     </RestAlertsProvider>
     </OfflineSyncProvider>
+    </MotionConfig>
   );
 }
 
