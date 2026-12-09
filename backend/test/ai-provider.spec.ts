@@ -166,7 +166,7 @@ describe('Provedor de IA compatível com OpenAI', () => {
 describe('Configuração do Coach', () => {
   it('padrões seguros sem nenhuma variável', () => {
     const s = readAiSettings({});
-    expect(s).toEqual({ provider: 'groq', model: DEFAULT_AI_MODEL, baseUrl: 'https://api.groq.com/openai/v1', apiKey: null, dailyLimit: DEFAULT_DAILY_LIMIT });
+    expect(s).toEqual({ provider: 'groq', model: DEFAULT_AI_MODEL, baseUrl: 'https://api.groq.com/openai/v1', apiKey: null, dailyLimit: DEFAULT_DAILY_LIMIT, fallback: null });
     expect(createAiProvider(s).configured).toBe(false);
   });
 
@@ -179,7 +179,7 @@ describe('Configuração do Coach', () => {
     expect(readAiSettings({ AI_DAILY_LIMIT: '5' }).dailyLimit).toBe(5);
   });
 
-  it('openai usa AI_API_KEY e AI_BASE_URL; provedor sem adaptador fica desligado', () => {
+  it('openai usa AI_API_KEY e AI_BASE_URL; anthropic usa só ANTHROPIC_API_KEY', () => {
     const s = readAiSettings({ AI_PROVIDER: 'openai', AI_API_KEY: 'k', AI_BASE_URL: 'https://outro/v1', GROQ_API_KEY: 'ignorada' });
     expect(s).toMatchObject({ provider: 'openai', apiKey: 'k', baseUrl: 'https://outro/v1' });
     const anthropic = createAiProvider(readAiSettings({ AI_PROVIDER: 'anthropic', AI_API_KEY: 'k' }));
@@ -187,7 +187,7 @@ describe('Configuração do Coach', () => {
   });
 
   it('describeAi diz o que falta sem expor a chave', () => {
-    expect(describeAi(readAiSettings({}))).toEqual({ configured: false, provider: 'groq', model: DEFAULT_AI_MODEL, keyEnv: 'GROQ_API_KEY' });
+    expect(describeAi(readAiSettings({}))).toEqual({ configured: false, primaryConfigured: false, provider: 'groq', model: DEFAULT_AI_MODEL, keyEnv: 'GROQ_API_KEY', fallback: null });
     const on = describeAi(readAiSettings({ GROQ_API_KEY: 'gsk_segredo' }));
     expect(on.configured).toBe(true);
     expect(JSON.stringify(on)).not.toContain('gsk_segredo');

@@ -23,8 +23,12 @@ import { AI_PROVIDER, AI_SETTINGS, AiService } from './ai.service';
       useFactory: (settings: AiSettings) => {
         const info = describeAi(settings);
         new Logger('Coach').log(
-          `provedor=${info.provider} modelo=${info.model} configurado=${info.configured}` +
-            (info.configured ? '' : ` (falta ${info.keyEnv} no ambiente)`),
+          `provedor=${info.provider} modelo=${info.model} configurado=${info.primaryConfigured}` +
+            (info.primaryConfigured ? '' : ` (falta ${info.keyEnv} no ambiente)`) +
+            (info.fallback
+              ? ` · reserva=${info.fallback.provider} configurada=${info.fallback.configured}` +
+                (info.fallback.configured ? '' : ` (falta ${info.fallback.keyEnv})`)
+              : ''),
         );
         return createAiProvider(settings);
       },
