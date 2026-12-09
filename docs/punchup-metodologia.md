@@ -1,0 +1,253 @@
+# PunchUp: metodologia, progressão e conteúdo
+
+> Etapa P0 do [BRIEF-PUNCHUP.md](../BRIEF-PUNCHUP.md). Este documento fixa a
+> estrutura das sessões, os formatos de round, a progressão por nível, as
+> regras de recuperação e o sistema de XP. O conteúdo das sessões está como
+> dados em [`backend/src/punchup/content/`](../backend/src/punchup/content/),
+> e os números das tabelas abaixo saem desses dados (teste
+> `backend/test/punchup-content.spec.ts`).
+>
+> **Para revisar com o treinador.** O PunchUp complementa o boxe na academia:
+> ele não substitui o treino com treinador, sparring ou manopla.
+
+## 1. Fontes e o que cada uma sustenta
+
+Cada fonte vem com link. Onde só consegui ler o resumo, o índice ou uma citação de terceiros, a linha diz isso.
+
+| # | Fonte | O que usamos |
+|---|---|---|
+| F1 | IBA, *Technical & Competition Rules* (2026), regra 3, "Duration and Number of Rounds": [PDF](https://www.iba.sport/wp-content/uploads/2026/06/20260415-IBA-Technical-Competition-Rules.pdf) | Referência do formato de competição. Só consegui ler o índice. O número 3 × 3 min com 1 min de descanso, para elite e youth, vem da regra amadora de Ontário, que segue o mesmo padrão: [Ontario, Amateur combative sport rules: boxing, parte IV](https://www.ontario.ca/document/amateur-combative-sport-rules-boxing/part-iv-competition-requirements). |
+| F2 | AIBA, *Coach Regulations Manual*: [PDF](https://www.iba.sport/wp-content/uploads/2018/07/AIBA-Coach-Regulations-Manual_WEB.pdf) | Referência geral de formação de treinadores da federação internacional. Não foi lido por inteiro. |
+| F3 | England Boxing, *Coaching Handbook Part 1*: [PDF](https://www.englandboxing.org/wp-content/uploads/2022/03/EB_Boxing-Coaching-Handbook-Part-1_v8-002.pdf) | O índice cobre aquecimento e desaquecimento, técnica e circuitos, e o shadowboxing aparece entre os pilares do treino. Li só o índice e os resumos. |
+| F4 | England Boxing, modelo de plano de sessão: [PDF](https://englandboxing.org/wp-content/uploads/2019/06/T7-Sample-Session-Plan.pdf) | Estrutura aquecimento (com tempo) → atividades principais em ordem → desaquecimento. |
+| F5 | England Boxing, *Club Boxing Matrix* 2020: [PDF](https://www.englandboxing.org/wp-content/uploads/2020/01/2020-Club-Boxing-Matrix-FINAL.pdf) | Categorias de base lutam rounds mais curtos (1 a 2 min). Isso sustenta o round de 2 min do Iniciante. |
+| F6 | England Boxing, drills de shadowboxing (2020): [artigo](https://www.englandboxing.org/news_articles/shadow-boxing-drills-with-mick-driscoll/) | Shadow com foco em distância, posição, forma, ritmo e equilíbrio. Base dos temas de round. |
+| F7 | Boxing Canada, *Physical Preparation Manual* (2016): [PDF](https://www.fqbo.qc.ca/modules/publications/Boxing%20Physical%20Prep%20Manual%20-%20June%2015,%202016.pdf) | Capacidades físicas do boxe (velocidade, resistência). Li só o índice. |
+| F8 | Boxing Canada, *LTAD* (modelo de Balyi): [PDF](https://boxingontario.com/wp-content/uploads/Boxing-Canada-LTAD.pdf) | Progressão por estágios: o que treinar e quando, do básico ao avançado. Base dos três níveis. |
+| F9 | USA Boxing, manual 2022: [PDF](https://archive.teamusa.com/-/media/usa_boxing/2020-refresh/2022---jan/usa%20boxing%20manual%202022.pdf) | Referência de regras e formação nos EUA. **Não achei** a numeração dos golpes no texto da USA Boxing. A numeração 1–6 usada aqui é a mais comum nas academias, e quem confirma é o treinador. |
+| F10 | Davis et al. (2018), atividade do boxe amador masculino de elite depois das regras de 2013: [resumo](https://read.qxmd.com/read/30480653/the-activity-profile-of-elite-male-amateur-boxing-after-the-2013-rule-changes) | ~1,55 ações por segundo: ~21 golpes, ~3,6 defesas e ~56 movimentos de quadril por minuto, em 3 × 3 min. |
+| F11 | Davis et al., *Amateur boxing: activity profile of winners and losers*: [PDF](https://www.researchgate.net/profile/Philip-Davis-4/publication/234097867_Amateur_Boxing_Activity_Profile_of_Winners_and_Losers/links/00b7d5297287230f0d000000/Amateur-Boxing-Activity-Profile-of-Winners-and-Losers.pdf) | Novatos em 3 × 2 min: perfil de atividade e diferenças entre quem vence e quem perde. Usado no conceito, sem números. |
+| F12 | Martusciello et al. (2025), finais do Mundial feminino de 2023: [PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC12197034/) | Relação atividade:interrupção de 6,6:1 dentro do round (sem contar o intervalo). O round efetivo é intermitente. |
+| F13 | Slimani et al. (2017), revisão sobre o boxe amador masculino: [PubMed](https://www.pubmed.gov/28081033/) | Esforço intermitente de alta intensidade. Frequência cardíaca e VO₂ mais altos no 3º round, e lactato alto já depois do 1º round em novatos. Li só o resumo. |
+| F14 | Respostas cardiorrespiratórias a uma luta simulada de 3 × 3 min (2018): [PMC](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6315673/) | Pico de FC de pelo menos 90% da máxima em todos os rounds: o formato é muito exigente. |
+| F15 | Luta simulada em boxeadores olímpicos: [PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC3871409) | A FC fica a maior parte do tempo acima do segundo limiar ventilatório. |
+| F16 | Ruddock et al. (2021), *High-intensity conditioning for combat athletes*: [MDPI](https://mdpi.com/2076-3417/11/22/10658) | Perfil de alta intensidade do boxe em 1:1 a 1:3 (esforço:pausa). O condicionamento deve imitar essa estrutura intermitente. |
+| F17 | Franchini (2020), prescrição de HIIT para esportes de combate: [registro](https://www.iat.uni-leipzig.de/datenbanken/iks/dbv/Record/4062480) | A relação esforço:pausa é a variável principal do HIIT e deve ser individualizada. Li só a citação. |
+| F18 | Revisão sistemática com meta-análise sobre HIIT em esportes de combate (2020): [PubMed](https://pubmed.ncbi.nlm.nih.gov/31904713/) | O HIIT mantém e melhora a aptidão física de atletas de combate. |
+| F19 | Estudo com boxeadores profissionais (aquecimento padronizado): [PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC10858063) | 3 rounds de 3 min de shadow com 1 min de descanso como aquecimento padrão antes da sessão. |
+| F20 | Plano do dono e do treinador: [`Boxe_em_casa.html`](../Boxe_em_casa.html) | Base do Intermediário 1 (sem mudanças), da versão leve, da regra de progressão e dos sinais de alerta. |
+
+**O que as fontes não fixam e decidimos aqui:** número exato de rounds por nível, XP, limites e conquistas. São escolhas de produto, coerentes com as fontes, e o treinador pode mudar.
+
+## 2. Princípios
+
+1. **O boxe da academia vem primeiro.** Uma sessão do PunchUp conta como dia de boxe no Loadup. Se a velocidade ou o footwork caírem no boxe da academia, reduza o PunchUp primeiro (F20).
+2. **Imitar o round real.** O boxe amador é intermitente e de alta intensidade, com rounds de 3 min e 1 min de descanso (F1, F10, F12–F15). Os rounds do PunchUp têm esse formato, e as explosões imitam as trocas de golpes.
+3. **Técnica antes de volume.** Combos curtos no começo, longos no fim, sempre terminando fora da linha (F6, F20).
+4. **Uma mudança por vez.** Dentro do nível, só uma das duas mudanças por vez: +1 round de shadow ou −15 s de descanso (F20).
+5. **Dor para tudo.** O botão "Senti dor" interrompe o treino e orienta a procurar um profissional se a dor persistir.
+
+## 3. Estrutura da sessão
+
+O aquecimento é sempre o primeiro bloco (F3, F4, F19).
+
+| Bloco | O que é | Iniciante | Intermediário | Avançado |
+|---|---|---|---|---|
+| 1. Aquecimento | corda leve, mobilidade, shadow leve | 8 min | 8 min | 10 min (+ footwork) |
+| 2. Corda | rounds com o sino | 3 × 2:00 / 1:00 | 4 × 3:00 / 1:00 (o 4º intervalado 20/10) | 3 × 3:00 / 0:45 (o 3º intervalado ou Tabata) |
+| 3. Shadowboxing | rounds temáticos com combos chamados | 4–5 × 2:00 | 6–8 × 3:00 | 8–9 × 3:00 com explosões |
+| 4. Circuito | core e condicionamento, fora do round | 2 voltas | 3 voltas | 3 voltas, 45 s entre voltas |
+| 5. Desaquecimento | shadow bem leve, alongamento, respiração | 5 min | 5 min | 5 min |
+
+**Versão curta (~25 min):**
+- aquecimento curto de 5 min;
+- 1 ou 2 rounds de corda;
+- 4 rounds de shadow escolhidos;
+- sem circuito;
+- desaquecimento de 3 min.
+
+Todas as sessões ficam entre 25 e 28 min nessa versão.
+
+> **Para o treinador:** o plano Boxe em casa descreve a versão leve como "25 min: aquecimento, 2 rounds de corda e 4 rounds de shadow". Somando os tempos (8 + 7 + 15 + 5), dá cerca de 35 min. Para chegar perto dos 25, a versão curta do Intermediário usa aquecimento de 5 min, **1 round de corda** e desaquecimento de 3 min, e mantém os 4 rounds de shadow (temas 1, 2, 4 e 5): cerca de 28 min. Se preferir 2 rounds de corda, ela passa a ~32 min.
+
+**Equipamento** (chips Corda / Halter / Nada):
+- **Sem corda:** os rounds de corda viram "corda imaginária" (o mesmo ritmo, sem a corda), e o duplo vira joelho alto rápido.
+- **Com halter:** alguns itens do circuito trocam por versões com carga:
+  - agachamento → goblet;
+  - russian twist com halter;
+  - afundo com halter;
+  - prancha com toque → remada renegada.
+- **Nunca halter nos golpes:** carga nas mãos durante os socos sobrecarrega ombro e cotovelo.
+
+## 4. Formatos de round
+
+Os modelos estão em `round-templates.ts`. Segmentos: **livre**, **combo** (a voz chama), **explosão** e **descanso**, com intensidade de 1 a 3.
+
+| Modelo | Formato | Onde |
+|---|---|---|
+| 2:00 livre / com combos | 30 s livre + 90 s de combos, 1:00 de descanso (0:45 a partir da sessão 5) | Iniciante |
+| 2:00 com 20 s finais | 1:40 de combos + 20 s de explosão | Iniciante, sessão 6 e prova |
+| 3:00 com combos | 30 s livre + 2:30 de combos, 1:00 ou 0:45 | Intermediário |
+| **2:30 + 0:30 explosão** (pronto) | 2:30 de volume + 30 s de retos rápidos | round 6 do plano; todos os rounds do Avançado 1 |
+| 3:00 com 3 explosões de 10 s | explosões aos 0:50, 1:50 e 2:50 | Avançado 2–prova |
+| **30 s × 6** (pronto) | 30 s forte / 30 s leve × 6 | fim do shadow no Avançado 4 |
+| **Tabata 20/10** (pronto) | 8 × (20 s máximo + 10 s parado) = 4 min | corda do Avançado 4 em diante |
+| **3:00 livre** (pronto) | 3 min sem combos | disponível no editor |
+| Corda 2:00 / 3:00 / intervalada 20/10 | sino de round | bloco de corda |
+
+## 5. Progressão por nível
+
+O nível cresce em três frentes (F8): **duração do round** (2 → 3 min), **número de rounds** (4 → 9) e **densidade** (mais tempo de explosão dentro do round e descanso menor).
+
+| | Iniciante | Intermediário | Avançado |
+|---|---|---|---|
+| Round de shadow | 2:00 | 3:00 | 3:00 |
+| Rounds de shadow | 4 → 5 | 6 → 8 | 8 → 9 (+ sprint 30 × 6) |
+| Descanso | 1:00 → 0:45 | 1:00 → 0:45 | 1:00 → 0:45 |
+| Explosão por round | só no último round (20 s) | só no round de pressão (30 s) | 30 s em todo round, depois 3 × 10 s |
+| Combos | 1 a 4 golpes; bloqueio, slip, passo lateral, roll | 3 a 6 golpes, corpo e cabeça, ângulos, contra-ataque | 4 a 6 golpes com defesa e saída, curta distância, fintas |
+| Duração da sessão completa | 41–44 min | 65–73 min | 72–80 min |
+
+**Dentro do nível**, uma mudança por vez:
+
+| Nível | Passos |
+|---|---|
+| Iniciante | S1–S2: 4 rounds com 1:00 → S3–S4: 5 rounds → S5–S6: descanso de 0:45 → prova |
+| Intermediário | S1–S3: 6 rounds com 1:00 (S1 = Boxe em casa) → S4–S5: 7 rounds → S6: descanso de 0:45 → S7: 8 rounds → prova (8 × 3:00 / 0:45) |
+| Avançado | S1–S3: 8 rounds, a densidade sobe (explosão final → 3 explosões) → S4: + Tabata e sprint → S5: 9 rounds → S6: descanso de 0:45 → S7: ensaio → prova (9 × 3:00 / 0:45) |
+
+O plano diz "a cada 2 semanas". No app, a sessão seguinte da trilha só aparece depois de completar a atual. Com 2 a 3 sessões por semana, cada passo leva mais ou menos o mesmo tempo.
+
+## 6. Recuperação e encaixe na semana
+
+Valem as regras do Loadup, porque o PunchUp conta como boxe (F20):
+- **Musculação:** nunca antes no mesmo dia, ou com 6 h ou mais de intervalo.
+- **Quando evitar:** na véspera do treino A (perna pesada) e no dia seguinte a um boxe pesado.
+- **Sem limite técnico** de sessões por dia no módulo (SPEC). O Hub sugere 24 h entre duas sessões completas; no mesmo dia, só a versão curta.
+- **Deload do Loadup** (semana 4 do ciclo): o Hub sugere a versão curta.
+- **Meta semanal de boxe:** 3, separada da meta de força. Conta boxe na academia e sessões do PunchUp.
+
+## 7. Quando reduzir
+
+| Sinal | O que fazer |
+|---|---|
+| Dor ou suspeita de lesão | Parar na hora ("Senti dor"). O treino fica salvo e marcado com dor. Procure um profissional se persistir. |
+| Velocidade ou footwork caíram no boxe da academia | Reduzir o PunchUp primeiro (F20): versão curta ou pular a sessão. |
+| Duas notas de boxe ≤ 5 seguidas (regra do Loadup) | Cortar primeiro o circuito do PunchUp, como o circuito do treino C. Depois, a versão curta. |
+| Não completou todos os rounds 2 vezes seguidas na mesma sessão | Repetir a sessão, e o Hub sugere a versão curta. O nível **nunca desce sozinho**. |
+| Fôlego ou técnica ≤ 4 no feedback | Repetir a sessão antes de avançar. |
+| Panturrilha cansada (agachamento no mesmo dia) | Corda com 1 round a menos (F20). |
+| Semana pesada | O circuito é a primeira coisa a cortar (F20). |
+
+## 8. Sistema de progressão (XP, níveis e conquistas)
+
+As regras estão em `backend/src/punchup/content/progression.ts`.
+
+### XP por sessão
+
+`XP = base do nível × fator + 2 × minutos de trabalho`
+
+| | Iniciante | Intermediário | Avançado |
+|---|---|---|---|
+| Base (sessão completa) | 80 | 100 | 120 |
+| XP típico de uma sessão completa | ~114–118 | ~172–190 | ~202–212 |
+
+- **Fator:** 1 na sessão completa, 0,6 na versão curta e 0,5 quando não completou todos os rounds (inclui parar por dor: não há punição, só ganha menos).
+- **Minutos de trabalho:** tempo nos segmentos de round (corda e shadow) e nos itens do circuito. Descansos, aquecimento e desaquecimento não contam. O motor do round mede o tempo de verdade.
+- **Prova aprovada:** +100 XP.
+
+### XP do boxe na academia
+
+| Registro | XP |
+|---|---|
+| Toque em "Fiz boxe hoje" (sem detalhes) | 30 |
+| Com duração | 1 XP por minuto (mínimo 30, até 120 min) |
+| "Mais intenso que o normal" | +15 |
+| **Limite diário** (somando registros do dia) | **120 XP** |
+
+O formulário completa o mesmo registro do toque rápido (a mesma Activity de boxe), sem duplicar.
+
+### Subida de nível
+
+A **prova fica liberada** quando as três condições valem:
+1. todas as sessões do nível foram concluídas ao menos uma vez com "Completei todos os rounds";
+2. o XP do nível atingiu a meta: **Iniciante 700, Intermediário 1.200, Avançado 1.500** (fazer cada sessão uma vez dá ~95–105% da meta, e a academia ou uma repetição completam);
+3. a média de fôlego e técnica nas últimas 3 sessões é 6 ou mais.
+
+**Aprovação na prova:** completar todos os rounds, sem dor, técnica 6 ou mais e fôlego 5 ou mais. Quem reprova repete quando quiser, sem penalidade.
+
+O nível nunca desce sozinho. Depois do Avançado, a trilha fica livre para repetir, e o XP continua contando para as conquistas.
+
+### Conquistas
+
+Nomes próprios do app. Boxeadores aparecem só como texto de homenagem, sem imagem nem semelhança. A sequência é em semanas, como no Loadup.
+
+| Categoria | Conquistas (meta) |
+|---|---|
+| Sequência | Constância (2 semanas seguidas com boxe) · Um mês no ringue (4) · Galo de ouro (8; homenagem a Éder Jofre) · Temporada inteira (12) |
+| Rounds | Primeiro sino (1ª sessão) · Primeiros rounds (10 rounds de shadow) · Cinquenta (50) · Mão pesada (100; homenagem a Maguila) · Quilometragem (250) · Mão de pedra (500; homenagem a Popó) · Sem pular nada (5 sessões completas seguidas) · Dia corrido (5 na versão curta) |
+| Níveis | Aprovado (1ª prova) · Fim do Iniciante · Fim do Intermediário · Ouro olímpico (fim do Avançado; homenagem a Robson Conceição) |
+| Academia | Na academia (1º registro) · Frequentador (10) · Rato de academia (25; homenagem a Beatriz Ferreira) · Casa cheia (50) · Mês intenso (600 min num mês) |
+
+## 9. Sessões por nível
+
+As durações são estimadas a partir dos dados: rounds e descansos exatos, 2 s por repetição no circuito, troca de 10 s entre itens e de 30 s entre blocos.
+
+| Sessão | Título | Rounds de shadow | Completa | Curta | Trabalho | XP |
+|---|---|---|---|---|---|---|
+| Iniciante 1 | Guarda e jab | 4 × 2:00 | 41 min | 26 min | 18 min | 114 |
+| Iniciante 2 | O direto | 4 × 2:00 | 41 | 26 | 18 | 114 |
+| Iniciante 3 | O cruzado | 5 × 2:00 | 44 | 26 | 20 | 118 |
+| Iniciante 4 | Defesa básica | 5 × 2:00 | 44 | 26 | 20 | 118 |
+| Iniciante 5 | Uppercuts | 5 × 2:00 / 0:45 | 43 | 25 | 20 | 118 |
+| Iniciante 6 | Juntando tudo | 5 × 2:00 / 0:45 | 43 | 25 | 20 | 118 |
+| **Prova Iniciante** | Todos os temas | 5 × 2:00 / 0:45 | 43 | 25 | 20 | 118 (+100) |
+| Intermediário 1 | **Boxe em casa** (plano base) | 6 × 3:00 | 67 | 28 | 39 | 178 |
+| Intermediário 2 | Ataque ao corpo | 6 × 3:00 | 65 | 28 | 36 | 172 |
+| Intermediário 3 | Ângulos | 6 × 3:00 | 67 | 28 | 39 | 178 |
+| Intermediário 4 | Contra-ataque | 7 × 3:00 | 69 | 28 | 39 | 178 |
+| Intermediário 5 | Ritmo | 7 × 3:00 | 71 | 28 | 42 | 184 |
+| Intermediário 6 | Descanso curto | 7 × 3:00 / 0:45 | 67 | 27 | 39 | 178 |
+| Intermediário 7 | Rounds de campeonato | 8 × 3:00 / 0:45 | 73 | 27 | 45 | 190 |
+| **Prova Intermediário** | 8 rounds + circuito completo | 8 × 3:00 / 0:45 | 73 | 27 | 45 | 190 (+100) |
+| Avançado 1 | Densidade | 8 × 3:00, explosão de 30 s | 72 | 28 | 41 | 202 |
+| Avançado 2 | Trocas | 8 × 3:00, alternando | 72 | 28 | 41 | 202 |
+| Avançado 3 | Três explosões | 8 × 3:00, 3 × 10 s | 72 | 28 | 41 | 202 |
+| Avançado 4 | Sprint | 8 × 3:00 + 30 s × 6, Tabata na corda | 80 | 28 | 47 | 212 |
+| Avançado 5 | Nove rounds | 9 × 3:00 | 77 | 28 | 44 | 206 |
+| Avançado 6 | Descanso de 45 s | 9 × 3:00 / 0:45 | 75 | 27 | 44 | 206 |
+| Avançado 7 | Ensaio da prova | 9 × 3:00 / 0:45 | 75 | 27 | 44 | 206 |
+| **Prova Avançado** | 9 rounds com 3 explosões | 9 × 3:00 / 0:45 | 75 | 27 | 44 | 206 (+100) |
+
+> O plano estima o Boxe em casa em ≈ 59 min, com o circuito de 3 voltas em 8 min. Pelos tempos de cada item, mais 2 min de descanso entre voltas, o circuito leva ~12 min, e a sessão, ~67 min.
+
+Os temas e combos de cada round estão em `sessions.ts`. O Intermediário 1 reproduz o plano Boxe em casa round a round: corda (básico, boxer skip, variações, intervalado), shadow (jab e footwork, 1-2 + ângulo, corpo e cabeça, defesa e contra, combinações, pressão) e o circuito (sprawl, T push-up, golpes rápidos, prancha com toque, dead bug, russian twist).
+
+## 10. Glossário
+
+Os dados estão em `glossary.ts`.
+
+- **Golpes**, ímpar = mão da frente:
+
+  | Nº | Golpe |
+  |---|---|
+  | 1 | jab |
+  | 2 | direto |
+  | 3 | cruzado da frente |
+  | 4 | cruzado de trás |
+  | 5 | uppercut da frente |
+  | 6 | uppercut de trás |
+
+  O sufixo `b` nos combos marca golpe no corpo (ex.: `1-2-3b`). Além do 6, quem define é o treinador (editável pelo MCP na P1). Na guarda canhota, os diagramas espelham.
+- **Defesas:** slip, roll, bloqueio, pivô, passo lateral e sair em ângulo. Nos combos, aparecem por nome: `slip-2`, `roll-3-2`, `1-2-pivot`.
+- **Exercícios:** aquecimento, corda, circuito e desaquecimento, com variações para quem tem halter.
+- **Vídeos:** `videoUrl` fica vazio de propósito. Cada exercício tem um termo de busca sugerido (`videoSearch`) para o dono escolher o link no YouTube.
+
+## 11. Decisões em aberto para o treinador
+
+1. A numeração 1–6 (3 e 4 como cruzados, 5 e 6 como uppercuts) está certa para a academia?
+2. Versão curta do Intermediário com 1 round de corda (~28 min) ou 2 (~32 min)?
+3. Avançado com 9 rounds e sessões de 75–80 min: ok, ou limitar a 8 rounds?
+4. Critérios da prova (técnica ≥ 6, fôlego ≥ 5, todos os rounds, sem dor): ok?
+5. XP da academia (1/min, limite de 120 por dia) e meta semanal de boxe 3: ok?
+6. Algum exercício do circuito a trocar ou evitar?
