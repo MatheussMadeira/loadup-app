@@ -100,28 +100,11 @@ const StyledNav = styled.nav`
       bottom: 0;
       max-width: none;
       height: auto;
-      padding: 6px 8px max(var(--safe-bottom), 8px);
+      padding: 6px 8px var(--nav-bottom-pad);
       border-radius: 24px 24px 0 0;
       border-bottom-width: 0;
       border-left-width: 0;
       border-right-width: 0;
-    }
-    /* PWA no iPhone (tela inicial): a área visível às vezes termina antes do
-       fim da tela e sobra uma faixa embaixo da barra. A barra continua para
-       baixo com o mesmo fundo, então nunca aparece fresta (no site não muda nada,
-       porque essa parte fica fora da tela). */
-    &::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 100%;
-      height: 120px;
-      /* Mesmo vidro da barra (cor e desfoque). */
-      background: inherit;
-      -webkit-backdrop-filter: inherit;
-      backdrop-filter: inherit;
-      pointer-events: none;
     }
   }
 `;

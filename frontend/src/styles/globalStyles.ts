@@ -65,10 +65,15 @@ export const GlobalStyles = createGlobalStyle`
     --fab-bottom: calc(var(--bottom-nav-height) + var(--floating-gap));
   }
 
-  /* Celular e PWA: a barra fica colada no fim (6 + 56 px + safe-area). */
+  /* Celular e PWA: a barra fica colada no fim (6 + 56 px + espaço de baixo).
+     No PWA do iPhone o safe-area de baixo tem 34 px; usar tudo deixava os
+     ícones altos demais. Fica só o necessário para a barrinha do iPhone
+     (34 - 20 = 14 px); sem safe-area (site com a barra do Safari), 8 px. */
   @media (pointer: coarse) {
     :root {
-      --bottom-nav-content-height: 70px;
+      --nav-bottom-pad: max(8px, calc(var(--safe-bottom) - 20px));
+      --bottom-nav-content-height: 62px;
+      --bottom-nav-height: calc(var(--bottom-nav-content-height) + var(--nav-bottom-pad));
     }
   }
 
