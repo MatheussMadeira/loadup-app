@@ -21,7 +21,19 @@ const TYPES: Array<{ value: SegmentType; label: string }> = [
   { value: "combo", label: "Combo" },
   { value: "burst", label: "Explosão" },
   { value: "rest", label: "Descanso" },
+  // P5 (treinador): instrução fixa na tela e golpes livres com uma mão só.
+  { value: "instruction", label: "Instrução" },
+  { value: "lead", label: "Mão da frente" },
+  { value: "rear", label: "Mão de trás" },
 ];
+
+const INSTRUCTION_TYPES = new Set<SegmentType>(["instruction", "lead", "rear"]);
+const INSTRUCTION_PLACEHOLDER: Partial<Record<SegmentType, string>> = {
+  instruction: "Ex.: Mãos para trás, gira o tronco",
+  lead: "Só a mão da frente",
+  rear: "Só a mão de trás",
+};
+const DEFAULT_REMINDER = { speech: "guarda alta", everySec: 20 };
 
 export default function RoundEditorPage() {
   return (
@@ -78,6 +90,7 @@ function Editor() {
   }
 
   const total = segments.reduce((s, x) => s + x.durationSec, 0);
+  const invalid = segmentProblem(segments);
   const editedBy = base?.updatedBy;
   const set = (i: number, patch: Partial<RoundSegment>) => setSegments(segments.map((s, k) => (k === i ? { ...s, ...patch } : s)));
 
@@ -152,7 +165,7 @@ function Editor() {
           </Row>
           <Row $gap={6} $wrap role="radiogroup" aria-label={`Tipo do segmento ${i + 1}`}>
             {TYPES.map((t) => (
-              <ToggleChip key={t.value} role="radio" aria-checked={s.type === t.value} $on={s.type === t.value} onClick={() => set(i, { type: t.value })}>
+              <ToggleChip key={t.value} role="radio" aria-checked={s.type === t.value} $on={s.type === t.value} onClick={() => set(i, changeType(s, t.value))}>
                 {t.label}
               </ToggleChip>
             ))}
@@ -166,6 +179,63 @@ function Editor() {
             onIncrement={() => set(i, { durationSec: Math.min(600, s.durationSec + 5) })}
             decrementDisabled={s.durationSec <= 5}
           />
+          {INSTRUCTION_TYPES.has(s.type) && (
+            <Fields>
+              <label>
+                <Mono>Instrução na tela{s.type === "instruction" ? "" : " (opcional)"}</Mono>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={s.text ?? ""}
+                  placeholder={INSTRUCTION_PLACEHOLDER[s.type]}
+                  onChange={(e) => set(i, { text: e.target.value || undefined })}
+                />
+              </label>
+              <label>
+                <Mono>Voz no início (opcional)</Mono>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={s.speech ?? ""}
+                  placeholder="Igual à instrução"
+                  onChange={(e) => set(i, { speech: e.target.value || undefined })}
+                />
+              </label>
+            </Fields>
+          )}
+          <Row $between>
+            <Mono>Lembrete por voz</Mono>
+            <ToggleChip
+              role="switch"
+              aria-checked={!!s.reminder}
+              $on={!!s.reminder}
+              onClick={() => set(i, { reminder: s.reminder ? undefined : { ...DEFAULT_REMINDER } })}
+            >
+              {s.reminder ? "Ligado" : "Desligado"}
+            </ToggleChip>
+          </Row>
+          {s.reminder && (
+            <Fields>
+              <label>
+                <Mono>A voz lembra</Mono>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={s.reminder.speech}
+                  onChange={(e) => set(i, { reminder: { ...s.reminder!, speech: e.target.value } })}
+                />
+              </label>
+              <Stepper
+                compact
+                label="A cada"
+                value={`${s.reminder.everySec} s`}
+                stepLabel="5 segundos"
+                onDecrement={() => set(i, { reminder: { ...s.reminder!, everySec: Math.max(10, s.reminder!.everySec - 5) } })}
+                onIncrement={() => set(i, { reminder: { ...s.reminder!, everySec: Math.min(120, s.reminder!.everySec + 5) } })}
+                decrementDisabled={s.reminder.everySec <= 10}
+              />
+            </Fields>
+          )}
           <Row $between>
             <Mono>Intensidade</Mono>
             <Bars role="radiogroup" aria-label={`Intensidade do segmento ${i + 1}`}>
@@ -220,7 +290,8 @@ function Editor() {
         />
       </PuCard>
 
-      <PrimaryButton onClick={submit} disabled={save.isPending || total > 600}>
+      {invalid && <Text $size={13}>{invalid}</Text>}
+      <PrimaryButton onClick={submit} disabled={save.isPending || total > 600 || !!invalid}>
         {save.isPending ? "Salvando…" : "Salvar round"}
       </PrimaryButton>
       <Text $muted $size={13}>
@@ -229,6 +300,42 @@ function Editor() {
     </PuPage>
   );
 }
+
+/** Trocar de/para instrução limpa o texto e a voz (não sobra instrução num segmento de combo). */
+function changeType(s: RoundSegment, type: SegmentType): Partial<RoundSegment> {
+  if (INSTRUCTION_TYPES.has(s.type) === INSTRUCTION_TYPES.has(type)) return { type };
+  return { type, text: undefined, speech: undefined, detail: undefined };
+}
+
+/** O que impede salvar (mesmas regras do servidor). */
+function segmentProblem(segments: RoundSegment[]): string | null {
+  const i = segments.findIndex((s) => s.type === "instruction" && !s.text?.trim());
+  if (i >= 0) return `Segmento ${i + 1}: escreva a instrução que aparece na tela.`;
+  const r = segments.findIndex((s) => s.reminder && !s.reminder.speech.trim());
+  if (r >= 0) return `Segmento ${r + 1}: escreva o que a voz lembra.`;
+  return null;
+}
+
+const Fields = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  input {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px;
+    border-radius: 14px;
+    border: 1px solid var(--lu-line);
+    background: var(--lu-surface);
+    color: var(--lu-text);
+    font: 16px var(--lu-font-body);
+  }
+`;
 
 const Bars = styled.div`
   display: flex;

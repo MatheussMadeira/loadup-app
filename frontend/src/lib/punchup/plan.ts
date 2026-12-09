@@ -186,4 +186,41 @@ export const EDITOR_PRESETS: Array<{ id: string; label: string; segments: RoundT
     ],
     rest: 60,
   },
+  // P5 (treinador): mesmos segmentos dos modelos r3-trunk e r3-weighted do conteúdo.
+  {
+    id: "p-trunk",
+    label: "Potência de tronco",
+    segments: [
+      {
+        type: "instruction",
+        durationSec: 60,
+        intensity: 2,
+        text: "Mãos para trás, gira o tronco",
+        detail: "A potência do golpe vem do quadril: gire quadril e ombros juntos, pés firmes no chão.",
+        speech: "mãos para trás, gira o tronco",
+      },
+      { type: "lead", durationSec: 60, intensity: 2, text: "Só a mão da frente", speech: "só a mão da frente" },
+      { type: "rear", durationSec: 60, intensity: 2, text: "Só a mão de trás", speech: "só a mão de trás" },
+    ],
+    rest: 60,
+  },
+  {
+    id: "p-weighted",
+    label: "Sombra com peso",
+    segments: [
+      {
+        type: "combo",
+        durationSec: 180,
+        intensity: 2,
+        maxActions: 2,
+        cadence: { minSec: 4, maxSec: 5 },
+        reminder: { speech: "guarda alta", everySec: 20 },
+        equipment: "dumbbell",
+        text: "Halter leve: 0,5 a 2 kg",
+        withoutText: "Sem halter: os mesmos golpes, sem peso",
+        detail: "Não estale o cotovelo no fim do golpe. Guarda sempre alta: é o ombro que treina resistência.",
+      },
+    ],
+    rest: 60,
+  },
 ];
