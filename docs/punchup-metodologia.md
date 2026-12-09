@@ -114,18 +114,30 @@ O nível cresce em três frentes (F8): **duração do round** (2 → 3 min), **n
 |---|---|
 | Iniciante | S1–S2: 4 rounds com 1:00 → S3–S4: 5 rounds → S5–S6: descanso de 0:45 → prova |
 | Intermediário | S1–S3: 6 rounds com 1:00 (S1 = Boxe em casa) → S4–S5: 7 rounds → S6: descanso de 0:45 → S7: 8 rounds → prova (8 × 3:00 / 0:45) |
-| Avançado | S1–S3: 8 rounds, a densidade sobe (explosão final → 3 explosões) → S4: + Tabata e sprint → S5: 9 rounds → S6: descanso de 0:45 → S7: ensaio → prova (9 × 3:00 / 0:45) |
+| Avançado | S1–S3: 8 rounds, a densidade sobe (explosão final → 3 explosões) → S4: + Tabata, com o sprint como 8º round → S5: pressão → S6: descanso de 0:45 → S7: ensaio → prova (9 × 3:00 / 0:45). **No máximo 8 rounds nas sessões normais (~70 min); 9 só na prova.** |
 
 O plano diz "a cada 2 semanas". No app, a sessão seguinte da trilha só aparece depois de completar a atual. Com 2 a 3 sessões por semana, cada passo leva mais ou menos o mesmo tempo.
 
 ## 6. Recuperação e encaixe na semana
+
+**O PunchUp substitui um boxe de academia perdido, não entra a mais.** A meta é a mesma semana de boxe de sempre (3 dias); o PunchUp cobre o dia em que a academia não deu.
 
 Valem as regras do Loadup, porque o PunchUp conta como boxe (F20):
 - **Musculação:** nunca antes no mesmo dia, ou com 6 h ou mais de intervalo.
 - **Quando evitar:** na véspera do treino A (perna pesada) e no dia seguinte a um boxe pesado.
 - **Sem limite técnico** de sessões por dia no módulo (SPEC). O Hub sugere 24 h entre duas sessões completas; no mesmo dia, só a versão curta.
 - **Deload do Loadup** (semana 4 do ciclo): o Hub sugere a versão curta.
-- **Meta semanal de boxe:** 3, separada da meta de força. Conta boxe na academia e sessões do PunchUp.
+- **Meta semanal de boxe:** 3, separada da meta de força. Conta boxe na academia e sessões do PunchUp (um dia com os dois conta uma vez).
+
+### Avisos no app
+
+Nenhum aviso trava. Quando algum se aplica, o "Antes do treino" mostra o aviso e sugere a versão curta.
+
+| Aviso | Quando |
+|---|---|
+| Mais de 4 dias de boxe na semana | O dia de hoje seria o 5º dia de boxe da semana (seg–dom), somando academia e PunchUp. |
+| Véspera de perna pesada | Sessão do **Avançado** (completa ou curta) ou do **Intermediário completo**, e o próximo treino de musculação é de perna pesada. No modo programa, é o próximo treino da fila (não há dia fixo); na ficha semanal, o treino de amanhã. "Perna pesada" = os treinos marcados nas configurações do PunchUp; sem marcação, os que têm exercício principal de perna ou glúteo. |
+| Duas sessões no mesmo dia | Já houve uma sessão do PunchUp hoje. A segunda, só na versão curta. |
 
 ## 7. Quando reduzir
 
@@ -213,10 +225,10 @@ As durações são estimadas a partir dos dados: rounds e descansos exatos, 2 s 
 | Avançado 1 | Densidade | 8 × 3:00, explosão de 30 s | 72 | 28 | 41 | 202 |
 | Avançado 2 | Trocas | 8 × 3:00, alternando | 72 | 28 | 41 | 202 |
 | Avançado 3 | Três explosões | 8 × 3:00, 3 × 10 s | 72 | 28 | 41 | 202 |
-| Avançado 4 | Sprint | 8 × 3:00 + 30 s × 6, Tabata na corda | 80 | 28 | 47 | 212 |
-| Avançado 5 | Nove rounds | 9 × 3:00 | 77 | 28 | 44 | 206 |
-| Avançado 6 | Descanso de 45 s | 9 × 3:00 / 0:45 | 75 | 27 | 44 | 206 |
-| Avançado 7 | Ensaio da prova | 9 × 3:00 / 0:45 | 75 | 27 | 44 | 206 |
+| Avançado 4 | Sprint | 7 × 3:00 + sprint 30 s × 6, Tabata na corda | 76 | 28 | 44 | 206 |
+| Avançado 5 | Pressão | 8 × 3:00, 3 × 10 s, fecha em pressão | 73 | 28 | 41 | 200 |
+| Avançado 6 | Descanso de 45 s | 8 × 3:00 / 0:45 | 71 | 27 | 41 | 200 |
+| Avançado 7 | Ensaio da prova | 8 × 3:00 / 0:45 | 71 | 27 | 41 | 200 |
 | **Prova Avançado** | 9 rounds com 3 explosões | 9 × 3:00 / 0:45 | 75 | 27 | 44 | 206 (+100) |
 
 > O plano estima o Boxe em casa em ≈ 59 min, com o circuito de 3 voltas em 8 min. Pelos tempos de cada item, mais 2 min de descanso entre voltas, o circuito leva ~12 min, e a sessão, ~67 min.
@@ -238,16 +250,19 @@ Os dados estão em `glossary.ts`.
   | 5 | uppercut da frente |
   | 6 | uppercut de trás |
 
-  O sufixo `b` nos combos marca golpe no corpo (ex.: `1-2-3b`). Além do 6, quem define é o treinador (editável pelo MCP na P1). Na guarda canhota, os diagramas espelham.
+  O sufixo `b` nos combos marca golpe no corpo (ex.: `1-2-3b`). Além do 6, quem define é o treinador (ferramenta `set_extra_punch` do MCP); um número só entra nos combos depois de definido. Na guarda canhota, os diagramas espelham.
 - **Defesas:** slip, roll, bloqueio, pivô, passo lateral e sair em ângulo. Nos combos, aparecem por nome: `slip-2`, `roll-3-2`, `1-2-pivot`.
 - **Exercícios:** aquecimento, corda, circuito e desaquecimento, com variações para quem tem halter.
-- **Vídeos:** `videoUrl` fica vazio de propósito. Cada exercício tem um termo de busca sugerido (`videoSearch`) para o dono escolher o link no YouTube.
+- **Vídeos:** `videoUrl` fica vazio de propósito, com o espaço reservado no app. Cada item tem um termo de busca sugerido (`videoSearch`). Os links chegam aos poucos pela ferramenta MCP `set_glossary_video(itemId, url)`, que só aceita https em youtube.com e youtu.be (url vazia tira o vídeo).
 
-## 11. Decisões em aberto para o treinador
+## 11. Decisões da revisão da P0 (2026-12-09)
 
-1. A numeração 1–6 (3 e 4 como cruzados, 5 e 6 como uppercuts) está certa para a academia?
-2. Versão curta do Intermediário com 1 round de corda (~28 min) ou 2 (~32 min)?
-3. Avançado com 9 rounds e sessões de 75–80 min: ok, ou limitar a 8 rounds?
-4. Critérios da prova (técnica ≥ 6, fôlego ≥ 5, todos os rounds, sem dor): ok?
-5. XP da academia (1/min, limite de 120 por dia) e meta semanal de boxe 3: ok?
-6. Algum exercício do circuito a trocar ou evitar?
+O treinador revisa depois; mudanças dele chegam pelo MCP.
+
+1. **Numeração dos golpes:** mantida (1–6 como na seção 10). O treinador confirma depois.
+2. **Versão curta do Intermediário:** 1 round de corda (~28 min).
+3. **Avançado:** no máximo 8 rounds nas sessões normais (~70 min). 9 rounds só na prova.
+4. **Critérios da prova:** aprovados (técnica ≥ 6, fôlego ≥ 5, todos os rounds, sem dor).
+5. **XP da academia e meta semanal de boxe 3:** aprovados. A meta soma academia + PunchUp.
+6. **Circuito:** mantido.
+7. **Acréscimos:** o PunchUp substitui um boxe perdido (seção 6) e os três avisos do app (seção 6, "Avisos no app").

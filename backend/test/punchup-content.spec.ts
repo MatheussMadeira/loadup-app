@@ -132,6 +132,12 @@ describe('PunchUp: conteúdo (P0)', () => {
     }
   });
 
+  it('Avançado: no máximo 8 rounds de shadow nas sessões normais; 9 só na prova', () => {
+    const adv = PUNCHUP_SESSIONS.filter((s) => s.level === 'advanced');
+    for (const s of adv.filter((x) => !x.isTest)) expect(estimateSession(s).shadowRounds).toBeLessThanOrEqual(8);
+    expect(estimateSession(adv.find((x) => x.isTest)!).shadowRounds).toBe(9);
+  });
+
   it('XP: completa, curta, parcial e prova; a meta do nível pede ~6–7 sessões', () => {
     expect(sessionXp({ level: 'intermediate', workSec: 36 * 60, completedAll: true, short: false })).toBe(172);
     expect(sessionXp({ level: 'intermediate', workSec: 16 * 60, completedAll: true, short: true })).toBe(92);
