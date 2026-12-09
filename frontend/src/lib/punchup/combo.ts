@@ -1,7 +1,7 @@
 /**
  * Combos do PunchUp: "1-2-3b", "sl-2". Golpes por número (o "b" marca o
  * golpe no corpo); defesas por sigla (P4: sl, sr, d, roll, block) ou pelos
- * nomes antigos (slip, pivot, step, angle). Vira blocos do chip de combo e a
+ * nomes antigos (slip, pivot, step, angle). P5: feint (finta) e back (passo atrás). Vira blocos do chip de combo e a
  * frase da voz.
  */
 
@@ -15,6 +15,8 @@ export const DEFENSE_LABEL: Record<string, string> = {
   pivot: "Pivô",
   step: "Passo",
   angle: "Ângulo",
+  feint: "Finta",
+  back: "Atrás",
 };
 
 /** Nome por extenso (leitores de tela e legenda). */
@@ -28,6 +30,8 @@ const DEFENSE_TEXT: Record<string, string> = {
   pivot: "pivô",
   step: "passo",
   angle: "sai no ângulo",
+  feint: "finta",
+  back: "passo atrás",
 };
 
 /** O que a voz fala: curto, para caber na cadência. */
@@ -41,6 +45,8 @@ const DEFENSE_SPEECH: Record<string, string> = {
   pivot: "pivô",
   step: "passo",
   angle: "sai",
+  feint: "finta",
+  back: "passo atrás",
 };
 
 const NUMBER_SPEECH = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze"];

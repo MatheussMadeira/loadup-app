@@ -204,13 +204,15 @@ export function viewAt(timeline: Timeline, t: number): EngineView {
   let call: RoundCall | null = null;
   let next: RoundCall | null = null;
   for (const c of step.calls) {
+    // Lembrete (P5) é só voz: não troca o que está na tela.
+    if (c.kind === "reminder") continue;
     if (c.atSec <= time) call = c;
     else {
       next = c;
       break;
     }
   }
-  if (!call && step.calls.length) call = step.calls[0];
+  if (!call) call = step.calls.find((c) => c.kind !== "reminder") ?? null;
   const repeats = next && call && next.kind === call.kind && (next.kind === "combo" || next.kind === "defense" || next.kind === "drill");
   const nextComboInSec = repeats && call!.atSec <= time ? Math.ceil(next!.atSec - time - 1e-9) : null;
   return {

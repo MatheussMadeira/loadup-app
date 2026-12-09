@@ -6,7 +6,7 @@ import styled, { css } from "styled-components";
 import { Chip, WarnIcon, formatClock } from "@/components/punchup/ui";
 import { ComboChips, SegmentBar } from "@/components/punchup/visuals";
 import { getPunchupAudio } from "@/lib/punchup/audio";
-import type { CallContext } from "@/lib/punchup/calls";
+import { CallContext, segmentNote } from "@/lib/punchup/calls";
 import {
   buildTimeline,
   elapsedSec,
@@ -31,6 +31,9 @@ const SEGMENT_LABEL = {
   defense: "Defesa",
   burst: "Explosão",
   rest: "Descanso",
+  instruction: "Instrução",
+  lead: "Mão da frente",
+  rear: "Mão de trás",
 } as const;
 /** Linha embaixo do nome da fase: o que fazer agora e o que vem depois. */
 function phaseSubtitle(view: EngineView, segments?: RoundSegment[]): string {
@@ -101,6 +104,8 @@ export function RoundRunner({ run, block, templates, settings, calls, online, wa
     for (const e of events) {
       if (e.type === "combo") {
         if (settings.voice && e.call) voice.sayCall(e.call.speech);
+        // Lembrete (P5): toda fala tem equivalente visual.
+        if (e.call?.kind === "reminder") setFlash({ text: `Lembrete · ${e.call.speech}`, until: current + FLASH_MS });
         continue;
       }
       if (e.type === "blockDone") {
@@ -136,6 +141,7 @@ export function RoundRunner({ run, block, templates, settings, calls, online, wa
   const roundSegments = step && step.kind === "segment" ? timeline.rounds[step.roundIndex]?.segments : undefined;
   const nextRoundSegments = step && step.kind !== "segment" ? timeline.rounds[step.roundIndex]?.segments : undefined;
   const showFlash = flash && flash.until > now ? flash.text : null;
+  const note = step?.kind === "segment" && step.segment ? segmentNote(step.segment, calls.equipment) : null;
 
   return (
     <Screen $phase={view.phase} $last10={view.last10} data-phase={view.phase}>
@@ -190,7 +196,7 @@ export function RoundRunner({ run, block, templates, settings, calls, online, wa
 
       {roundSegments && <SegmentBar segments={roundSegments} progress={view.roundProgress} ink={view.phase === "burst" ? "#FFFFFF" : "var(--lu-text)"} />}
 
-      <Body view={view} voiceOn={settings.voice} nextRoundSegments={nextRoundSegments} />
+      <Body view={view} voiceOn={settings.voice} nextRoundSegments={nextRoundSegments} note={note} />
 
       <div className="chips">
         {view.phase === "prepare" && (
@@ -221,7 +227,17 @@ export function RoundRunner({ run, block, templates, settings, calls, online, wa
   );
 }
 
-function Body({ view, voiceOn, nextRoundSegments }: { view: EngineView; voiceOn: boolean; nextRoundSegments?: RoundSegment[] }) {
+function Body({
+  view,
+  voiceOn,
+  nextRoundSegments,
+  note,
+}: {
+  view: EngineView;
+  voiceOn: boolean;
+  nextRoundSegments?: RoundSegment[];
+  note: { text: string; detail?: string } | null;
+}) {
   const step = view.step;
   if (!step) return null;
   if (step.kind === "rest" || step.kind === "prepare") {
@@ -243,6 +259,16 @@ function Body({ view, voiceOn, nextRoundSegments }: { view: EngineView; voiceOn:
     );
   }
   const call = view.call;
+  if (call?.kind === "instruction") {
+    // Potência de tronco (P5): a instrução do minuto, grande, sem combos.
+    return (
+      <ComboArea>
+        <span className="mono">{step.segment ? SEGMENT_LABEL[step.segment.type] : "Instrução"}</span>
+        <p className="drill">{call.title}</p>
+        {call.detail && <p className="detail">{call.detail}</p>}
+      </ComboArea>
+    );
+  }
   if (call?.kind === "drill") {
     return (
       <ComboArea>
@@ -261,6 +287,12 @@ function Body({ view, voiceOn, nextRoundSegments }: { view: EngineView; voiceOn:
           <span className="mono">
             {voiceOn ? "Voz chama o próximo" : "Próximo combo"} em {view.nextComboInSec} s
           </span>
+        )}
+        {note && (
+          <div className="note">
+            {note.text && <strong>{note.text}</strong>}
+            {note.detail && <span>{note.detail}</span>}
+          </div>
         )}
       </ComboArea>
     );
@@ -434,6 +466,24 @@ const ComboArea = styled.div`
     line-height: 1.35;
     opacity: 0.85;
     max-width: 30ch;
+  }
+  .note {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 32ch;
+    padding: 12px 16px;
+    border-radius: 16px;
+    border: 1.5px dashed currentColor;
+    strong {
+      font-size: 18px;
+      font-weight: 700;
+    }
+    span {
+      font-size: 15px;
+      line-height: 1.35;
+      opacity: 0.85;
+    }
   }
 `;
 

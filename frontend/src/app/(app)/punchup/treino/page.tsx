@@ -29,7 +29,7 @@ import {
 import { CallContext, effectiveCadence } from "@/lib/punchup/calls";
 import { createWakeLock } from "@/lib/punchup/wakeLock";
 import { tokenStorage } from "@/lib/tokenStorage";
-import type { PunchupPain } from "@/types/punchup";
+import type { PunchupEquipment, PunchupPain } from "@/types/punchup";
 
 import { Checklist } from "./Checklist";
 import { FinishForm, FinishResult, FinishXp } from "./Finish";
@@ -86,6 +86,7 @@ export default function PunchupWorkoutPage() {
   const runClientId = run?.clientId;
   const runBlockIndex = run?.blockIndex;
   const runLevel = run?.level;
+  const runEquipment = run?.equipment.join(",") ?? "";
   const { cadenceMinSec, cadenceMaxSec } = settings;
   const callContext = useMemo<CallContext | null>(
     () =>
@@ -95,9 +96,10 @@ export default function PunchupWorkoutPage() {
             level: runLevel,
             cadence: effectiveCadence(runLevel, content.data?.cadence, { cadenceMinSec, cadenceMaxSec }),
             seed: `${runClientId}:${runBlockIndex}`,
+            equipment: runEquipment ? (runEquipment.split(",") as PunchupEquipment[]) : [],
           }
         : null,
-    [runClientId, runBlockIndex, runLevel, content.data, cadenceMinSec, cadenceMaxSec],
+    [runClientId, runBlockIndex, runLevel, runEquipment, content.data, cadenceMinSec, cadenceMaxSec],
   );
 
   // Tela acesa enquanto há treino; solta no fim.

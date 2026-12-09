@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { PunchupLibrary, PunchupLevel, RoundSegment, RoundSpec } from "@/types/punchup";
 
-import { CallContext, callsForRound, comboPool, comboTags, effectiveCadence, seededRandom } from "./calls";
+import { CallContext, callsForRound, comboPool, comboTags, drillPool, effectiveCadence, seededRandom, segmentNote } from "./calls";
+import { comboSpeech, comboText, parseCombo } from "./combo";
+import { buildTimeline, viewAt } from "./engine";
+import { templateMap } from "./plan";
 
 const base = { videoUrl: "", videoSearch: "", active: true, custom: false };
 
@@ -169,3 +172,112 @@ describe("cadência e sorteio", () => {
     expect(comboTags("sl-2")).toEqual(expect.arrayContaining(["defesa", "direto"]));
   });
 });
+
+describe("conteúdo do treinador (P5)", () => {
+  const coachLib: PunchupLibrary = {
+    ...library,
+    combos: [
+      ...library.combos,
+      { ...combo("c9", "intermediate", "feint-2"), source: "treinador" },
+      { ...combo("c10", "beginner", "1-2b"), source: "treinador" },
+      combo("c11", "beginner", "2"),
+      combo("c12", "advanced", "1-2-3-4-5-6"),
+    ],
+    drills: [
+      ...library.drills,
+      { ...base, id: "fw-lat", level: "beginner", name: "Passo lateral", speech: "passo lateral", description: "x", cues: [], source: "treinador" },
+      { ...base, id: "fw-old", level: "beginner", name: "Caixa", speech: "caixa", description: "x", cues: [] },
+      { ...base, id: "fw-z", level: "advanced", name: "Z-step", speech: "passo em Z", description: "x", cues: [], source: "treinador" },
+    ],
+  };
+  const c = (over: Partial<CallContext> = {}) => ctx({ library: coachLib, ...over });
+  const noRound: RoundSpec = { title: "R", cues: "", templateId: "x" };
+
+  it("item do treinador pesa +3 no combo; drills dele pesam 3 e valem do nível dele para cima", () => {
+    const pool = comboPool(noRound, segments[0], c());
+    expect(pool.find((p) => p.item === "feint-2")?.weight).toBe(4);
+    expect(pool.find((p) => p.item === "1-2-3")?.weight).toBe(1);
+    const drills = drillPool(c());
+    expect(drills.map((d) => [d.key, d.weight])).toEqual([
+      ["fw-a", 1],
+      ["fw-b", 1],
+      ["fw-lat", 3],
+    ]);
+    // Caixa (Iniciante, sem fonte) e Z-step (Avançado) ficam fora do Intermediário.
+    expect(drillPool(c({ level: "advanced" })).map((d) => d.key)).toEqual(["fw-lat", "fw-z"]);
+  });
+
+  it("Potência de tronco: uma instrução grande por minuto, sem combos", () => {
+    const trunk: RoundSegment[] = [
+      { type: "instruction", durationSec: 60, intensity: 2, text: "Mãos para trás, gira o tronco", speech: "mãos para trás, gira o tronco" },
+      { type: "lead", durationSec: 60, intensity: 2 },
+      { type: "rear", durationSec: 60, intensity: 2 },
+    ];
+    const calls = callsForRound(noRound, trunk, 0, "shadow", c(), 0);
+    expect(calls.map((s) => s.map((x) => [x.kind, x.title, x.speech]))).toEqual([
+      [["instruction", "Mãos para trás, gira o tronco", "mãos para trás, gira o tronco"]],
+      [["instruction", "Só a mão da frente", "só a mão da frente"]],
+      [["instruction", "Só a mão de trás", "só a mão de trás"]],
+    ]);
+  });
+
+  it("Sombra com peso: até 2 ações (inclui os curtos dos níveis de baixo), 4–5 s e 'guarda alta' a cada 20 s", () => {
+    const weighted: RoundSegment = {
+      type: "combo",
+      durationSec: 180,
+      intensity: 2,
+      maxActions: 2,
+      cadence: { minSec: 4, maxSec: 5 },
+      reminder: { speech: "guarda alta", everySec: 20 },
+      equipment: "dumbbell",
+      text: "Halter leve",
+      withoutText: "Sem halter",
+    };
+    const pool = comboPool(noRound, weighted, c());
+    expect(pool.every((p) => p.item.split("-").length <= 2)).toBe(true);
+    expect(pool.map((p) => p.item)).toEqual(expect.arrayContaining(["1-2", "feint-2", "1", "2", "1-2b"]));
+    expect(pool.map((p) => p.item)).not.toContain("1-2-3-4-5-6");
+    const [calls] = callsForRound(noRound, [weighted], 0, "shadow", c({ cadence: { minSec: 2, maxSec: 3 } }), 0);
+    const combos = calls.filter((x) => x.kind === "combo");
+    const reminders = calls.filter((x) => x.kind === "reminder");
+    expect(reminders.length).toBeGreaterThanOrEqual(7);
+    expect(reminders.every((r) => r.speech === "guarda alta")).toBe(true);
+    for (let k = 1; k < reminders.length; k++) {
+      const gap = reminders[k].atSec - reminders[k - 1].atSec;
+      expect(gap).toBeGreaterThanOrEqual(15);
+      expect(gap).toBeLessThanOrEqual(25);
+    }
+    // Cadência do segmento (4–5 s) vale sobre a do contexto (2–3 s), contando a folga do lembrete.
+    for (let k = 1; k < calls.length; k++) {
+      if (calls[k - 1].kind !== "combo") continue;
+      const gap = calls[k].atSec - calls[k - 1].atSec;
+      expect(gap).toBeGreaterThanOrEqual(4);
+      expect(gap).toBeLessThanOrEqual(5);
+    }
+    expect(combos.length).toBeGreaterThan(25);
+    expect(segmentNote(weighted, ["dumbbell"])?.text).toBe("Halter leve");
+    expect(segmentNote(weighted, ["rope"])?.text).toBe("Sem halter");
+    expect(segmentNote({ type: "lead", durationSec: 60, intensity: 2, text: "x" })).toBeNull();
+  });
+
+  it("lembrete fora dos combos não cai em cima de outra chamada; a tela não troca no lembrete", () => {
+    const free: RoundSegment = { type: "footwork", durationSec: 70, intensity: 1, reminder: { speech: "guarda alta", everySec: 15 } };
+    const [calls] = callsForRound(noRound, [free], 0, "shadow", c(), 0);
+    const drillTimes = calls.filter((x) => x.kind === "drill").map((x) => x.atSec);
+    for (const r of calls.filter((x) => x.kind === "reminder")) {
+      for (const d of drillTimes) expect(Math.abs(r.atSec - d)).toBeGreaterThanOrEqual(2);
+    }
+    const templates = templateMap([{ id: "t", name: "t", segments: [free], restBetweenRoundsSec: 0 }]);
+    const timeline = buildTimeline({ kind: "shadow", title: "S", rounds: [{ title: "R", cues: "", templateId: "t" }] }, templates, { calls: c() });
+    const reminder = timeline.steps[1].calls.find((x) => x.kind === "reminder")!;
+    expect(viewAt(timeline, reminder.atSec + 0.1).call?.kind).toBe("drill");
+  });
+
+  it("finta e passo atrás no chip, na voz e no texto acessível", () => {
+    expect(comboSpeech("feint-2")).toBe("finta, dois");
+    expect(comboSpeech("1-back-1-2")).toBe("um, passo atrás, um-dois");
+    expect(parseCombo("feint-2")[0]).toEqual({ kind: "defense", label: "FINTA", body: false });
+    expect(comboText("1-back-1-2")).toBe("1, passo atrás, 1, 2");
+  });
+});
+

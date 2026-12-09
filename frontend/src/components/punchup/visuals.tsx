@@ -195,6 +195,10 @@ const SEG_FILL: Record<RoundSegment["type"], string> = {
   footwork: "transparent",
   burst: "repeating-linear-gradient(-45deg, var(--lu-box) 0 5px, var(--lu-box-stripe) 5px 10px)",
   rest: "var(--pu-rest-bg)",
+  // P5 (treinador): instrução e mão da frente/de trás, cheios na cor da linha forte.
+  instruction: "var(--lu-line-strong)",
+  lead: "var(--lu-line-strong)",
+  rear: "var(--lu-line-strong)",
 };
 
 /** Barra de segmentos do round com o marcador "agora" (3 px, cor do texto). */
@@ -228,6 +232,16 @@ const StyledSegBar = styled.div`
   }
   .footwork {
     border: 1.5px dashed currentColor;
+  }
+  /* Instrução: contorno cheio na cor do texto. Mão da frente e de trás: meia barra marcada. */
+  .instruction {
+    border: 1.5px solid currentColor;
+  }
+  .lead {
+    background-image: linear-gradient(90deg, currentColor 0 30%, transparent 30%) !important;
+  }
+  .rear {
+    background-image: linear-gradient(90deg, transparent 70%, currentColor 70%) !important;
   }
   .now {
     position: absolute;

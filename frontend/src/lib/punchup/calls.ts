@@ -2,6 +2,7 @@ import type {
   BlockKind,
   Cadence,
   ComboTag,
+  PunchupEquipment,
   PunchupLevel,
   PunchupLibrary,
   RoundSegment,
@@ -23,9 +24,15 @@ import { comboLength, comboSpeech } from "./combo";
  * - free e burst: uma chamada no início.
  * Intervalo entre chamadas: sorteado na cadência, nunca menos que o tempo
  * de soltar o combo.
+ *
+ * P5 (treinador): itens com fonte "treinador" pesam +3 (drills: 3 contra 1)
+ * e os drills dele valem do nível deles para cima; instruction, lead e rear
+ * têm uma chamada no início com a instrução grande; reminder repete uma fala
+ * ("guarda alta") sem trocar o que está na tela; maxActions e cadence do
+ * segmento valem sobre os do nível.
  */
 
-export type CallKind = "combo" | "defense" | "drill" | "free" | "burst" | "rope";
+export type CallKind = "combo" | "defense" | "drill" | "free" | "burst" | "rope" | "instruction" | "reminder";
 
 export interface RoundCall {
   /** Segundos desde o início do bloco. */
@@ -33,7 +40,7 @@ export interface RoundCall {
   kind: CallKind;
   /** combo e defense: o que aparece nos chips. */
   combo?: string;
-  /** drill, free, burst, rope: o nome grande na tela. */
+  /** drill, free, burst, rope, instruction: o nome grande na tela (reminder: só voz). */
   title?: string;
   /** drill: a descrição curta embaixo do nome. */
   detail?: string;
@@ -46,6 +53,8 @@ export interface CallContext {
   level: PunchupLevel;
   cadence: Cadence;
   seed: string;
+  /** Equipamento da sessão (Sombra com peso: com ou sem halter). */
+  equipment?: PunchupEquipment[];
 }
 
 /** Padrão por nível, se o conteúdo não trouxer a cadência (cache antigo). */
@@ -80,6 +89,34 @@ const DRILL_REPEAT_SEC = 15;
 const WEIGHT_ROUND = 4;
 const WEIGHT_THEME = 3;
 const WEIGHT_OTHER = 1;
+/** Item do treinador: soma ao peso normal (P5). */
+const WEIGHT_COACH_BONUS = 3;
+const WEIGHT_COACH_DRILL = 3;
+/** Lembrete não cai colado em outra chamada. */
+const REMINDER_GAP_SEC = 2;
+const LEVEL_ORDER: PunchupLevel[] = ["beginner", "intermediate", "advanced"];
+
+/** Texto da tela e fala padrão dos segmentos de instrução. */
+const INSTRUCTION_DEFAULT: Record<"instruction" | "lead" | "rear", { title: string; speech: string }> = {
+  instruction: { title: "Instrução", speech: "" },
+  lead: { title: "Só a mão da frente", speech: "só a mão da frente" },
+  rear: { title: "Só a mão de trás", speech: "só a mão de trás" },
+};
+
+/**
+ * Nota fixa do segmento (Sombra com peso: "Halter leve"), fora os tipos de
+ * instrução, que já mostram o texto grande. Sem o equipamento, withoutText.
+ */
+export function segmentNote(
+  segment: RoundSegment,
+  equipment?: PunchupEquipment[],
+): { text: string; detail?: string } | null {
+  if (segment.type === "instruction" || segment.type === "lead" || segment.type === "rear") return null;
+  const missing = segment.equipment && !(equipment ?? []).includes(segment.equipment);
+  const text = missing ? segment.withoutText ?? segment.text : segment.text;
+  if (!text && !segment.detail) return null;
+  return { text: text ?? "", ...(segment.detail && { detail: segment.detail }) };
+}
 
 // ─────────── Sorteio com semente ───────────
 
@@ -162,28 +199,56 @@ function interval(cadence: Cadence, rand: () => number, combo?: string): number 
   return Math.max(sampled, needed);
 }
 
-/** Chamadas de combo ou defesa ao longo do segmento. */
+/** Chamadas de combo ou defesa ao longo do segmento (com o lembrete no meio, se houver). */
 function comboCalls(
   kind: "combo" | "defense",
   pool: Weighted<string>[],
   start: number,
   end: number,
+  segment: RoundSegment,
   ctx: CallContext,
   rand: () => number,
   memory: { lastCombo: string | null },
 ): RoundCall[] {
   const out: RoundCall[] = [];
   if (!pool.length) return out;
+  const cadence = segment.cadence ?? ctx.cadence;
+  const reminder = segment.reminder;
+  let nextReminder = reminder ? start + reminder.everySec : Infinity;
   let t = start + SEGMENT_CALL_DELAY_SEC;
   while (t <= end - SEGMENT_TAIL_SEC) {
+    if (reminder && t >= nextReminder) {
+      out.push({ atSec: t, kind: "reminder", speech: reminder.speech });
+      nextReminder += reminder.everySec;
+      t += REMINDER_GAP_SEC;
+      continue;
+    }
     const pick = pickWeighted(pool, rand, memory.lastCombo);
     if (!pick) break;
     memory.lastCombo = pick.key;
     out.push({ atSec: t, kind, combo: pick.item, speech: comboSpeech(pick.item) });
-    t += interval(ctx.cadence, rand, pick.item);
+    t += interval(cadence, rand, pick.item);
   }
   return out;
 }
+
+/** Lembretes num segmento sem combos: a cada everySec, fora de perto das outras chamadas. */
+function withReminders(calls: RoundCall[], segment: RoundSegment, start: number, end: number): RoundCall[] {
+  const reminder = segment.reminder;
+  if (!reminder) return calls;
+  const out = [...calls];
+  for (let at = start + reminder.everySec; at <= end - SEGMENT_TAIL_SEC; at += reminder.everySec) {
+    let when = at;
+    while (out.some((c) => Math.abs(c.atSec - when) < REMINDER_GAP_SEC)) when += REMINDER_GAP_SEC;
+    if (when <= end - SEGMENT_TAIL_SEC) out.push({ atSec: when, kind: "reminder", speech: reminder.speech });
+  }
+  return out.sort((a, b) => a.atSec - b.atSec);
+}
+
+const coachBonus = (source?: string | null) => (source === "treinador" ? WEIGHT_COACH_BONUS : 0);
+
+/** Níveis cujo conteúdo vale aqui: o da sessão e os de baixo (combos curtos, drills do treinador). */
+const levelsUpTo = (level: PunchupLevel) => LEVEL_ORDER.slice(0, LEVEL_ORDER.indexOf(level) + 1);
 
 function addToPool(pool: Map<string, Weighted<string>>, combo: string, weight: number) {
   const key = combo.trim().toLowerCase();
@@ -191,28 +256,47 @@ function addToPool(pool: Map<string, Weighted<string>>, combo: string, weight: n
   if (!current || current.weight < weight) pool.set(key, { item: key, key, weight });
 }
 
+/** Combos curtos de reserva (Sombra com peso sem biblioteca no cache). */
+const SHORT_FALLBACK = ["1", "2", "1-2", "1-1", "3", "2-3", "1b", "5", "6", "1-3"];
+
 export function comboPool(round: RoundSpec, segment: RoundSegment, ctx: CallContext): Weighted<string>[] {
+  const max = segment.maxActions;
+  const fits = (combo: string) => !max || comboLength(combo) <= max;
   // Combos fixos no segmento (modelo de round) têm prioridade sobre o sorteio.
   if (segment.combos?.length) return segment.combos.map((c) => ({ item: c.toLowerCase(), key: c.toLowerCase(), weight: 1 }));
   const pool = new Map<string, Weighted<string>>();
   const tags = roundTags(round, ctx.library);
+  // Com limite de ações, os combos curtos dos níveis de baixo também valem.
+  const levels = max ? levelsUpTo(ctx.level) : [ctx.level];
   for (const c of ctx.library?.combos ?? []) {
-    if (!c.active || c.level !== ctx.level) continue;
+    if (!c.active || !levels.includes(c.level) || !fits(c.combo)) continue;
     const themed = (c.tags ?? comboTags(c.combo)).some((t) => tags.has(t));
-    addToPool(pool, c.combo, themed ? WEIGHT_THEME : WEIGHT_OTHER);
+    addToPool(pool, c.combo, (themed ? WEIGHT_THEME : WEIGHT_OTHER) + coachBonus(c.source));
   }
-  for (const c of round.combos ?? []) addToPool(pool, c, WEIGHT_ROUND);
+  for (const c of round.combos ?? []) if (fits(c)) addToPool(pool, c, WEIGHT_ROUND);
+  if (max && pool.size < 4) for (const c of SHORT_FALLBACK) if (fits(c)) addToPool(pool, c, WEIGHT_OTHER);
   return Array.from(pool.values());
+}
+
+type Drill = PunchupLibrary["drills"][number];
+
+/** Drills do nível e os do treinador dos níveis de baixo; os do treinador pesam 3. */
+export function drillPool(ctx: CallContext): Weighted<Drill>[] {
+  const below = levelsUpTo(ctx.level);
+  return (ctx.library?.drills ?? [])
+    .filter((d) => d.active && (d.level === ctx.level || (d.source === "treinador" && below.includes(d.level))))
+    .map((d) => ({ item: d, key: d.id, weight: d.source === "treinador" ? WEIGHT_COACH_DRILL : WEIGHT_OTHER }));
 }
 
 export function defensePool(round: RoundSpec, segment: RoundSegment, ctx: CallContext): Weighted<string>[] {
   if (segment.combos?.length) return segment.combos.map((c) => ({ item: c.toLowerCase(), key: c.toLowerCase(), weight: 1 }));
   const pool = new Map<string, Weighted<string>>();
   for (const d of ctx.library?.defenses ?? []) {
-    if (d.active && d.level === ctx.level) addToPool(pool, d.counter, 2);
+    if (d.active && d.level === ctx.level) addToPool(pool, d.counter, 2 + coachBonus(d.source));
   }
   for (const c of ctx.library?.combos ?? []) {
-    if (c.active && c.level === ctx.level && hasDefense(c.combo)) addToPool(pool, c.combo, WEIGHT_OTHER);
+    if (c.active && c.level === ctx.level && hasDefense(c.combo))
+      addToPool(pool, c.combo, WEIGHT_OTHER + coachBonus(c.source));
   }
   for (const c of round.combos ?? []) if (hasDefense(c)) addToPool(pool, c, WEIGHT_ROUND);
   // Sem biblioteca (cache antigo) e sem defesa no round: os combos do round.
@@ -247,34 +331,46 @@ export function callsForRound(
         return [{ atSec: at, kind: "rope", title: "Ritmo normal", speech: "volta ao ritmo" }];
       return [];
     }
+    let calls: RoundCall[];
     switch (segment.type) {
       case "combo":
-        return comboCalls("combo", comboPool(round, segment, ctx), start, end, ctx, rand, memory);
+        calls = comboCalls("combo", comboPool(round, segment, ctx), start, end, segment, ctx, rand, memory);
+        break;
       case "defense":
-        return comboCalls("defense", defensePool(round, segment, ctx), start, end, ctx, rand, memory);
+        calls = comboCalls("defense", defensePool(round, segment, ctx), start, end, segment, ctx, rand, memory);
+        break;
       case "footwork": {
-        const drills = (ctx.library?.drills ?? []).filter((d) => d.active && d.level === ctx.level);
-        const fresh = drills.filter((d) => !usedDrills.has(d.id));
-        const choice = pickWeighted(
-          (fresh.length ? fresh : drills).map((d) => ({ item: d, key: d.id, weight: 1 })),
-          rand,
-          null,
-        )?.item;
+        const drills = drillPool(ctx);
+        const fresh = drills.filter((d) => !usedDrills.has(d.key));
+        const choice = pickWeighted(fresh.length ? fresh : drills, rand, null)?.item;
         if (choice) usedDrills.add(choice.id);
         const title = choice?.name ?? "Footwork";
         const speech = choice?.speech ?? "footwork";
-        const out: RoundCall[] = [];
+        calls = [];
         for (let a = at; a <= end - 5; a += DRILL_REPEAT_SEC) {
-          out.push({ atSec: a, kind: "drill", title, detail: choice?.description, speech });
+          calls.push({ atSec: a, kind: "drill", title, detail: choice?.description, speech });
         }
-        return out;
+        break;
+      }
+      case "instruction":
+      case "lead":
+      case "rear": {
+        const fallback = INSTRUCTION_DEFAULT[segment.type];
+        const title = segment.text?.trim() || fallback.title;
+        const speech = segment.speech?.trim() || fallback.speech || title.toLowerCase();
+        calls = [{ atSec: at, kind: "instruction", title, ...(segment.detail && { detail: segment.detail }), speech }];
+        break;
       }
       case "free":
-        return [{ atSec: at, kind: "free", title: "Shadow livre", speech: "livre" }];
+        calls = [{ atSec: at, kind: "free", title: "Shadow livre", speech: "livre" }];
+        break;
       case "burst":
-        return [{ atSec: at, kind: "burst", title: "Explosão", speech: "explosão" }];
+        calls = [{ atSec: at, kind: "burst", title: "Explosão", speech: "explosão" }];
+        break;
       default:
-        return [];
+        calls = [];
     }
+    // Nos combos, o lembrete já entrou no meio das chamadas.
+    return segment.type === "combo" || segment.type === "defense" ? calls : withReminders(calls, segment, start, end);
   });
 }

@@ -6,8 +6,22 @@
 export type PunchupLevel = "beginner" | "intermediate" | "advanced";
 export type PunchupEquipment = "rope" | "dumbbell";
 export type PunchupStance = "orthodox" | "southpaw";
-/** free = shadow livre; footwork = drill chamado pela voz; defense = defesa e contra (P4). */
-export type SegmentType = "free" | "combo" | "footwork" | "defense" | "burst" | "rest";
+/**
+ * free = shadow livre; footwork = drill chamado pela voz; defense = defesa e contra (P4).
+ * P5 (treinador): instruction = instrução fixa na tela; lead = só a mão da frente; rear = só a de trás.
+ */
+export type SegmentType =
+  | "free"
+  | "combo"
+  | "footwork"
+  | "defense"
+  | "burst"
+  | "rest"
+  | "instruction"
+  | "lead"
+  | "rear";
+/** "treinador": peso maior no sorteio (P5). */
+export type ContentSource = "treinador";
 export type BlockKind = "warmup" | "rope" | "shadow" | "circuit" | "cooldown";
 
 export interface RoundSegment {
@@ -15,6 +29,20 @@ export interface RoundSegment {
   durationSec: number;
   intensity: 1 | 2 | 3;
   combos?: string[];
+  /** Instrução grande na tela (instruction, lead, rear) ou nota do segmento. */
+  text?: string;
+  detail?: string;
+  /** Fala ao abrir o segmento. */
+  speech?: string;
+  /** Lembrete da voz a cada everySec segundos. */
+  reminder?: { speech: string; everySec: number };
+  /** Só combos com até N ações. */
+  maxActions?: number;
+  /** Cadência própria do segmento (vale sobre a do nível e a do usuário). */
+  cadence?: Cadence;
+  /** Segmento com halter: sem halter na sessão, vale withoutText. */
+  equipment?: "dumbbell";
+  withoutText?: string;
 }
 
 export interface RoundTemplate {
@@ -23,6 +51,7 @@ export interface RoundTemplate {
   segments: RoundSegment[];
   restBetweenRoundsSec: number;
   note?: string;
+  source?: ContentSource;
   updatedBy?: { via: "app" | "claude"; at: string } | null;
 }
 
@@ -116,7 +145,7 @@ export interface AchievementContent {
 
 // ─────────── Biblioteca (P4) ───────────
 
-export type ComboTag = "jab" | "direto" | "cruzado" | "upper" | "corpo" | "defesa" | "angulo" | "volume";
+export type ComboTag = "jab" | "direto" | "cruzado" | "upper" | "corpo" | "defesa" | "angulo" | "volume" | "finta";
 
 interface LibraryItemBase {
   id: string;
@@ -126,6 +155,8 @@ interface LibraryItemBase {
   /** Desativado pelo treinador: o motor não sorteia. */
   active: boolean;
   custom: boolean;
+  /** "treinador": peso maior no sorteio (P5). */
+  source?: ContentSource | null;
 }
 
 export interface LibraryCombo extends LibraryItemBase {
