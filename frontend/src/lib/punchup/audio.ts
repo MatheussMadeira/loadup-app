@@ -116,3 +116,14 @@ export function createPunchupAudio(factory: AudioContextFactory = defaultFactory
     },
   };
 }
+
+let shared: PunchupAudio | null = null;
+
+/**
+ * Um contexto para o app inteiro: criado no toque de "Começar aquecimento"
+ * (o navegador só libera o som dentro de um gesto) e usado pelo round depois.
+ */
+export function getPunchupAudio(): PunchupAudio {
+  if (!shared) shared = createPunchupAudio();
+  return shared;
+}

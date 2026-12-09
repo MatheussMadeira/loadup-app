@@ -98,6 +98,11 @@ export function estimateXp(
   return Math.round(base * factor) + work;
 }
 
+/** XP do boxe na academia, igual ao backend: 1/min, mínimo 30, +15 se mais intenso, até 120 por dia. */
+export function gymXp(durationMin: number, moreIntense: boolean): number {
+  return Math.min(120, Math.max(30, durationMin) + (moreIntense ? 15 : 0));
+}
+
 export function glossaryName(glossary: readonly GlossaryEntry[], id: string): string {
   return glossary.find((g) => g.id === id)?.name ?? id;
 }
@@ -115,3 +120,56 @@ export const LEVEL_LABEL: Record<PunchupLevel, string> = {
   intermediate: "Intermediário",
   advanced: "Avançado",
 };
+
+/** Editor de round: aplica o modelo aos rounds de..até (índices) do bloco; o resto fica igual. */
+export function applyTemplateToRounds(
+  blocks: readonly SessionBlock[],
+  blockIndex: number,
+  from: number,
+  to: number,
+  templateId: string,
+): SessionBlock[] {
+  return blocks.map((b, i) =>
+    i !== blockIndex || !b.rounds
+      ? b
+      : { ...b, rounds: b.rounds.map((r, k) => (k >= from && k <= to ? { ...r, templateId } : r)) },
+  );
+}
+
+/** Id do modelo criado no editor (aceito pelo backend: a-z, 0-9 e hífen, até 40). */
+export function editorTemplateId(slug: string, from: number, to: number): string {
+  return `app-${slug}-${from + 1}-${to + 1}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 40);
+}
+
+export const EDITOR_PRESETS: Array<{ id: string; label: string; segments: RoundTemplate["segments"]; rest: number }> = [
+  {
+    id: "p-230",
+    label: "2:30 + 0:30",
+    segments: [
+      { type: "combo", durationSec: 150, intensity: 2 },
+      { type: "burst", durationSec: 30, intensity: 3 },
+    ],
+    rest: 60,
+  },
+  {
+    id: "p-30x6",
+    label: "30 s × 6",
+    segments: Array.from({ length: 6 }, (_, i) => ({
+      type: i % 2 ? ("burst" as const) : ("combo" as const),
+      durationSec: 30,
+      intensity: i % 2 ? (3 as const) : (2 as const),
+    })),
+    rest: 60,
+  },
+  {
+    id: "p-tabata",
+    label: "Tabata 20/10",
+    segments: Array.from({ length: 16 }, (_, i) =>
+      i % 2
+        ? { type: "rest" as const, durationSec: 10, intensity: 1 as const }
+        : { type: "burst" as const, durationSec: 20, intensity: 3 as const },
+    ),
+    rest: 60,
+  },
+  { id: "p-3free", label: "3:00 livre", segments: [{ type: "free", durationSec: 180, intensity: 2 }], rest: 60 },
+];

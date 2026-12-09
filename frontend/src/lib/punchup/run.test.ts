@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PunchupSessionContent, SessionBlock } from "@/types/punchup";
 
 import { comboSpeech, comboText, parseCombo } from "./combo";
-import { checklistWorkSec, estimateXp, itemSeconds, resolveBlocks } from "./plan";
+import { applyTemplateToRounds, checklistWorkSec, EDITOR_PRESETS, editorTemplateId, estimateXp, gymXp, itemSeconds, resolveBlocks } from "./plan";
 import {
   completeLap,
   completionPayload,
@@ -79,6 +79,33 @@ describe("itens e XP", () => {
     expect(estimateXp(rules, { level: "beginner", workSec: 600, completedAll: true, short: false })).toBe(100);
     expect(estimateXp(rules, { level: "beginner", workSec: 600, completedAll: true, short: true })).toBe(68);
     expect(estimateXp(rules, { level: "beginner", workSec: 59, completedAll: false, short: false })).toBe(40);
+    expect(gymXp(90, true)).toBe(105);
+    expect(gymXp(10, false)).toBe(30);
+    expect(gymXp(200, true)).toBe(120);
+  });
+});
+
+describe("editor de round", () => {
+  it("aplica o modelo só aos rounds escolhidos", () => {
+    const shadow: SessionBlock = {
+      kind: "shadow",
+      title: "Shadow",
+      rounds: [0, 1, 2, 3].map((i) => ({ title: `R${i}`, cues: "", templateId: "base" })),
+    };
+    const out = applyTemplateToRounds([warmup, shadow], 1, 1, 2, "novo");
+    expect(out[1].rounds?.map((r) => r.templateId)).toEqual(["base", "novo", "novo", "base"]);
+    expect(out[0]).toBe(warmup);
+  });
+
+  it("id do modelo aceito pelo backend e presets dentro dos limites", () => {
+    expect(editorTemplateId("int-3", 3, 5)).toBe("app-int-3-4-6");
+    expect(editorTemplateId("x".repeat(60), 0, 0)).toMatch(/^[a-z0-9-]{2,40}$/);
+    for (const p of EDITOR_PRESETS) {
+      const total = p.segments.reduce((s, x) => s + x.durationSec, 0);
+      expect(total).toBeLessThanOrEqual(600);
+      expect(p.segments.length).toBeLessThanOrEqual(30);
+      expect(p.segments.every((x) => x.durationSec >= 5)).toBe(true);
+    }
   });
 });
 

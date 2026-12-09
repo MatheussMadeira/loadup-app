@@ -16,6 +16,8 @@ import { compactSeries, estimateMinutes } from "@/lib/homeView";
 import type { DayOfWeek } from "@/types";
 
 import { DAY_FULL_LABELS, DAY_LABELS } from "../../utils";
+import { BoxingWeekCard, PunchupHomeCard } from "@/components/punchup/HomeEntry";
+
 import { LastSessionCard, WeekQueueCards } from "../HomeCards";
 
 const ORDER: DayOfWeek[] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
@@ -133,7 +135,9 @@ export default function SheetHome() {
         )}
       </Card>
 
-      <WeekQueueCards week={week.data} />
+      <PunchupHomeCard />
+
+      <WeekQueueCards week={week.data} boxing={<BoxingWeekCard />} />
 
       {lastSession && <LastSessionCard session={lastSession} />}
 

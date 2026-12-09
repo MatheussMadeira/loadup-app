@@ -1,0 +1,219 @@
+"use client";
+
+import { Fragment } from "react";
+import styled from "styled-components";
+
+import { comboText, parseCombo } from "@/lib/punchup/combo";
+import { BLOCK_LABEL, blockSeconds, TemplateMap } from "@/lib/punchup/plan";
+import type { PunchupStance, RoundSegment, SessionBlock } from "@/types/punchup";
+
+/** Chip de combo: blocos numerados em carmim ligados por traço; defesas por nome. */
+export function ComboChips({ combo, size = "sm", inverted = false }: { combo: string; size?: "sm" | "lg"; inverted?: boolean }) {
+  const parts = parseCombo(combo);
+  return (
+    <StyledCombo $lg={size === "lg"} $inv={inverted} role="img" aria-label={`Combo ${comboText(combo)}`}>
+      {parts.map((p, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span className="dash" aria-hidden="true" />}
+          <span className={p.kind === "defense" ? "block def" : "block"}>
+            {p.label}
+            {p.body && <small>corpo</small>}
+          </span>
+        </Fragment>
+      ))}
+    </StyledCombo>
+  );
+}
+
+const StyledCombo = styled.span<{ $lg: boolean; $inv: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: ${({ $lg }) => ($lg ? "8px 0" : "4px 0")};
+  .block {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: ${({ $lg }) => ($lg ? "88px" : "28px")};
+    height: ${({ $lg }) => ($lg ? "88px" : "28px")};
+    padding: 0 ${({ $lg }) => ($lg ? "14px" : "6px")};
+    border-radius: ${({ $lg }) => ($lg ? "16px" : "7px")};
+    background: ${({ $inv }) => ($inv ? "#FFFFFF" : "var(--lu-box)")};
+    color: ${({ $inv }) => ($inv ? "var(--lu-box)" : "var(--lu-on-box)")};
+    font-family: var(--lu-font-display);
+    font-weight: 800;
+    font-style: italic;
+    font-size: ${({ $lg }) => ($lg ? "64px" : "17px")};
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .def {
+    font-size: ${({ $lg }) => ($lg ? "36px" : "13px")};
+    letter-spacing: 0.02em;
+  }
+  small {
+    font-family: var(--lu-font-mono);
+    font-style: normal;
+    font-weight: 500;
+    font-size: ${({ $lg }) => ($lg ? "13px" : "8px")};
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+  .dash {
+    width: ${({ $lg }) => ($lg ? "16px" : "6px")};
+    height: ${({ $lg }) => ($lg ? "4px" : "2px")};
+    background: ${({ $inv }) => ($inv ? "#FFFFFF" : "var(--lu-box)")};
+  }
+`;
+
+const PUNCH_PATHS: Record<string, { d: string; dashed?: boolean; dot?: [number, number] }> = {
+  "1": { d: "M30 31 L30 9" },
+  "2": { d: "M49 37 L41 9" },
+  "3": { d: "M30 31 C14 26 16 12 36 10" },
+  "4": { d: "M49 37 C66 30 62 14 42 10" },
+  "5": { d: "M30 33 L30 18", dashed: true, dot: [30, 18] },
+  "6": { d: "M49 39 L46 22", dashed: true, dot: [46, 22] },
+};
+
+/**
+ * Diagrama do golpe, visto de cima: ombros, cabeça e as duas luvas. Seta
+ * cheia para retos e curvos; tracejada com círculo para o uppercut. Guarda
+ * canhota espelha o desenho.
+ */
+export function PunchDiagram({ token, stance, size = 64 }: { token: string; stance: PunchupStance; size?: number }) {
+  const path = PUNCH_PATHS[token];
+  const id = `arrow-${token}`;
+  return (
+    <svg width={size} height={size} viewBox="0 0 80 80" aria-hidden="true">
+      <defs>
+        <marker id={id} viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="var(--lu-box-text)" />
+        </marker>
+      </defs>
+      <g transform={stance === "southpaw" ? "translate(80,0) scale(-1,1)" : undefined}>
+        <ellipse cx="40" cy="55" rx="21" ry="8" transform="rotate(-24 40 55)" fill="var(--lu-line-strong)" />
+        <circle cx="40" cy="50" r="7.5" fill="var(--lu-text-3)" />
+        <circle cx="30" cy="36" r="5.5" fill="var(--lu-text-2)" />
+        <circle cx="49" cy="42" r="5.5" fill="var(--lu-text-2)" />
+        {path && (
+          <>
+            <path
+              d={path.d}
+              fill="none"
+              stroke="var(--lu-box-text)"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={path.dashed ? "3 4" : undefined}
+              markerEnd={path.dot ? undefined : `url(#${id})`}
+            />
+            {path.dot && <circle cx={path.dot[0]} cy={path.dot[1]} r="6" fill="none" stroke="var(--lu-box-text)" strokeWidth="2.5" />}
+          </>
+        )}
+      </g>
+    </svg>
+  );
+}
+
+const BLOCK_FILL: Record<SessionBlock["kind"], string> = {
+  warmup: "var(--pu-rest-bg)",
+  rope: "var(--lu-box-muted)",
+  shadow: "repeating-linear-gradient(-45deg, var(--lu-box) 0 5px, var(--lu-box-stripe) 5px 10px)",
+  circuit: "var(--lu-warn)",
+  cooldown: "var(--pu-rest-bg)",
+};
+
+/** Linha do tempo dos blocos, proporcional aos minutos (Hub e "Antes do treino"). */
+export function BlockTimeline({ blocks, templates, height = 28, numbered = false }: { blocks: SessionBlock[]; templates: TemplateMap; height?: number; numbered?: boolean }) {
+  const secs = blocks.map((b) => Math.max(60, blockSeconds(b, templates)));
+  const total = secs.reduce((a, b) => a + b, 0);
+  const label = blocks.map((b, i) => `${BLOCK_LABEL[b.kind]} ${Math.round(secs[i] / 60)} min`).join(", ");
+  return (
+    <StyledTimeline style={{ height }} role="img" aria-label={`Blocos: ${label}`}>
+      {blocks.map((b, i) => (
+        <span key={i} className={`seg ${b.kind}`} style={{ flexGrow: secs[i] / total, background: BLOCK_FILL[b.kind] }}>
+          {b.kind === "rope" && <span className="inset" />}
+          {numbered && <span className="n">{i + 1}</span>}
+        </span>
+      ))}
+    </StyledTimeline>
+  );
+}
+
+const StyledTimeline = styled.div`
+  display: flex;
+  gap: 3px;
+  width: 100%;
+  .seg {
+    position: relative;
+    flex-basis: 0;
+    min-width: 14px;
+    border-radius: 6px;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+  }
+  .rope {
+    border: 1.5px solid var(--lu-box-text);
+  }
+  .inset {
+    position: absolute;
+    inset: 35% 10%;
+    border-radius: 3px;
+    background: var(--lu-box-text);
+    opacity: 0.55;
+  }
+  .n {
+    position: relative;
+    font-family: var(--lu-font-mono);
+    font-size: 11px;
+    color: #0a0a0b;
+  }
+  .shadow .n,
+  .rope .n {
+    color: #fff;
+  }
+`;
+
+const SEG_FILL: Record<RoundSegment["type"], string> = {
+  free: "var(--lu-line-strong)",
+  combo: "var(--lu-box-muted)",
+  burst: "repeating-linear-gradient(-45deg, var(--lu-box) 0 5px, var(--lu-box-stripe) 5px 10px)",
+  rest: "var(--pu-rest-bg)",
+};
+
+/** Barra de segmentos do round com o marcador "agora" (3 px, cor do texto). */
+export function SegmentBar({ segments, progress, height = 16, ink = "var(--lu-text)" }: { segments: RoundSegment[]; progress?: number; height?: number; ink?: string }) {
+  const total = segments.reduce((s, x) => s + x.durationSec, 0) || 1;
+  return (
+    <StyledSegBar style={{ height }} aria-hidden="true">
+      {segments.map((s, i) => (
+        <span key={i} className={`s ${s.type}`} style={{ flexGrow: s.durationSec / total, background: SEG_FILL[s.type] }} />
+      ))}
+      {progress !== undefined && <span className="now" style={{ left: `${Math.min(100, progress * 100)}%`, background: ink }} />}
+    </StyledSegBar>
+  );
+}
+
+const StyledSegBar = styled.div`
+  position: relative;
+  display: flex;
+  gap: 3px;
+  width: 100%;
+  .s {
+    flex-basis: 0;
+    border-radius: 4px;
+  }
+  .combo {
+    border: 1.5px solid var(--lu-box-text);
+  }
+  .now {
+    position: absolute;
+    top: -6px;
+    bottom: -6px;
+    width: 3px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+  }
+`;

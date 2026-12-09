@@ -22,12 +22,18 @@ export interface ScreenWakeLock {
   keepOnVisible(onChange?: (active: boolean) => void): () => void;
 }
 
-export function createWakeLock(
-  api: WakeLockApi | null = typeof navigator !== "undefined" && "wakeLock" in navigator
-    ? (navigator as unknown as { wakeLock: WakeLockApi }).wakeLock
-    : null,
-  doc: Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener"> | null = typeof document !== "undefined" ? document : null,
-): ScreenWakeLock {
+function browserWakeLock(): WakeLockApi | null {
+  if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return null;
+  return (navigator as unknown as { wakeLock: WakeLockApi }).wakeLock;
+}
+
+type Doc = Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
+
+function browserDocument(): Doc | null {
+  return typeof document !== "undefined" ? document : null;
+}
+
+export function createWakeLock(api: WakeLockApi | null = browserWakeLock(), doc: Doc | null = browserDocument()): ScreenWakeLock {
   let sentinel: Sentinel | null = null;
   let wanted = false;
   let notify: ((active: boolean) => void) | undefined;

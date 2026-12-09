@@ -24,9 +24,17 @@ export function pickPortugueseVoice(voices: readonly SpeechSynthesisVoice[]): Sp
   );
 }
 
+function browserSynth(): Synth | null {
+  return typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
+}
+
+function browserUtterance(): typeof SpeechSynthesisUtterance | null {
+  return typeof SpeechSynthesisUtterance !== "undefined" ? SpeechSynthesisUtterance : null;
+}
+
 export function createPunchupVoice(
-  synth: Synth | null = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null,
-  Utterance: typeof SpeechSynthesisUtterance | null = typeof SpeechSynthesisUtterance !== "undefined" ? SpeechSynthesisUtterance : null,
+  synth: Synth | null = browserSynth(),
+  Utterance: typeof SpeechSynthesisUtterance | null = browserUtterance(),
 ): PunchupVoice {
   const voice = () => (synth ? pickPortugueseVoice(synth.getVoices()) : null);
   function say(text: string) {
@@ -47,4 +55,11 @@ export function createPunchupVoice(
     say,
     cancel: () => synth?.cancel(),
   };
+}
+
+let sharedVoice: PunchupVoice | null = null;
+
+export function getPunchupVoice(): PunchupVoice {
+  if (!sharedVoice) sharedVoice = createPunchupVoice();
+  return sharedVoice;
 }

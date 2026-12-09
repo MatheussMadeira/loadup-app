@@ -95,7 +95,8 @@ export function queuePunchupStart(sessionClientId: string, choice: SessionChoice
 export function queuePunchupPain(sessionClientId: string, pain: PunchupPain) {
   return recordQueue.enqueue({
     kind: "punchup",
-    clientId: punchupQueueId("pain", sessionClientId),
+    // Um item por desfecho: "desconforto" e depois "parou" vão os dois.
+    clientId: `${punchupQueueId("pain", sessionClientId)}-${pain.outcome}`,
     sessionId: `punchup-${sessionClientId}`,
     userId: userId(),
     payload: { op: "pain", sessionClientId, pain },

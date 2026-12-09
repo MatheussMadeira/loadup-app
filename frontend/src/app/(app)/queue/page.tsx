@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import styled, { css } from "styled-components";
 
+import { PunchupQueueEntry } from "@/components/punchup/QueueEntry";
 import { Button, Card, DisplayTitle, Eyebrow, GlassSheet, Screen, Skeleton } from "@/components/ui";
 import { useQueue } from "@/hooks/useInsights";
 import { useProgram, useProgramNext, useWorkouts } from "@/hooks/useProgram";
@@ -189,6 +190,8 @@ export default function QueuePage() {
           })}
         </StyledList>
       )}
+
+      <PunchupQueueEntry />
 
       {trainedToday && (
         <Card style={{ padding: "14px 16px" }}>
