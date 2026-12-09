@@ -25,8 +25,11 @@ interface GlassSheetProps {
 const CLOSE_DISTANCE = 96;
 
 /**
- * Sheet de vidro (SPEC): raio 32 no topo, alça 40×5, fecha arrastando para
- * baixo, com Esc e com o botão. Sem backdrop-filter, cai no fundo sólido.
+ * Sheet de vidro (SPEC): raio 32 no topo, alça 40×5. Fecha arrastando para
+ * baixo, tocando fora (se dismissible) ou com Esc; sem botão de fechar. A
+ * alça é um botão para teclado/leitor de tela (Enter/Espaço fecham); o toque
+ * nela não fecha, para não fechar por engano ao começar a arrastar.
+ * Sem backdrop-filter, cai no fundo sólido.
  */
 export function GlassSheet({
   open,
@@ -101,15 +104,10 @@ export function GlassSheet({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
-          <StyledHandle aria-hidden="true" />
+          <SheetHandle title={title} onClose={onClose} />
           {header ?? (
             <StyledHeader $hidden={!!hideTitle}>
               <StyledTitle id={titleId}>{title}</StyledTitle>
-              <StyledClose type="button" onClick={onClose} aria-label="Fechar">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </StyledClose>
             </StyledHeader>
           )}
           {header && (
@@ -120,6 +118,24 @@ export function GlassSheet({
       </StyledSheet>
     </StyledLayer>,
     document.body,
+  );
+}
+
+/** Clique vindo do teclado (Enter/Espaço tem detail 0); toque e mouse não. */
+export const isKeyboardClick = (detail: number) => detail === 0;
+
+/** Alça da sheet: botão só para teclado e leitor de tela; o dedo arrasta. */
+export function SheetHandle({ title, onClose }: { title: string; onClose: () => void }) {
+  return (
+    <StyledHandleButton
+      type="button"
+      aria-label={title ? `Fechar: ${title}` : "Fechar"}
+      onClick={(e) => {
+        if (isKeyboardClick(e.detail)) onClose();
+      }}
+    >
+      <StyledHandle aria-hidden="true" />
+    </StyledHandleButton>
   );
 }
 
@@ -184,12 +200,31 @@ const StyledGrab = styled.div`
   flex-shrink: 0;
 `;
 
-const StyledHandle = styled.div`
+const StyledHandleButton = styled.button`
+  display: block;
+  width: 72px;
+  height: 24px;
+  margin: -6px auto 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 2px;
+  }
+`;
+
+const StyledHandle = styled.span`
+  display: block;
   width: 40px;
   height: 5px;
   border-radius: 999px;
   background: var(--lu-line-strong);
-  margin: 0 auto 8px;
+  margin: 0 auto;
 `;
 
 const StyledHeader = styled.div<{ $hidden: boolean }>`
@@ -209,20 +244,6 @@ const StyledTitle = styled.h2`
   font-size: 26px;
   line-height: 1;
   text-transform: uppercase;
-`;
-
-const StyledClose = styled.button`
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  border: 1px solid var(--lu-line);
-  background: var(--lu-surface);
-  color: var(--lu-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
 `;
 
 const StyledSrOnly = styled.span`

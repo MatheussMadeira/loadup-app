@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import styled, { keyframes } from "styled-components";
 
-import { ConfirmCard, GlassSheet, IconButton } from "@/components/ui";
+import { ConfirmCard, GlassSheet } from "@/components/ui";
 import { CoachNotice, StreamingReply, useCoach } from "@/hooks/useCoach";
 import { boldSegments, COACH_NOT_CONFIGURED, COACH_OFFLINE, paragraphs, quickSuggestions, swapCardLabel, usageHeader } from "@/lib/coach";
 import type { CoachMessage, CoachProposal } from "@/types/coach";
@@ -66,11 +66,6 @@ export function CoachSheet({ open, onClose, context, workoutId, workoutTitle, ex
             <StyledTitle>Coach</StyledTitle>
             {headerLine && <StyledContext>{headerLine.toUpperCase()}</StyledContext>}
           </StyledHeading>
-          <IconButton aria-label="Fechar o Coach" onClick={onClose}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </IconButton>
         </StyledHeader>
       }
     >

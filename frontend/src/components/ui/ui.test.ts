@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { IconButton } from "./Button";
+import { isKeyboardClick, SheetHandle } from "./GlassSheet";
 import { RirSelector } from "./RirSelector";
 import { Segmented } from "./Segmented";
 import { SeriesChip } from "./SeriesChip";
@@ -59,5 +60,13 @@ describe("componentes do sistema (acessibilidade)", () => {
     );
     expect(html).toContain('aria-label="Aparência"');
     expect(html).toMatch(/aria-checked="true"[^>]*>Claro</);
+  });
+
+  it("sheet sem botão de fechar: a alça é um botão nomeado, que só fecha pelo teclado", () => {
+    const html = renderToStaticMarkup(h(SheetHandle, { title: "Treino", onClose: () => {} }));
+    expect(html).toMatch(/^<button[^>]*type="button"/);
+    expect(html).toContain('aria-label="Fechar: Treino"');
+    expect(isKeyboardClick(0)).toBe(true);
+    expect(isKeyboardClick(1)).toBe(false);
   });
 });

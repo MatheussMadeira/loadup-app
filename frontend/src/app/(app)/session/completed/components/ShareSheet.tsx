@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styled, { keyframes, useTheme } from "styled-components";
-import { ArrowLeft, Camera, ImageDown, Share2, X } from "lucide-react";
+import { ArrowLeft, Camera, ImageDown, Share2 } from "lucide-react";
 
 import WorkoutShareCard, { WorkoutShareCardProps } from "./WorkoutShareCard";
 import CardBold from "./templates/CardBold";
@@ -192,7 +192,15 @@ export default function ShareSheet({
               : "transform 300ms cubic-bezier(0.16, 1, 0.3, 1)",
         }}
       >
-        <Handle />
+        <Handle
+          as="button"
+          type="button"
+          aria-label="Fechar: compartilhar"
+          onClick={(e: React.MouseEvent) => {
+            // Só teclado (Enter/Espaço): o toque na alça é para arrastar.
+            if (e.detail === 0) onClose();
+          }}
+        />
 
         <SheetHeader>
           {generatedUrl ? (
@@ -203,9 +211,6 @@ export default function ShareSheet({
           ) : (
             <SheetTitle>Compartilhar Treino</SheetTitle>
           )}
-          <CloseBtn onClick={onClose} aria-label="Fechar">
-            <X size={16} />
-          </CloseBtn>
         </SheetHeader>
 
         {generatedUrl ? (
@@ -332,11 +337,20 @@ const Sheet = styled.div`
 `;
 
 const Handle = styled.div`
+  display: block;
   width: 40px;
   height: 4px;
+  padding: 0;
+  border: 0;
   border-radius: 999px;
   background: transparent;
   margin: 0 auto;
+  cursor: grab;
+
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 6px;
+  }
   @media (max-width: 768px) {
     background: ${({ theme }) => theme.colors.outlineVariant};
   }
@@ -372,21 +386,6 @@ const BackBtn = styled.button`
   letter-spacing: 0.08em;
   cursor: pointer;
   padding: 0;
-`;
-
-const CloseBtn = styled.button`
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  background: transparent;
-  color: ${({ theme }) => theme.colors.onSurfaceMuted};
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  @media (max-width: 768px) {
-    display: none;
-  }
 `;
 
 /* ── Generated view ── */
