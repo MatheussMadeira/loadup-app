@@ -128,7 +128,9 @@ function punchupFixture(p) {
  */
 const LOAD_SEC = 3;
 function puRun(scenario) {
-  const session = PU_CONTENT.sessions.find((s) => s.slug === "beg-5");
+  // Defesa e contra só aparece nos rounds de 3 min (intermediário em diante).
+  const slug = { "pu-defesa": "int-1", "pu-avancado": "adv-2" }[scenario] ?? "beg-5";
+  const session = PU_CONTENT.sessions.find((s) => s.slug === slug);
   const templates = new Map(PU_CONTENT.templates.map((t) => [t.id, t]));
   const blockIndex = session.blocks.findIndex((b) => b.kind === "shadow");
   // Linha do tempo do shadow: preparar 5 s, rounds e descansos (igual a lib/punchup/engine).
@@ -149,9 +151,14 @@ function puRun(scenario) {
   });
   const combo = marks.find((m) => m.type === "combo");
   const rest = marks.find((m) => m.type === "restBetween");
+  const footwork = marks.find((m) => m.type === "footwork");
+  const defense = marks.find((m) => m.type === "defense");
   const at = {
     "pu-preparar": 0.5,
     "pu-trabalho": combo.start + 12,
+    "pu-avancado": combo.start + 6,
+    "pu-footwork": footwork ? footwork.start + 4 : undefined,
+    "pu-defesa": defense ? defense.start + 6 : undefined,
     "pu-ultimos10": combo.roundEnd - 7.5,
     "pu-descanso": rest.start + 10,
     "pu-pausado": combo.start + 12,
@@ -161,7 +168,7 @@ function puRun(scenario) {
   }[scenario];
   const now = Date.now();
   const base = {
-    v: 1, userId: "u1", clientId: "shot-run-1", slug: "beg-5", level: "beginner", isTest: false, title: session.title,
+    v: 1, userId: "u1", clientId: "shot-run-1", slug, level: session.level, isTest: false, title: session.title,
     short: false, equipment: ["rope"], date: iso, startedAt: now - 20 * 60e3, blockIndex, stage: "block",
     clock: null, transitionEndsAt: null, lap: 1, checked: [], lapRestEndsAt: null,
     workSecDone: 0, shadowRoundsDone: 0, pain: null, endedEarly: false, completedAt: null,
