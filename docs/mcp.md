@@ -72,6 +72,26 @@ Regras:
 | `get_suggestion` | última série de trabalho e próxima carga | leitura |
 | `get_cut_recommendation` | regra de corte pelas notas de boxe | leitura |
 
+**PunchUp (fase P, módulo de boxe em casa).** O treinador ajusta pelo Claude; os ajustes valem só para o usuário do conector e ficam por cima do conteúdo base (o código). Cada ajuste guarda "via Claude" e a data.
+
+| ferramenta | o que faz | anotação |
+|---|---|---|
+| `get_punchup_methodology` | metodologia do PunchUp (resumo de `docs/punchup-metodologia.md`) | leitura |
+| `list_punchup_sessions` | sessões por nível, com duração estimada e se foram ajustadas | leitura |
+| `get_punchup_session` | sessão completa: blocos, rounds, combos, versão curta e os modelos usados | leitura |
+| `list_round_templates` | modelos de round (base e do usuário) | leitura |
+| `get_punchup_glossary` | golpes, defesas, exercícios (ids, vídeos, termo de busca) e golpes além do 6 | leitura |
+| `get_punchup_history` | sessões feitas (feedback, dor, XP) e dias de boxe (academia com detalhes) | leitura |
+| `get_punchup_progress` | nível, XP, prova, trilha, conquistas e a semana de boxe | leitura |
+| `upsert_round_template` | cria ou substitui um modelo de round (mesmo id substitui o do conteúdo base) | **destrutiva** (pede confirmação), idempotente |
+| `update_punchup_session` | título, tema, nota, blocos e versão curta de uma sessão; `reset: true` volta ao base | **destrutiva** (pede confirmação), idempotente |
+| `set_coach_note` | nota do treinador numa sessão | escrita, idempotente |
+| `log_gym_boxing` | boxe na academia do dia (o mesmo registro do "fiz boxe hoje"), com XP | escrita, idempotente |
+| `set_glossary_video` | vídeo de um item do glossário: só https em youtube.com / youtu.be; `""` tira | escrita, idempotente |
+| `set_extra_punch` | golpe além do 6 (7–20): nome e descrição; sem nome remove (recusa se está em combo) | escrita, idempotente |
+
+Erros próprios do PunchUp: `PUNCHUP_SESSION_NOT_FOUND`, `INVALID_PUNCHUP_SESSION` (aquecimento fora do primeiro bloco, desaquecimento fora do último, modelo inexistente, combo com golpe desconhecido, versão curta incoerente), `INVALID_ROUND_TEMPLATE`, `INVALID_TEMPLATE_ID`, `ROUND_TEMPLATE_IN_USE`, `INVALID_VIDEO_URL`, `GLOSSARY_ITEM_NOT_FOUND`, `PUNCH_IN_USE`.
+
 **Erros:**
 
 - Entrada inválida e erros de negócio voltam como resultado com `isError: true`, com o `code` da API no texto (ex.: `WORKOUT_NOT_FOUND: Treino não encontrado`). Assim o Claude pode corrigir e tentar de novo.

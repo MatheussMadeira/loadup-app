@@ -70,10 +70,29 @@ describe('Contexto do Coach', () => {
   });
 });
 
+describe('Coach: PunchUp no contexto (só leitura)', () => {
+  it('resume nível, XP, semana de boxe e as últimas sessões com feedback e dor', () => {
+    const { punchupSummary } = jest.requireActual('../src/ai/ai.context');
+    expect(punchupSummary(null, null)).toBe('Não usa o PunchUp.');
+    const text = punchupSummary(
+      { levelLabel: 'Intermediário', totalXp: 900, levelXp: 300, levelXpTarget: 1200, testUnlocked: false, week: { boxingDays: 2, target: 3 }, next: { title: 'Ângulos', slug: 'int-3' } },
+      {
+        sessions: [{ day: '2026-12-08', title: 'Ataque ao corpo', status: 'completed', short: true, shadowRounds: '4/4', workMinutes: 15, feedback: { completedAll: true, breath: 6, technique: 7, effort: 8 }, pain: { outcome: 'discomfort', note: 'punho' } }],
+        boxingDays: [{ day: '2026-12-07', sources: ['gym'], gym: { durationMin: 90 } }],
+      },
+    );
+    expect(text).toMatch(/Intermediário · 300\/1200 XP/);
+    expect(text).toMatch(/boxe na semana 2\/3/);
+    expect(text).toMatch(/Ataque ao corpo \(curta\)/);
+    expect(text).toMatch(/DOR \(desconforto\): punho/);
+    expect(text).toMatch(/2026-12-07 \(90 min\)/);
+  });
+});
+
 describe('Ferramentas do Coach', () => {
   it('só leitura do MCP mais a proposta de troca', () => {
     const names = coachToolDefs().map((t) => t.name);
-    expect(names).toEqual(['get_training_plan', 'get_workout', 'get_history', 'get_progress', 'list_exercises', 'get_suggestion', PROPOSE_REPLACE]);
+    expect(names).toEqual(['get_training_plan', 'get_workout', 'get_history', 'get_progress', 'list_exercises', 'get_suggestion', 'get_punchup_progress', 'get_punchup_history', 'list_punchup_sessions', 'get_punchup_session', PROPOSE_REPLACE]);
     for (const t of coachToolDefs()) expect(t.parameters).toMatchObject({ type: 'object' });
   });
 

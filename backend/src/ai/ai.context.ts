@@ -220,13 +220,88 @@ export function painWarningSuffix(question: string, answer: string): string {
   return `${trimmed ? '\n\n' : ''}${PAIN_WARNING}`;
 }
 
+// ---- PunchUp (boxe em casa), só leitura
+
+export interface PunchupProgressLike {
+  levelLabel: string;
+  totalXp: number;
+  levelXp: number;
+  levelXpTarget: number;
+  testUnlocked: boolean;
+  week: { boxingDays: number; target: number };
+  next: { title: string; slug: string } | null;
+}
+
+export interface PunchupHistoryLike {
+  sessions: Array<{
+    day: string;
+    title: string;
+    status: string;
+    short: boolean;
+    shadowRounds: string;
+    workMinutes: number;
+    feedback: {
+      completedAll: boolean;
+      breath: number;
+      technique: number;
+      effort: number;
+      note?: string;
+    } | null;
+    pain: { outcome: string; note?: string } | null;
+  }>;
+  boxingDays: Array<{
+    day: string;
+    sources: string[];
+    gym: { durationMin?: number | null } | null;
+  }>;
+}
+
+/** "Nível Intermediário · 640/1200 XP · boxe na semana 2/3" + últimas sessões com feedback e dor. */
+export function punchupSummary(
+  progress: PunchupProgressLike | null,
+  history: PunchupHistoryLike | null,
+  max = 5,
+): string {
+  if (!progress) return 'Não usa o PunchUp.';
+  const lines = [
+    `Nível ${progress.levelLabel} · ${progress.levelXp}/${progress.levelXpTarget} XP do nível (total ${progress.totalXp})${progress.testUnlocked ? ' · prova liberada' : ''} · boxe na semana ${progress.week.boxingDays}/${progress.week.target} (academia + PunchUp)`,
+  ];
+  if (progress.next) lines.push(`Próxima sessão: ${progress.next.title} (${progress.next.slug}).`);
+  for (const s of (history?.sessions ?? []).slice(0, max)) {
+    const f = s.feedback;
+    const parts = [
+      `${s.day} ${s.title}${s.short ? ' (curta)' : ''}`,
+      s.status === 'completed'
+        ? `${s.shadowRounds} rounds, ${s.workMinutes} min de trabalho`
+        : 'não concluída',
+    ];
+    if (f)
+      parts.push(
+        `${f.completedAll ? 'completou' : 'não completou'} · fôlego ${f.breath} · técnica ${f.technique} · esforço ${f.effort}${f.note ? ` · "${f.note.slice(0, 80)}"` : ''}`,
+      );
+    if (s.pain)
+      parts.push(
+        `DOR (${s.pain.outcome === 'stopped' ? 'parou' : 'desconforto'})${s.pain.note ? `: ${s.pain.note.slice(0, 60)}` : ''}`,
+      );
+    lines.push(`- ${parts.join(' · ')}`);
+  }
+  const gym = (history?.boxingDays ?? []).filter((d) => d.sources.includes('gym')).slice(0, max);
+  if (gym.length) {
+    lines.push(
+      `Boxe na academia: ${gym.map((d) => `${d.day}${d.gym?.durationMin ? ` (${d.gym.durationMin} min)` : ''}`).join(', ')}.`,
+    );
+  }
+  return lines.join('\n');
+}
+
 // ---- Prompt de sistema
 
 export const COACH_RULES = `Você é o Coach do Loadup, treinador de força de um atleta de boxe. Responda sempre em português do Brasil, curto e direto: no máximo 4 frases ou uma lista curta. Sem tabelas e sem títulos; use **negrito** só para o número ou exercício principal.
 Siga a metodologia e o plano abaixo. Use os números do histórico; não invente cargas nem treinos.
 Dor, desconforto articular ou suspeita de lesão: diga para parar o exercício e procurar um profissional, num parágrafo próprio começando com "Atenção:". Não dê diagnóstico.
 Você não altera nada sozinho. Para trocar um exercício do treino, chame propose_replace_exercise: o app mostra um cartão e só o toque do usuário em "Trocar" aplica. Nunca diga que já trocou.
-Use as ferramentas só quando o contexto abaixo não bastar.`;
+Use as ferramentas só quando o contexto abaixo não bastar.
+O atleta também faz boxe em casa no PunchUp (só leitura para você: não altera sessões do PunchUp). A sessão do PunchUp conta como dia de boxe e substitui um boxe perdido, não entra a mais.`;
 
 export function buildSystemPrompt(input: {
   today: string;
@@ -234,6 +309,7 @@ export function buildSystemPrompt(input: {
   plan: string;
   history: string;
   todayWorkout: string;
+  punchup?: string;
 }): string {
   return [
     COACH_RULES,
@@ -242,5 +318,6 @@ export function buildSystemPrompt(input: {
     `## Plano\n${input.plan}`,
     `## Últimos 14 dias\n${input.history}`,
     `## Hoje\n${input.todayWorkout}`,
+    ...(input.punchup ? [`## PunchUp (boxe em casa)\n${input.punchup}`] : []),
   ].join('\n\n');
 }

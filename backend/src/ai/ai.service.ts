@@ -14,6 +14,9 @@ import { TrainingDomainService } from '../training-domain/training-domain.servic
 import { AiSettings } from './ai.config';
 import {
   buildSystemPrompt,
+  punchupSummary,
+  PunchupHistoryLike,
+  PunchupProgressLike,
   exerciseLine,
   ExerciseLike,
   HistoryLike,
@@ -340,12 +343,16 @@ export class AiService {
   private async systemPrompt(userId: string, input: ChatInput, now: Date): Promise<string> {
     const today = saoPauloDayKey(now);
     const from = saoPauloDayKey(addSaoPauloDays(now, -13));
-    const [history, workouts, queue, cycle] = await Promise.all([
+    const [history, workouts, queue, cycle, punchupProgress] = await Promise.all([
       this.domain.getHistory(userId, { from, to: today }) as Promise<HistoryLike>,
       this.domain.listWorkouts(userId),
       optional(this.domain.getQueue(userId, now)),
       optional(this.domain.getCurrentCycle(userId, today)),
+      this.domain.getPunchupProgressIfStarted(userId),
     ]);
+    const punchupHistory = punchupProgress
+      ? await optional(this.domain.getPunchupHistory(userId, { from, to: today }))
+      : null;
 
     const todaySession = history.sessions.find((s) => s.day === today);
     const workoutId =
@@ -382,6 +389,12 @@ export class AiService {
         done,
         currentExercise: input.exerciseName ?? null,
       }),
+      punchup: punchupProgress
+        ? punchupSummary(
+            punchupProgress as unknown as PunchupProgressLike,
+            punchupHistory as unknown as PunchupHistoryLike | null,
+          )
+        : undefined,
     });
   }
 

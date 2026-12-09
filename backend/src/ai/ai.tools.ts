@@ -15,6 +15,10 @@ export const COACH_READ_TOOLS = [
   'get_progress',
   'list_exercises',
   'get_suggestion',
+  'get_punchup_progress',
+  'get_punchup_history',
+  'list_punchup_sessions',
+  'get_punchup_session',
 ] as const;
 export const PROPOSE_REPLACE = 'propose_replace_exercise';
 
@@ -87,6 +91,13 @@ export function toolLabel(name: string, args: Record<string, unknown> = {}): str
       return 'leu o plano';
     case 'get_suggestion':
       return 'leu a sugestão de carga';
+    case 'get_punchup_progress':
+      return 'leu seu progresso no PunchUp';
+    case 'get_punchup_history':
+      return 'leu suas sessões do PunchUp';
+    case 'list_punchup_sessions':
+    case 'get_punchup_session':
+      return 'leu as sessões do PunchUp';
     case PROPOSE_REPLACE:
       return 'propôs uma troca';
     default:

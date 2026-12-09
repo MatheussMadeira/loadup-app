@@ -268,7 +268,7 @@ describe('Fase 3: MCP (e2e)', () => {
     });
 
     it('toda ferramenta tem schema de objeto e anotações coerentes', () => {
-      expect(MCP_TOOLS).toHaveLength(22);
+      expect(MCP_TOOLS).toHaveLength(35); // 22 do Loadup + 13 do PunchUp (fase P)
       for (const tool of MCP_TOOLS) {
         expect(tool.inputSchema).toMatchObject({ type: 'object' });
         expect(tool.annotations.readOnlyHint && tool.annotations.destructiveHint).toBe(false);
