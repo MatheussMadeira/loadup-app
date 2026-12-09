@@ -75,6 +75,18 @@ export interface ExecutionStep {
 }
 
 /**
+ * Próxima etapa depois de `from`, pulando os exercícios marcados como
+ * pulados (num circuito o exercício pulado some das voltas seguintes).
+ * -1 = acabou o treino.
+ */
+export function nextStepIndex(steps: ExecutionStep[], from: number, skipped: ReadonlySet<number>): number {
+  for (let i = from + 1; i < steps.length; i += 1) {
+    if (!skipped.has(steps[i].exerciseIndex)) return i;
+  }
+  return -1;
+}
+
+/**
  * Ordem de execução: exercício por exercício, série por série; num circuito
  * (exercícios seguidos com o mesmo groupId), volta por volta, passando por
  * todos os exercícios do grupo em cada volta. Espera as séries já expandidas.

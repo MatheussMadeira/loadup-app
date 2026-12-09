@@ -4,7 +4,7 @@ import { isWorkSet } from "@/lib/seriesTypes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Edit3, LogOut, MinusCircle, Pause, SkipForward } from "lucide-react";
+import { CheckCircle2, ChevronsRight, Edit3, LogOut, MinusCircle, Pause, SkipForward } from "lucide-react";
 
 import { toast } from "sonner";
 
@@ -12,7 +12,7 @@ import { COMPLETE_REJECTED_TOAST_ID } from "@/hooks/useOfflineSync";
 import { bestEffort } from "@/lib/bestEffort";
 import { chartLastWeight } from "@/lib/chartLastWeight";
 import { isLocalSessionId } from "@/lib/localSession";
-import { executionOrder } from "@/lib/program";
+import { executionOrder, nextStepIndex } from "@/lib/program";
 import { SessionHasRejectedRecordsError } from "@/lib/recordQueue";
 import { notificationService } from "@/services/notificationService";
 import { programService } from "@/services/programService";
@@ -72,6 +72,8 @@ import SessionEditDrawer from "../SessionEditDrawer";
 
 import {
   StyledBottomBar,
+  StyledSkipButton,
+  StyledSkipRow,
   StyledDoneBanner,
   StyledExerciseBlock,
   StyledExerciseTitleRow,
@@ -141,6 +143,8 @@ export default function SessionView({
   // Cobre a janela entre "concluir serie" e a tela de descanso ficar pronta:
   // gravar o registro e resolver o peso sugerido sao duas idas a rede.
   const [isAdvancing, setIsAdvancing] = useState(false);
+  /** Exercícios pulados inteiros nesta sessão (índices na lista do treino). */
+  const skippedExercisesRef = useRef<Set<number>>(new Set());
   const [isNextPreviewLoading, setIsNextPreviewLoading] = useState(false);
   const [nextExercisePreview, setNextExercisePreview] =
     useState<NextExercisePreview | null>(null);
@@ -511,7 +515,8 @@ export default function SessionView({
 
       setResolvedNextWeight(null);
 
-      const nextStep = steps[stepIndex + 1];
+      const nextIndex = nextStepIndex(steps, stepIndex, skippedExercisesRef.current);
+      const nextStep = nextIndex === -1 ? undefined : steps[nextIndex];
       if (!nextStep) {
         handleConclude();
         return;
@@ -588,7 +593,7 @@ export default function SessionView({
 
         // Avanca so no fim: com descanso, isso acontece escondido atras do
         // overlay; sem descanso, e a transicao direta pra proxima serie.
-        setStepIndex((prev) => prev + 1);
+        setStepIndex(nextIndex);
       }
     },
     [
@@ -677,6 +682,34 @@ export default function SessionView({
     } finally {
       setIsAdvancing(false);
     }
+  };
+
+  /**
+   * Pula o exercício inteiro: as séries que faltam (e as voltas seguintes, no
+   * circuito) saem da ordem, sem descanso. Dá para desfazer pelo aviso.
+   */
+  const handleExerciseSkip = () => {
+    if (isAdvancing || !currentExercise) return;
+    const exerciseIndex = currentExerciseIndex;
+    const fromStep = stepIndex;
+    skippedExercisesRef.current.add(exerciseIndex);
+    const nextIndex = nextStepIndex(steps, stepIndex, skippedExercisesRef.current);
+    if (nextIndex === -1) {
+      handleConclude();
+      return;
+    }
+    setResolvedNextWeight(null);
+    setStepIndex(nextIndex);
+    toast(`${currentExercise.name} pulado`, {
+      id: "exercise-skipped",
+      action: {
+        label: "Desfazer",
+        onClick: () => {
+          skippedExercisesRef.current.delete(exerciseIndex);
+          setStepIndex(fromStep);
+        },
+      },
+    });
   };
 
   const titleLabel = (program?.title ?? DAY_FULL[dayOfWeek]).toUpperCase();
@@ -787,6 +820,17 @@ export default function SessionView({
           allowBodyweight={!!program}
           weekRirTarget={weekRirTarget}
         />
+
+        <StyledSkipRow>
+          <StyledSkipButton type="button" onClick={() => void handleSeriesSkip()} disabled={actionsDisabled}>
+            <SkipForward size={16} aria-hidden="true" />
+            Pular série
+          </StyledSkipButton>
+          <StyledSkipButton type="button" onClick={handleExerciseSkip} disabled={actionsDisabled}>
+            <ChevronsRight size={16} aria-hidden="true" />
+            Pular exercício
+          </StyledSkipButton>
+        </StyledSkipRow>
       </>
     );
   };
@@ -810,6 +854,11 @@ export default function SessionView({
             ? ` · ${currentExerciseIndex + 1}/${exercises.length}`
             : ` · ${strings.workout.progressCounter(loggedCount, totalSeries)}`}
         </StyledHeaderTitle>
+        {!isReadOnly && sessionData && (
+          <IconButton aria-label="Editar séries registradas" onClick={() => setShowEditDrawer(true)}>
+            <Edit3 size={18} aria-hidden="true" />
+          </IconButton>
+        )}
         <SyncStatus />
       </StyledHeaderRow>
       {!isReadOnly && exercises.length > 0 && (
@@ -885,6 +934,16 @@ export default function SessionView({
                   onSelect: () => {
                     setShowMenu(false);
                     void handleSeriesSkip();
+                  },
+                },
+                {
+                  label: "Pular este exercício",
+                  description: currentExercise ? `As séries que faltam de ${currentExercise.name}` : undefined,
+                  icon: <ChevronsRight size={20} />,
+                  disabled: actionsDisabled,
+                  onSelect: () => {
+                    setShowMenu(false);
+                    handleExerciseSkip();
                   },
                 },
                 {

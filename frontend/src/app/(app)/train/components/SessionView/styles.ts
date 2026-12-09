@@ -156,3 +156,38 @@ export const StyledDoneBanner = styled.div<{ $skipped: boolean }>`
     font-size: 13px;
   }
 `;
+
+/** Pular série / pular exercício: sempre à vista, abaixo das entradas. */
+export const StyledSkipRow = styled.div`
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+`;
+
+export const StyledSkipButton = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--lu-radius-md, 12px);
+  border: 1px solid var(--lu-line);
+  background: transparent;
+  color: var(--lu-text-2);
+  font-family: var(--lu-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--lu-brand);
+    outline-offset: 2px;
+  }
+`;
