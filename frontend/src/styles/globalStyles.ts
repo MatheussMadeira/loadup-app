@@ -65,6 +65,13 @@ export const GlobalStyles = createGlobalStyle`
     --fab-bottom: calc(var(--bottom-nav-height) + var(--floating-gap));
   }
 
+  /* Celular e PWA: a barra fica colada no fim (6 + 56 px + safe-area). */
+  @media (pointer: coarse) {
+    :root {
+      --bottom-nav-content-height: 70px;
+    }
+  }
+
   /* ── App shell ──────────────────────────────────────────────────────────
      O documento nunca rola: quem rola e o container interno (#app-scroll).
      No iOS (Safari/PWA standalone) o scroll do documento e o que provoca o

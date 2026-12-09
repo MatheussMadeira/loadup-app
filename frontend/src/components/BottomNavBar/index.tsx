@@ -50,8 +50,10 @@ function TabIcon({ href }: { href: string }) {
 }
 
 /**
- * Barra de vidro flutuante (SPEC): 24 px do fundo, 16 px das laterais,
- * 68 px de altura. Some no modo treino.
+ * Barra de navegação. No desktop: pílula de vidro flutuante (SPEC: 24 px do
+ * fundo, 16 px das laterais, 68 px). No celular (toque) e no PWA: base
+ * colada ao fim da tela, largura inteira, com o espaço da barrinha do
+ * iPhone (safe-area) por dentro. Some no modo treino.
  */
 export default function BottomNavBar() {
   const pathname = usePathname();
@@ -89,6 +91,22 @@ const StyledNav = styled.nav`
   padding: 0 6px;
   z-index: 100;
   transform: translateZ(0);
+
+  /* Celular e PWA: colada no fim da tela. "&&" vence o "border" do .lu-glass. */
+  @media (pointer: coarse) {
+    && {
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-width: none;
+      height: auto;
+      padding: 6px 8px max(var(--safe-bottom), 8px);
+      border-radius: 24px 24px 0 0;
+      border-bottom-width: 0;
+      border-left-width: 0;
+      border-right-width: 0;
+    }
+  }
 `;
 
 const StyledIndicator = styled(motion.span)`
@@ -111,10 +129,22 @@ const StyledTab = styled(Link)<{ $active: boolean }>`
   justify-content: center;
   gap: 3px;
   text-decoration: none;
-  color: ${({ $active }) => ($active ? "var(--lu-brand-text)" : "var(--lu-text-2)")};
+  min-width: 0;
+  color: ${({ $active }) => ($active ? "var(--lu-brand-text)" : "var(--lu-text-nav)")};
   font-family: var(--lu-font-body);
-  font-size: var(--lu-text-nav, 11px);
+  /* Tamanho fixo: o texto cabe na pílula do indicador ("Progresso" é o mais longo). */
+  font-size: 11px;
+  line-height: 1;
   font-weight: 600;
+  letter-spacing: 0.01em;
+
+  span {
+    max-width: 100%;
+    padding: 0 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   transition: color var(--lu-dur-tap) var(--lu-ease);
   -webkit-tap-highlight-color: transparent;
 
