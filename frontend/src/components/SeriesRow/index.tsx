@@ -3,6 +3,7 @@
 import styled from "styled-components";
 
 import { strings } from "@/constants/strings";
+import { seriesGoalLabel } from "@/lib/program";
 import { Series } from "@/types";
 
 interface SeriesRowProps {
@@ -18,9 +19,7 @@ export default function SeriesRow({ series, index }: SeriesRowProps) {
       <StyledIndex>{index + 1}</StyledIndex>
       <StyledTypeBadge $type={series.type}>{typeLabel}</StyledTypeBadge>
       <StyledReps>
-        {series.repsMin === series.repsMax
-          ? `${series.repsMin} reps`
-          : `${series.repsMin}–${series.repsMax} reps`}
+        {seriesGoalLabel(series)}
       </StyledReps>
     </StyledRow>
   );
