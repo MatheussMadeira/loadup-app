@@ -7,12 +7,32 @@ import type { BlockItem, RoundTemplate, SessionBlock } from './types';
  * item só. Sai quando todo app estiver na P4.
  */
 
+/** Conteúdo v2: o round substituído (replaces) só interessa ao app antigo. */
+export function withoutReplaced(blocks: SessionBlock[]): SessionBlock[] {
+  return blocks.map((block) =>
+    block.rounds?.some((r) => r.replaces)
+      ? {
+          ...block,
+          rounds: block.rounds.map((r) => {
+            const copy = { ...r };
+            delete copy.replaces;
+            return copy;
+          }),
+        }
+      : block,
+  );
+}
+
 /** Itens da mobilidade e dos alongamentos (P4) viram um item só, com a soma do tempo. */
 export function legacyBlocks(
   blocks: SessionBlock[],
   seconds: (item: BlockItem) => number,
 ): SessionBlock[] {
   return blocks.map((block) => {
+    // Rounds do treinador (P5): o app antigo recebe o round que eles substituíram.
+    if (block.rounds) {
+      return { ...block, rounds: block.rounds.map((r) => (r.replaces ? r.replaces : r)) };
+    }
     if (!block.items || (block.kind !== 'warmup' && block.kind !== 'cooldown')) return block;
     const items: BlockItem[] = [];
     // Grupo aberto (mobilidade ou alongamento) e o tempo somado até aqui.

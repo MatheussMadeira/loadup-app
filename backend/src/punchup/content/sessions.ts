@@ -1008,8 +1008,158 @@ const ADVANCED: PunchupSessionContent[] = [
   },
 ];
 
-export const PUNCHUP_SESSIONS: PunchupSessionContent[] = [
-  ...BEGINNER,
-  ...INTERMEDIATE,
-  ...ADVANCED,
-];
+// ─────────── Rounds do treinador (P5) ───────────
+
+const COACH_ROUNDS = {
+  trunk: (rest: 60 | 45): RoundSpec => ({
+    title: 'Potência de tronco',
+    cues: 'A potência vem do quadril. 1:00 só girando o tronco, 1:00 só a mão da frente, 1:00 só a de trás.',
+    templateId: rest === 60 ? 'r3-trunk' : 'r3-trunk-45',
+  }),
+  weighted: (rest: 60 | 45): RoundSpec => ({
+    title: 'Sombra com peso',
+    cues: 'Halter leve (0,5 a 2 kg), golpes curtos e separados. Sem estalar o cotovelo, guarda sempre alta.',
+    templateId: rest === 60 ? 'r3-weighted' : 'r3-weighted-45',
+  }),
+};
+
+/**
+ * Onde entram os rounds do treinador: no máximo um de cada por sessão, no
+ * lugar de um round de shadow de mesma duração e mesmo descanso (tempo total,
+ * tempo de trabalho e XP não mudam). O round de antes fica em `replaces` para
+ * o app antigo (conteúdo v1).
+ */
+export const COACH_ROUND_SWAPS: Array<{ slug: string; index: number; kind: 'trunk' | 'weighted' }> =
+  [
+    { slug: 'int-3', index: 0, kind: 'trunk' },
+    { slug: 'int-4', index: 5, kind: 'weighted' },
+    { slug: 'int-6', index: 0, kind: 'trunk' },
+    { slug: 'int-7', index: 6, kind: 'weighted' },
+    { slug: 'adv-2', index: 0, kind: 'trunk' },
+    { slug: 'adv-3', index: 5, kind: 'weighted' },
+    { slug: 'adv-5', index: 0, kind: 'trunk' },
+    { slug: 'adv-6', index: 6, kind: 'weighted' },
+  ];
+
+const REST_OF: Record<string, 60 | 45> = {
+  'r3-combo': 60,
+  'r3-pressure': 60,
+  'r3-3bursts': 60,
+  'r3-combo-45': 45,
+  'r3-pressure-45': 45,
+  'r3-3bursts-45': 45,
+};
+
+function applyCoachRounds(sessions: PunchupSessionContent[]): PunchupSessionContent[] {
+  return sessions.map((session) => {
+    const swaps = COACH_ROUND_SWAPS.filter((w) => w.slug === session.slug);
+    if (!swaps.length) return session;
+    return {
+      ...session,
+      blocks: session.blocks.map((block) => {
+        if (block.kind !== 'shadow' || !block.rounds) return block;
+        const rounds = block.rounds.map((round, i) => {
+          const swap = swaps.find((w) => w.index === i);
+          if (!swap) return round;
+          const rest = REST_OF[round.templateId];
+          if (!rest) throw new Error(`Round do treinador sem par de descanso: ${round.templateId}`);
+          return { ...COACH_ROUNDS[swap.kind](rest), replaces: round };
+        });
+        return { ...block, rounds };
+      }),
+    };
+  });
+}
+
+// ─────────── Temas dos rounds (P5) ───────────
+
+/**
+ * Tema de cada round de shadow pelo título (e, nos títulos genéricos, pelos
+ * combos). O tema dá peso 3 aos combos da biblioteca com as mesmas etiquetas.
+ * O treinador troca pelo MCP (themeId no round).
+ */
+export const ROUND_THEME_BY_TITLE: Record<string, string> = {
+  // Iniciante
+  'beginner|Base e footwork': 'th-beg-angle',
+  'beginner|Jab parado': 'th-beg-jab',
+  'beginner|Jab andando': 'th-beg-jab',
+  'beginner|Jab e footwork': 'th-beg-jab',
+  'beginner|Livre leve': 'th-beg-jab',
+  'beginner|Livre': 'th-beg-12',
+  'beginner|1-2 parado': 'th-beg-12',
+  'beginner|Jab e direto': 'th-beg-12',
+  'beginner|Revisão 1-2-3': 'th-beg-12',
+  'beginner|Último round': 'th-beg-12',
+  'beginner|1-2 e sair': 'th-beg-angle',
+  'beginner|1-2 e ângulo': 'th-beg-angle',
+  'beginner|Passo lateral': 'th-beg-angle',
+  'beginner|Cruzado': 'th-beg-hook',
+  'beginner|1-2-3': 'th-beg-hook',
+  'beginner|1-2-3-2': 'th-beg-hook',
+  'beginner|Combinações': 'th-beg-hook',
+  'beginner|Final': 'th-beg-hook',
+  'beginner|Corpo e cabeça': 'th-beg-body',
+  'beginner|Bloqueio': 'th-beg-def',
+  'beginner|Slip': 'th-beg-def',
+  'beginner|Slip e contra': 'th-beg-def',
+  'beginner|Roll': 'th-beg-def',
+  'beginner|Defesa e contra': 'th-beg-def',
+  'beginner|Livre com defesa': 'th-beg-def',
+  'beginner|Uppercut': 'th-beg-upper',
+  'beginner|Curta distância': 'th-beg-upper',
+  'beginner|Do longe ao perto': 'th-beg-upper',
+  // Intermediário
+  'intermediate|Jab e footwork': 'th-int-jab',
+  'intermediate|Ritmo no jab': 'th-int-jab',
+  'intermediate|Ritmo': 'th-int-jab',
+  'intermediate|1-2 + ângulo': 'th-int-angle',
+  'intermediate|1-2 + pivô': 'th-int-angle',
+  'intermediate|Passo lateral e golpe': 'th-int-angle',
+  'intermediate|Combinações com ângulo': 'th-int-angle',
+  'intermediate|Defesa e saída': 'th-int-angle',
+  'intermediate|Corpo e cabeça': 'th-int-body',
+  'intermediate|Ataque ao corpo': 'th-int-body',
+  'intermediate|Mudança de nível': 'th-int-body',
+  'intermediate|Defesa e contra': 'th-int-def',
+  'intermediate|Defesa e contra no corpo': 'th-int-def',
+  'intermediate|Slip e contra': 'th-int-def',
+  'intermediate|Roll e contra': 'th-int-def',
+  'intermediate|Bloqueio e contra': 'th-int-def',
+  'intermediate|Contra em ângulo': 'th-int-def',
+  'intermediate|Contra-ataque': 'th-int-def',
+  'intermediate|Combinações': 'th-int-volume',
+  'intermediate|Combinações longas': 'th-int-volume',
+  'intermediate|Pressão': 'th-int-pressure',
+  // Avançado
+  'advanced|Jab e pressão de pernas': 'th-adv-angle',
+  'advanced|Ângulos': 'th-adv-angle',
+  'advanced|Corpo e cabeça': 'th-adv-levels',
+  'advanced|Contra-ataque': 'th-adv-counter',
+  'advanced|Combinações longas': 'th-adv-volume',
+  'advanced|Round de campeonato': 'th-adv-volume',
+  'advanced|Curta distância': 'th-adv-inside',
+  'advanced|Ritmo e fintas': 'th-adv-rhythm',
+  'advanced|Pressão': 'th-adv-pressure',
+  'advanced|Sprint 30 × 6': 'th-adv-pressure',
+};
+
+function applyThemes(sessions: PunchupSessionContent[]): PunchupSessionContent[] {
+  return sessions.map((session) => ({
+    ...session,
+    blocks: session.blocks.map((block) =>
+      block.kind !== 'shadow' || !block.rounds
+        ? block
+        : {
+            ...block,
+            rounds: block.rounds.map((round) => {
+              const themeId = ROUND_THEME_BY_TITLE[`${session.level}|${round.title}`];
+              return themeId && !round.themeId ? { ...round, themeId } : round;
+            }),
+          },
+    ),
+  }));
+}
+
+export const PUNCHUP_SESSIONS: PunchupSessionContent[] = applyCoachRounds(
+  applyThemes([...BEGINNER, ...INTERMEDIATE, ...ADVANCED]),
+);

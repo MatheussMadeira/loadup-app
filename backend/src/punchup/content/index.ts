@@ -1,10 +1,10 @@
 export * from './types';
 export { ROUND_TEMPLATES } from './round-templates';
 export { GLOSSARY } from './glossary';
-export { PUNCHUP_SESSIONS } from './sessions';
+export { COACH_ROUND_SWAPS, PUNCHUP_SESSIONS, ROUND_THEME_BY_TITLE } from './sessions';
 export { ACHIEVEMENTS } from './achievements';
 export * from './duration';
 export * from './progression';
 export * from './library';
 export { MOBILITY_GLOSSARY, mobilityItems, stretchItems } from './mobility';
-export { LEGACY_ROUND_TEMPLATES, legacyBlocks } from './legacy';
+export { LEGACY_ROUND_TEMPLATES, legacyBlocks, withoutReplaced } from './legacy';

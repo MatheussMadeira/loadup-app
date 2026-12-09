@@ -80,6 +80,8 @@ describe('PunchUp: biblioteca (P4)', () => {
     for (const id of shadowIds) {
       const t = ROUND_TEMPLATES.find((x) => x.id === id)!;
       expect(templateErrors(t)).toEqual([]);
+      // Os rounds do treinador (P5) seguem o desenho dele: minutos inteiros ou um bloco só.
+      if (t.source === 'treinador') continue;
       for (const seg of t.segments) expect(seg.durationSec).toBeLessThanOrEqual(45);
       t.segments.forEach((seg, i) => {
         if (i > 0) expect(seg.type).not.toBe(t.segments[i - 1].type);

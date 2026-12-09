@@ -1,4 +1,71 @@
-import type { RoundTemplate } from './types';
+import type { RoundSegment, RoundTemplate } from './types';
+
+/** Potência de tronco: um minuto por instrução, sem chamadas de combo. */
+const TRUNK_SEGMENTS: RoundSegment[] = [
+  {
+    type: 'instruction',
+    durationSec: 60,
+    intensity: 2,
+    text: 'Mãos para trás, gira o tronco',
+    detail: 'A potência do golpe vem do quadril: gire quadril e ombros juntos, pés firmes no chão.',
+    speech: 'mãos para trás, gira o tronco',
+  },
+  {
+    type: 'lead',
+    durationSec: 60,
+    intensity: 2,
+    text: 'Só a mão da frente',
+    detail: 'Golpes livres com a mão da frente: jab, cruzado e uppercut, na cabeça e no corpo.',
+    speech: 'só a mão da frente',
+  },
+  {
+    type: 'rear',
+    durationSec: 60,
+    intensity: 2,
+    text: 'Só a mão de trás',
+    detail: 'Golpes livres com a mão de trás, girando o quadril e o pé de trás em cada golpe.',
+    speech: 'só a mão de trás',
+  },
+];
+
+/** Sombra com peso: golpes curtos e separados, 1 ou 2 ações, sem explosão. */
+const WEIGHTED_SEGMENTS: RoundSegment[] = [
+  {
+    type: 'combo',
+    durationSec: 180,
+    intensity: 2,
+    maxActions: 2,
+    cadence: { minSec: 4, maxSec: 5 },
+    reminder: { speech: 'guarda alta', everySec: 20 },
+    equipment: 'dumbbell',
+    text: 'Halter leve: 0,5 a 2 kg',
+    withoutText: 'Sem halter: os mesmos golpes, sem peso',
+    detail:
+      'Não estale o cotovelo no fim do golpe. Guarda sempre alta: é o ombro que treina resistência.',
+  },
+];
+
+function coachTemplates(rest: number, suffix: string): RoundTemplate[] {
+  const restLabel = rest === 60 ? '1:00' : '0:45';
+  return [
+    {
+      id: `r3-trunk${suffix}`,
+      name: `Potência de tronco · ${restLabel}`,
+      note: 'Do treinador: 1:00 só girando o tronco, 1:00 só a mão da frente, 1:00 só a de trás.',
+      segments: TRUNK_SEGMENTS,
+      restBetweenRoundsSec: rest,
+      source: 'treinador',
+    },
+    {
+      id: `r3-weighted${suffix}`,
+      name: `Sombra com peso · ${restLabel}`,
+      note: 'Do treinador: halter leve (sem halter, sem peso), golpes curtos, guarda alta.',
+      segments: WEIGHTED_SEGMENTS,
+      restBetweenRoundsSec: rest,
+      source: 'treinador',
+    },
+  ];
+}
 
 /**
  * Modelos de round. Os quatro "prontos" do editor (2:30 + 0:30, 30 s × 6,
@@ -206,6 +273,9 @@ export const ROUND_TEMPLATES: RoundTemplate[] = [
     ],
     restBetweenRoundsSec: 45,
   },
+  // ── Do treinador (P5): no máximo um de cada por sessão, no Intermediário e no Avançado ──
+  ...coachTemplates(60, ''),
+  ...coachTemplates(45, '-45'),
   {
     id: 'sprint-30x6',
     name: '30 s × 6',
