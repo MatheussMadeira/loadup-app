@@ -6,8 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 
 import BottomNavBar from "@/components/BottomNavBar";
-import RestTimerWidget from "@/components/RestTimerWidget";
-import WorkoutTimerWidget from "@/components/WorkoutTimerWidget";
+import WorkoutFloatingButton from "@/components/WorkoutFloatingButton";
 import { RestAlertsProvider } from "@/app/(app)/train/context/RestAlertsContext";
 import { RestTimerProvider } from "@/context/RestTimerContext";
 import { OfflineSyncProvider, useOfflineSyncState } from "@/context/OfflineSyncContext";
@@ -80,8 +79,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             {children}
           </StyledContent>
           <OfflineSyncBadge hidden={pathname.startsWith("/train")} />
-          <RestTimerWidget />
-          <WorkoutTimerWidget />
+          <WorkoutFloatingButton />
           <BottomNavBar />
           <Toaster
             position="top-center"
