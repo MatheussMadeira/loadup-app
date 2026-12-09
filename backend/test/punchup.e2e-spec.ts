@@ -134,6 +134,41 @@ describe('PunchUp (e2e)', () => {
     expect(bad.body.message).toBeTruthy();
   });
 
+  it('trilha: com round pulado conta como feita se fez 75% dos rounds e não encerrou antes', async () => {
+    const user = await registerUser(ctx);
+    const roundsOf = (slug: string) =>
+      PUNCHUP_SESSIONS.find((s) => s.slug === slug)!
+        .blocks.map((b, blockIndex) => ({ b, blockIndex }))
+        .filter(({ b }) => b.kind === 'rope' || b.kind === 'shadow')
+        .flatMap(({ b, blockIndex }) => b.rounds!.map((_, round) => ({ blockIndex, kind: b.kind, round })));
+    const next = async () => (await http().get('/punchup/progress').set(bearer(user.token)).expect(200)).body.next.slug;
+
+    // beg-1: pula 25% (arredondado para baixo) → conta.
+    const r1 = roundsOf('beg-1');
+    const ok = await complete(user, 'beg-1', { completedAll: false, endedEarly: false, skippedRounds: r1.slice(0, Math.floor(r1.length * 0.25)) }).expect(201);
+    expect(ok.body.session.trackDone).toBe(true);
+    expect(ok.body.session.feedback.completedAll).toBe(false);
+    expect(await next()).toBe('beg-2');
+
+    // beg-2: pula mais de 25% → não conta, mas o XP entra com a base cheia.
+    const r2 = roundsOf('beg-2');
+    const many = r2.slice(0, Math.floor(r2.length * 0.25) + 1);
+    const low = await complete(user, 'beg-2', { workSec: 600, completedAll: false, endedEarly: false, skippedRounds: many }).expect(201);
+    expect(low.body.session.trackDone).toBe(false);
+    expect(low.body.xp.total).toBe(sessionXp({ level: 'beginner', workSec: 600, completedAll: true, short: false }));
+    expect(await next()).toBe('beg-2');
+
+    // Um round pulado, mas encerrou antes do fim → não conta.
+    const early = await complete(user, 'beg-2', { completedAll: false, endedEarly: true, skippedRounds: r2.slice(0, 1) }).expect(201);
+    expect(early.body.session.trackDone).toBe(false);
+    expect(await next()).toBe('beg-2');
+
+    // App antigo (sem os campos novos): vale o "completei todos", como antes.
+    const old = await complete(user, 'beg-2').expect(201);
+    expect(old.body.session.trackDone).toBe(true);
+    expect(await next()).toBe('beg-3');
+  });
+
   it('conclusão offline sem o início chegar; data até 3 dias atrás', async () => {
     const user = await registerUser(ctx);
     const old = saoPauloDayKey(new Date(Date.now() - 5 * 86_400_000));

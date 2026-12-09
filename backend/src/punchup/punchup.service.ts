@@ -30,6 +30,7 @@ import {
   PARTIAL_BASE_FACTOR,
   TEST_PASSED_BONUS_XP,
   testPassed as testPassedRule,
+  trackDone as trackDoneRule,
   testUnlocked,
   XP_PER_WORK_MINUTE,
   DEFAULT_WEEKLY_BOXING_TARGET,
@@ -57,6 +58,7 @@ import {
   gymDayXp,
   isHeavyLegWorkout,
   isYoutubeUrl,
+  countsOnTrack,
   levelStateOf,
   lookupFor,
   mergeGlossary,
@@ -782,7 +784,7 @@ export class PunchupService {
         message: `Sessão ${choice.slug} não existe`,
       });
     const blocks = resolveBlocks(content, { short: choice.short, equipment: choice.equipment });
-    return { content, est: estimateBlocks(blocks, c.lookup) };
+    return { content, blocks, est: estimateBlocks(blocks, c.lookup) };
   }
 
   private async newSessionDoc(userId: string, clientId: string, choice: SessionChoice, now: Date) {
@@ -880,11 +882,18 @@ export class PunchupService {
     // Fator 0,5 só para quem encerra antes do fim. App antigo (sem endedEarly): "não completei" vale como antes.
     const partial =
       stoppedForPain || input.endedEarly === true || (!input.completedAll && skipped.length === 0);
-    const { est } = await this.plan(userId, {
+    const { est, blocks } = await this.plan(userId, {
       slug: session.slug,
       short: session.short,
       equipment: session.equipment,
     });
+    const plannedRounds = blocks
+      .filter((b) => b.kind === 'rope' || b.kind === 'shadow')
+      .reduce((n, b) => n + (b.rounds?.length ?? 0), 0);
+    // A prova não entra na trilha: pulou, reprovou (completedAll falso).
+    const onTrack =
+      !session.isTest &&
+      trackDoneRule({ completedAll, partial, skippedRounds: skipped.length, plannedRounds });
     const workSec = Math.min(input.workSec, Math.round(est.workSec * WORK_SLACK));
     const shadowRoundsDone = Math.min(input.shadowRoundsDone, session.shadowRoundsPlanned);
 
@@ -929,6 +938,7 @@ export class PunchupService {
       ...(r.title?.trim() && { title: r.title.trim() }),
     }));
     session.endedEarly = input.endedEarly ?? null;
+    session.trackDone = onTrack;
     session.feedback = {
       completedAll,
       breath: input.breath,
@@ -1039,6 +1049,7 @@ export class PunchupService {
           ...(r.title && { title: r.title }),
         })),
         endedEarly: s.endedEarly ?? null,
+        trackDone: s.status === 'completed' ? countsOnTrack(s) : false,
         feedback: s.feedback,
         pain: s.pain,
         xp: s.xp?.total ?? 0,
@@ -1088,7 +1099,9 @@ export class PunchupService {
     const [sessions, gymDays] = await Promise.all([
       this.sessionModel
         .find({ userId: toObjectId(userId), status: 'completed', date: { $gte: since } })
-        .select('slug level isTest short completedAt date shadowRoundsDone xp feedback testPassed')
+        .select(
+          'slug level isTest short completedAt date shadowRoundsDone xp feedback testPassed trackDone',
+        )
         .lean()
         .exec(),
       this.activityModel
@@ -1157,7 +1170,7 @@ export class PunchupService {
     for (const s of sessions) {
       const cur = bySlug.get(s.slug) ?? { count: 0, completedAll: false, lastAt: null };
       cur.count += 1;
-      cur.completedAll ||= !!s.feedback?.completedAll && !s.isTest;
+      cur.completedAll ||= countsOnTrack(s);
       if (!cur.lastAt || s.completedAt > cur.lastAt) cur.lastAt = s.completedAt;
       bySlug.set(s.slug, cur);
     }

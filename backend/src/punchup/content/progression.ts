@@ -126,6 +126,30 @@ export function testUnlocked(state: LevelState): { unlocked: boolean; missing: s
   return { unlocked: missing.length === 0, missing };
 }
 
+/** Fração mínima de rounds (corda + shadow) feitos para a sessão com round pulado contar como feita na trilha. */
+export const TRACK_DONE_MIN_ROUNDS = 0.75;
+
+export interface TrackDoneInput {
+  /** "Completei todos" já valendo (sem dor que parou e sem round pulado). */
+  completedAll: boolean;
+  /** Encerrou antes do fim (ou parou por dor): nunca conta. */
+  partial: boolean;
+  skippedRounds: number;
+  plannedRounds: number;
+}
+
+/**
+ * Sessão feita na trilha: completa, ou com rounds pulados mas pelo menos 75%
+ * dos rounds de corda + shadow feitos, sem encerrar antes. O XP entra de todo jeito.
+ */
+export function trackDone(r: TrackDoneInput): boolean {
+  if (r.partial) return false;
+  if (r.completedAll) return true;
+  if (r.skippedRounds <= 0 || r.plannedRounds <= 0) return false;
+  const done = Math.max(0, r.plannedRounds - r.skippedRounds);
+  return done / r.plannedRounds >= TRACK_DONE_MIN_ROUNDS - 1e-9;
+}
+
 export interface TestResult {
   completedAll: boolean;
   pain: boolean;

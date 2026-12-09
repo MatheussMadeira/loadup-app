@@ -276,6 +276,10 @@ export class PunchupSession {
   @Prop({ type: [PunchupSkippedRoundSchema], default: [] })
   skippedRounds: PunchupSkippedRound[];
 
+  /** Conta como feita na trilha (null: sessão antiga, vale o "completei todos"). */
+  @Prop({ type: Boolean, default: null })
+  trackDone: boolean | null;
+
   /** Encerrou antes do fim (null: app antigo, não informado). */
   @Prop({ type: Boolean, default: null })
   endedEarly: boolean | null;
