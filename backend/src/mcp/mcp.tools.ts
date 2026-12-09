@@ -516,7 +516,7 @@ const PUNCHUP_TOOLS: McpTool[] = [
   {
     name: 'get_punchup_history',
     description:
-      'Sessões do PunchUp feitas num intervalo (padrão: últimos 30 dias, máximo 366): versão, rounds, tempo de trabalho, feedback (completou, fôlego, técnica, esforço, nota), dor, XP; e os dias de boxe (academia com detalhes, PunchUp).',
+      'Sessões do PunchUp feitas num intervalo (padrão: últimos 30 dias, máximo 366): versão, rounds, rounds pulados (corda/shadow e número), se encerrou antes do fim, tempo de trabalho, feedback (completou, fôlego, técnica, esforço, nota), dor, XP; e os dias de boxe (academia com detalhes, PunchUp).',
     inputSchema: object({
       from: day('Início (YYYY-MM-DD, SP).'),
       to: day('Fim (YYYY-MM-DD); padrão hoje.'),

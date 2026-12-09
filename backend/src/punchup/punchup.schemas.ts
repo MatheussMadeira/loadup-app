@@ -177,6 +177,24 @@ export class PunchupPain {
 }
 export const PunchupPainSchema = SchemaFactory.createForClass(PunchupPain);
 
+/** Round pulado no treino. */
+@Schema({ _id: false })
+export class PunchupSkippedRound {
+  @Prop({ required: true, min: 0 })
+  blockIndex: number;
+
+  @Prop({ required: true, enum: ['rope', 'shadow'] })
+  kind: 'rope' | 'shadow';
+
+  /** Índice do round no bloco, a partir de 0. */
+  @Prop({ required: true, min: 0 })
+  round: number;
+
+  @Prop({ trim: true, maxlength: 80 })
+  title?: string;
+}
+export const PunchupSkippedRoundSchema = SchemaFactory.createForClass(PunchupSkippedRound);
+
 @Schema({ _id: false })
 export class PunchupXp {
   @Prop({ required: true })
@@ -253,6 +271,14 @@ export class PunchupSession {
 
   @Prop({ type: PunchupPainSchema, default: null })
   pain: PunchupPain | null;
+
+  /** Rounds pulados (pular round/bloco no app). */
+  @Prop({ type: [PunchupSkippedRoundSchema], default: [] })
+  skippedRounds: PunchupSkippedRound[];
+
+  /** Encerrou antes do fim (null: app antigo, não informado). */
+  @Prop({ type: Boolean, default: null })
+  endedEarly: boolean | null;
 
   @Prop({ type: PunchupFeedbackSchema, default: null })
   feedback: PunchupFeedback | null;

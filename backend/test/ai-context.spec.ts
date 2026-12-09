@@ -77,7 +77,8 @@ describe('Coach: PunchUp no contexto (só leitura)', () => {
     const text = punchupSummary(
       { levelLabel: 'Intermediário', totalXp: 900, levelXp: 300, levelXpTarget: 1200, testUnlocked: false, week: { boxingDays: 2, target: 3 }, next: { title: 'Ângulos', slug: 'int-3' } },
       {
-        sessions: [{ day: '2026-12-08', title: 'Ataque ao corpo', status: 'completed', short: true, shadowRounds: '4/4', workMinutes: 15, feedback: { completedAll: true, breath: 6, technique: 7, effort: 8 }, pain: { outcome: 'discomfort', note: 'punho' } }],
+        sessions: [{ day: '2026-12-08', title: 'Ataque ao corpo', status: 'completed', short: true, shadowRounds: '4/4', workMinutes: 15, feedback: { completedAll: true, breath: 6, technique: 7, effort: 8 }, pain: { outcome: 'discomfort', note: 'punho' } },
+          { day: '2026-12-06', title: 'Ângulos', status: 'completed', short: false, shadowRounds: '4/6', workMinutes: 20, skippedRounds: [{ kind: 'rope', round: 4 }, { kind: 'shadow', round: 6, title: 'Potência de tronco' }], endedEarly: false, feedback: { completedAll: false, breath: 5, technique: 6, effort: 9 }, pain: null }],
         boxingDays: [{ day: '2026-12-07', sources: ['gym'], gym: { durationMin: 90 } }],
       },
     );
@@ -86,6 +87,8 @@ describe('Coach: PunchUp no contexto (só leitura)', () => {
     expect(text).toMatch(/Ataque ao corpo \(curta\)/);
     expect(text).toMatch(/DOR \(desconforto\): punho/);
     expect(text).toMatch(/2026-12-07 \(90 min\)/);
+    expect(text).toMatch(/pulou corda 4, shadow 6 \(Potência de tronco\)/);
+    expect(text).not.toMatch(/encerrou antes/);
   });
 });
 

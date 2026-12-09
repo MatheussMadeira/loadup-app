@@ -42,7 +42,10 @@ export class McpController {
 
     // Um servidor e um transporte por requisição (modo sem sessão do SDK).
     const server = createMcpServer({ domain: this.domain, userId });
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    const transport = new StreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+      enableJsonResponse: true,
+    });
     res.on('close', () => {
       void transport.close();
       void server.close();
@@ -65,7 +68,9 @@ export class McpController {
       return;
     }
     res.setHeader('Allow', 'POST');
-    res.status(405).json(rpcError(RPC_INVALID_REQUEST, 'Use POST (servidor sem sessão e sem stream)'));
+    res
+      .status(405)
+      .json(rpcError(RPC_INVALID_REQUEST, 'Use POST (servidor sem sessão e sem stream)'));
   }
 
   /** userId do token do conector; null se faltar, vencer ou for token do app. */
@@ -75,7 +80,9 @@ export class McpController {
     if (!match) return null;
     try {
       const payload = this.jwt.verify<{ sub?: string; client?: string }>(match[1].trim());
-      return payload.sub && typeof payload.client === 'string' && payload.client.startsWith('mcp:') ? payload.sub : null;
+      return payload.sub && typeof payload.client === 'string' && payload.client.startsWith('mcp:')
+        ? payload.sub
+        : null;
     } catch {
       return null;
     }
@@ -94,7 +101,9 @@ export class McpController {
     if (!origin) return true;
     const normalized = origin.replace(/\/+$/, '');
     if (CLAUDE_ORIGINS.includes(normalized)) return true;
-    return parseCorsOrigins(process.env.CORS_ORIGINS).some((o) => (typeof o === 'string' ? o === normalized : o.test(normalized)));
+    return parseCorsOrigins(process.env.CORS_ORIGINS).some((o) =>
+      typeof o === 'string' ? o === normalized : o.test(normalized),
+    );
   }
 }
 

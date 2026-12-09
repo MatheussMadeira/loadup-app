@@ -170,7 +170,8 @@ As regras estão em `backend/src/punchup/content/progression.ts`.
 | Base (sessão completa) | 80 | 100 | 120 |
 | XP típico de uma sessão completa | ~114–118 | ~172–190 | ~202–212 |
 
-- **Fator:** 1 na sessão completa, 0,6 na versão curta e 0,5 quando não completou todos os rounds (inclui parar por dor: não há punição, só ganha menos).
+- **Fator:** 1 na sessão completa, 0,6 na versão curta e 0,5 quando encerrou o treino antes do fim (inclui parar por dor: não há punição, só ganha menos).
+- **Round pulado:** no descanso dá para pular o próximo round ou ir direto ao próximo bloco; no menu de pausa, pular o round atual (com "Desfazer" por alguns segundos). Round pulado só deixa de somar o trabalho dele (2 XP/min); a sessão não cai para 0,5. Conta como "não completou todos os rounds" (a sessão não marca como feita na trilha) e, na prova, reprova (o app avisa antes). Os rounds pulados ficam registrados (corda/shadow e número) para o Coach e o treinador verem o padrão.
 - **Minutos de trabalho:** tempo nos segmentos de round (corda e shadow) e nos itens do circuito. Descansos, aquecimento e desaquecimento não contam. O motor do round mede o tempo de verdade.
 - **Prova aprovada:** +100 XP.
 
