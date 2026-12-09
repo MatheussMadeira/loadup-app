@@ -237,6 +237,31 @@ export const GLOSSARY: GlossaryEntry[] = [
     videoUrl: '',
     videoSearch: 'duck boxe abaixar esquiva técnica',
   },
+  // P5 (treinador): finta e passo atrás nos combos.
+  {
+    id: 'def-feint',
+    kind: 'defense',
+    token: 'feint',
+    name: 'Finta',
+    description:
+      'Ameaçar um golpe sem soltar (ombro, mão ou passo curto) para abrir a guarda do adversário e atacar em seguida.',
+    cues: ['Curta e rápida', 'Venda a ameaça com o ombro', 'Ataque logo depois'],
+    commonMistakes: ['Fintar parado e sem intenção', 'Abaixar a guarda na finta'],
+    videoUrl: '',
+    videoSearch: 'finta de jab boxe feint',
+  },
+  {
+    id: 'def-back',
+    kind: 'defense',
+    token: 'back',
+    name: 'Passo atrás',
+    description:
+      'Um passo curto para trás, pé de trás primeiro, na base: tira a distância e prepara a resposta.',
+    cues: ['Pé de trás sai primeiro', 'Passo curto', 'Volte golpeando'],
+    commonMistakes: ['Recuar com os pés juntos', 'Inclinar o tronco para trás'],
+    videoUrl: '',
+    videoSearch: 'passo atrás boxe footwork pull back counter',
+  },
 
   // ───────────── Exercícios: aquecimento e corda ─────────────
   {

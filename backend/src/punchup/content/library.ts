@@ -58,6 +58,7 @@ export function comboTags(combo: string): ComboTag[] {
       if (m[2]) tags.add('corpo');
     } else if (DEFENSE_TAG_TOKENS.has(token)) tags.add('defesa');
     else if (ANGLE_TOKENS.has(token)) tags.add('angulo');
+    else if (token === 'feint') tags.add('finta');
   }
   if (punches >= 4) tags.add('volume');
   return [...tags];
@@ -199,10 +200,67 @@ const ADVANCED_COMBOS = combos('advanced', [
   '1b-2-3-roll-3-2',
 ]);
 
+// ─────────── Combos do treinador (P5) ───────────
+
+/**
+ * Combos que o treinador pediu, por nível (fonte "Treinador", peso maior no
+ * sorteio). O texto de referência dele é de Portugal, onde "cruzado" é o 2:
+ * aqui vale sempre a numeração 1–6 do glossário. Os que já estavam na
+ * biblioteca ganham a fonte; os que faltavam entram no fim da lista do nível.
+ */
+const ALL: PunchupLevel[] = ['beginner', 'intermediate', 'advanced'];
+const INT_ADV: PunchupLevel[] = ['intermediate', 'advanced'];
+export const COACH_COMBOS: Array<{ combo: string; levels: PunchupLevel[]; note?: string }> = [
+  { combo: '1-2', levels: ALL, note: 'Jab e direto na cabeça.' },
+  { combo: '1b-2', levels: ALL, note: 'Jab no corpo, direto na cabeça.' },
+  { combo: '1b-2b', levels: ALL, note: 'Jab e direto no corpo.' },
+  { combo: '1-1-2', levels: ALL },
+  { combo: '1-2-3', levels: ALL },
+  { combo: '1-2-3-2', levels: INT_ADV },
+  { combo: '2-3-2', levels: INT_ADV },
+  { combo: '1-2-5-2', levels: INT_ADV },
+  { combo: '6-3', levels: INT_ADV },
+  { combo: '5-2-3', levels: ['advanced'] },
+  {
+    combo: '1-back-1-2',
+    levels: INT_ADV,
+    note: 'Jab, passo atrás para tirar a distância e volta com o 1-2.',
+  },
+  {
+    combo: 'sl-3-2-3',
+    levels: ['advanced'],
+    note: 'Esquiva para dentro do jab (SL) e responde 3-2-3.',
+  },
+  { combo: 'feint-2', levels: INT_ADV, note: 'Finta de jab e solta o direto.' },
+  { combo: 'feint-1-2', levels: ['intermediate'], note: 'Finta, depois o 1-2 de verdade.' },
+  { combo: 'feint-2-3', levels: ['advanced'], note: 'Finta e entra com direto e cruzado.' },
+  { combo: '1-feint-3-2', levels: ['advanced'], note: 'Jab, finta de direto e cruzado-direto.' },
+];
+
+function withCoach(level: PunchupLevel, own: LibraryCombo[]): LibraryCombo[] {
+  const wanted = COACH_COMBOS.filter((c) => c.levels.includes(level));
+  const out = own.map((c) => {
+    const coach = wanted.find((w) => w.combo === c.combo);
+    return coach
+      ? { ...c, source: 'treinador' as const, ...(coach.note && !c.note && { note: coach.note }) }
+      : c;
+  });
+  for (const w of wanted) {
+    if (out.some((c) => c.combo === w.combo)) continue;
+    const [item] = combos(level, [w.note ? [w.combo, w.note] : w.combo]);
+    out.push({
+      ...item,
+      id: `c-${LEVEL_PREFIX[level]}-${String(out.length + 1).padStart(2, '0')}`,
+      source: 'treinador',
+    });
+  }
+  return out;
+}
+
 export const LIBRARY_COMBOS: LibraryCombo[] = [
-  ...BEGINNER_COMBOS,
-  ...INTERMEDIATE_COMBOS,
-  ...ADVANCED_COMBOS,
+  ...withCoach('beginner', BEGINNER_COMBOS),
+  ...withCoach('intermediate', INTERMEDIATE_COMBOS),
+  ...withCoach('advanced', ADVANCED_COMBOS),
 ];
 
 // ─────────── Drills de footwork ───────────
@@ -215,7 +273,25 @@ const drill = (
   description: string,
   cues: string[],
   videoSearch: string,
-): FootworkDrill => ({ id, level, name, speech, description, cues, videoUrl: '', videoSearch });
+  source?: 'treinador',
+): FootworkDrill => ({
+  id,
+  level,
+  name,
+  speech,
+  description,
+  cues,
+  videoUrl: '',
+  videoSearch,
+  ...(source && { source }),
+});
+
+/**
+ * Drills do treinador (P5): peso maior no sorteio e valem do nível deles
+ * para cima (o Passo lateral do Iniciante também sai no Intermediário e no
+ * Avançado).
+ */
+const COACH = 'treinador' as const;
 
 export const FOOTWORK_DRILLS: FootworkDrill[] = [
   drill(
@@ -235,6 +311,7 @@ export const FOOTWORK_DRILLS: FootworkDrill[] = [
     'Dois passos para a esquerda, dois para a direita, sem cruzar os pés.',
     ['Para a esquerda, o pé esquerdo anda primeiro', 'Mesma largura de base o tempo todo'],
     'passo lateral boxe footwork sem cruzar os pés',
+    COACH,
   ),
   drill(
     'beginner',
@@ -343,6 +420,7 @@ export const FOOTWORK_DRILLS: FootworkDrill[] = [
     'Recue em diagonal e gire em pivô, saindo em L da linha do ataque.',
     ['Recuo curto', 'Termine em ângulo, pronto para golpear'],
     'l step boxe footwork',
+    COACH,
   ),
   drill(
     'advanced',
@@ -379,6 +457,41 @@ export const FOOTWORK_DRILLS: FootworkDrill[] = [
     'Entre com o jab, solte 2 ou 3 golpes e saia em ângulo para o lado contrário.',
     ['Entrada rápida', 'Saída antes da resposta'],
     'entrar e sair em ângulo boxe',
+  ),
+  // ── Do treinador (P5) ──
+  drill(
+    'intermediate',
+    'fw-pivot-in-out',
+    'Pivô entrando e saindo',
+    'pivô entrando e saindo',
+    'Entra com um passo curto e golpeia; gira sobre o pé da frente (pivô) para sair do ângulo e volta à base. Alterna o lado do pivô.',
+    ['Pivô na ponta do pé da frente', 'Entra e sai sem cruzar os pés', 'Guarda alta no giro'],
+    'pivô entrando e saindo boxe footwork',
+    COACH,
+  ),
+  drill(
+    'intermediate',
+    'fw-monkey',
+    'Macaco',
+    'macaco',
+    'O pé de trás pisa para fora (para o lado dele) e o corpo gira junto, abrindo um ângulo novo; o pé da frente acompanha e a base volta igual. Repete no ritmo, dos dois lados.',
+    [
+      'Pisa para fora com o pé de trás',
+      'O tronco gira junto com o passo',
+      'Base do mesmo tamanho no fim',
+    ],
+    'footwork boxe pé de trás para fora ângulo',
+    COACH,
+  ),
+  drill(
+    'advanced',
+    'fw-z-step',
+    'Z-step',
+    'passo em Z',
+    'Desenha um Z no chão: passo lateral para um lado, passo em diagonal para trás pelo centro (sem cruzar os pés) e outro passo lateral no mesmo sentido do primeiro. Muda de direção sem perder a base.',
+    ['Três passos curtos', 'Nunca cruzar os pés', 'Olhos e guarda no adversário'],
+    'z step boxe footwork',
+    COACH,
   ),
 ];
 
@@ -565,6 +678,10 @@ export const ROUND_THEMES: RoundTheme[] = [
   theme('beginner', 'th-beg-def', 'Bloqueio e resposta', 'Defender e responder na hora.', [
     'defesa',
   ]),
+  theme('beginner', 'th-beg-upper', 'Uppercut', 'Uppercut curto, subindo com as pernas.', [
+    'upper',
+    'cruzado',
+  ]),
   theme('intermediate', 'th-int-upper', 'Uppercut e curta distância', 'Subir com as pernas.', [
     'upper',
     'cruzado',
@@ -580,6 +697,10 @@ export const ROUND_THEMES: RoundTheme[] = [
   ]),
   theme('intermediate', 'th-int-body', 'Corpo', 'Troca de nível: corpo e cabeça.', ['corpo']),
   theme('intermediate', 'th-int-angle', 'Ângulos', 'Combinar e sair da linha.', ['angulo']),
+  theme('intermediate', 'th-int-jab', 'Jab e ritmo', 'Jab mudando o tempo, com fintas.', [
+    'jab',
+    'finta',
+  ]),
   theme('advanced', 'th-adv-counter', 'Contra-ataque', 'Defesa no meio da combinação.', ['defesa']),
   theme('advanced', 'th-adv-levels', 'Troca de nível', 'Corpo e cabeça na mesma sequência.', [
     'corpo',
@@ -597,5 +718,9 @@ export const ROUND_THEMES: RoundTheme[] = [
   theme('advanced', 'th-adv-pressure', 'Pressão', 'Ritmo alto do começo ao fim.', [
     'volume',
     'direto',
+  ]),
+  theme('advanced', 'th-adv-rhythm', 'Ritmo e fintas', 'Finta, muda o tempo e ataca.', [
+    'jab',
+    'finta',
   ]),
 ];

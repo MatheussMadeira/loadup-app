@@ -27,7 +27,7 @@ describe('PunchUp: conteúdo (P0)', () => {
   it('glossário: golpes 1–6, as 6 defesas do SPEC e vídeos sem URL inventada', () => {
     const punches = GLOSSARY.filter((g) => g.kind === 'punch').map((g) => g.token);
     expect(punches).toEqual(['1', '2', '3', '4', '5', '6']);
-    expect([...DEFENSES].sort()).toEqual(['angle', 'block', 'd', 'pivot', 'roll', 'sl', 'slip', 'sr', 'step']); // P4: sl, sr, d
+    expect([...DEFENSES].sort()).toEqual(['angle', 'back', 'block', 'd', 'feint', 'pivot', 'roll', 'sl', 'slip', 'sr', 'step']); // P4: sl, sr, d · P5: feint, back
     expect(new Set(GLOSSARY.map((g) => g.id)).size).toBe(GLOSSARY.length);
     for (const g of GLOSSARY) {
       expect(g.videoUrl).toBe('');

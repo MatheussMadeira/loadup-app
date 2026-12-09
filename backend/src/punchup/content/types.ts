@@ -31,7 +31,8 @@ export type PunchToken =
  * Defesas e saídas nos combos. Notação da P4: sl (esquiva para a esquerda),
  * sr (esquiva para a direita), d (abaixar), roll (pêndulo), block (bloqueio);
  * na guarda canhota, o app espelha. slip, pivot, step e angle continuam
- * valendo (sessões da P0 e ajustes antigos).
+ * valendo (sessões da P0 e ajustes antigos). P5 (treinador): feint (finta)
+ * e back (passo atrás), que não são defesa mas entram nos combos.
  */
 export type DefenseToken =
   | 'sl'
@@ -42,15 +43,37 @@ export type DefenseToken =
   | 'block'
   | 'pivot'
   | 'step'
-  | 'angle';
+  | 'angle'
+  | 'feint'
+  | 'back';
 export type ComboToken = PunchToken | DefenseToken;
 
 /**
  * Segmentos do round. free = shadow livre; combo = combos chamados pela voz;
  * footwork = drill de movimentação com nome; defense = defesa e contra-ataque
  * ("sl-2"); burst = explosão; rest = parado (Tabata).
+ * P5 (treinador): instruction = instrução fixa na tela, sem chamadas;
+ * lead = golpes livres só com a mão da frente; rear = só com a mão de trás.
  */
-export type SegmentType = 'free' | 'combo' | 'footwork' | 'defense' | 'burst' | 'rest';
+export type SegmentType =
+  | 'free'
+  | 'combo'
+  | 'footwork'
+  | 'defense'
+  | 'burst'
+  | 'rest'
+  | 'instruction'
+  | 'lead'
+  | 'rear';
+
+/** Quem escreveu o item: "treinador" tem prioridade no sorteio (P5). */
+export type ContentSource = 'treinador';
+
+/** Lembrete periódico da voz ("guarda alta" a cada 20 s). */
+export interface SegmentReminder {
+  speech: string;
+  everySec: number;
+}
 
 export interface RoundSegment {
   type: SegmentType;
@@ -59,6 +82,21 @@ export interface RoundSegment {
   intensity: 1 | 2 | 3;
   /** Combos chamados pela voz/chip neste segmento ("1-2-3b", "slip-2"). */
   combos?: string[];
+  /** Instrução grande na tela (instruction, lead, rear) ou nota de qualquer segmento. */
+  text?: string;
+  /** Linha de apoio embaixo da instrução. */
+  detail?: string;
+  /** O que a voz fala ao abrir o segmento (instruction, lead, rear). */
+  speech?: string;
+  /** Lembrete da voz repetido no segmento. */
+  reminder?: SegmentReminder;
+  /** Combos com até N ações (golpes, defesas e passos) neste segmento. */
+  maxActions?: number;
+  /** Cadência própria do segmento: vale sobre a do nível e a do usuário. */
+  cadence?: Cadence;
+  /** Equipamento do segmento: sem ele, a tela mostra withoutText no lugar de text. */
+  equipment?: PunchupEquipment;
+  withoutText?: string;
 }
 
 export interface RoundTemplate {
@@ -68,6 +106,7 @@ export interface RoundTemplate {
   segments: RoundSegment[];
   restBetweenRoundsSec: number;
   note?: string;
+  source?: ContentSource;
 }
 
 /** Um round de corda ou de shadow dentro de um bloco. */
@@ -79,6 +118,11 @@ export interface RoundSpec {
   combos?: string[];
   /** Tema do round (biblioteca). Sem tema, o peso vem dos golpes dos combos do round. */
   themeId?: string;
+  /**
+   * Round que este substituiu (P5): o app antigo (conteúdo v1) recebe o de
+   * antes, para nada mudar até ele ser atualizado.
+   */
+  replaces?: RoundSpec;
 }
 
 /** Item de bloco fora do round (aquecimento, circuito, desaquecimento). */
@@ -186,7 +230,8 @@ export type ComboTag =
   | 'corpo'
   | 'defesa'
   | 'angulo'
-  | 'volume';
+  | 'volume'
+  | 'finta';
 
 interface LibraryBase {
   /** Estável: referência no MCP e nos vídeos. */
@@ -195,6 +240,8 @@ interface LibraryBase {
   /** Vazio de propósito: o dono escolhe os links (lista de busca em videoSearch). */
   videoUrl: string;
   videoSearch: string;
+  /** "treinador": peso maior no sorteio. */
+  source?: ContentSource;
 }
 
 /** Combinação da biblioteca: "1-2-3b", "sl-2", "1-2-roll-2". */
