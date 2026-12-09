@@ -9,7 +9,7 @@ import type {
   RoundSpec,
 } from "@/types/punchup";
 
-import { comboLength, comboSpeech } from "./combo";
+import { comboLength, comboSpeech, parseCombo } from "./combo";
 
 /**
  * Chamadas do round (fase P4, docs/punchup-metodologia.md seção 12). Cada
@@ -259,9 +259,15 @@ function addToPool(pool: Map<string, Weighted<string>>, combo: string, weight: n
 /** Combos curtos de reserva (Sombra com peso sem biblioteca no cache). */
 const SHORT_FALLBACK = ["1", "2", "1-2", "1-1", "3", "2-3", "1b", "5", "6", "1-3"];
 
+/** Só golpes 1 a 6, com ou sem "b" (corpo). */
+export const isPunchesOnly = (combo: string) => {
+  const parts = parseCombo(combo);
+  return parts.length > 0 && parts.every((p) => p.kind === "punch" && Number(p.label) >= 1 && Number(p.label) <= 6);
+};
+
 export function comboPool(round: RoundSpec, segment: RoundSegment, ctx: CallContext): Weighted<string>[] {
   const max = segment.maxActions;
-  const fits = (combo: string) => !max || comboLength(combo) <= max;
+  const fits = (combo: string) => (!max || comboLength(combo) <= max) && (!segment.punchesOnly || isPunchesOnly(combo));
   // Combos fixos no segmento (modelo de round) têm prioridade sobre o sorteio.
   if (segment.combos?.length) return segment.combos.map((c) => ({ item: c.toLowerCase(), key: c.toLowerCase(), weight: 1 }));
   const pool = new Map<string, Weighted<string>>();
@@ -274,7 +280,7 @@ export function comboPool(round: RoundSpec, segment: RoundSegment, ctx: CallCont
     addToPool(pool, c.combo, (themed ? WEIGHT_THEME : WEIGHT_OTHER) + coachBonus(c.source));
   }
   for (const c of round.combos ?? []) if (fits(c)) addToPool(pool, c, WEIGHT_ROUND);
-  if (max && pool.size < 4) for (const c of SHORT_FALLBACK) if (fits(c)) addToPool(pool, c, WEIGHT_OTHER);
+  if ((max || segment.punchesOnly) && pool.size < 4) for (const c of SHORT_FALLBACK) if (fits(c)) addToPool(pool, c, WEIGHT_OTHER);
   return Array.from(pool.values());
 }
 

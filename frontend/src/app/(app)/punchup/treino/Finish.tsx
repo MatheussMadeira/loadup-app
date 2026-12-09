@@ -16,6 +16,17 @@ function skippedList(run: PunchupRun): string {
   return (run.skippedRounds ?? []).map((s) => `${s.kind === "rope" ? "corda" : "shadow"} ${s.round + 1}`).join(", ");
 }
 
+/** Igual ao backend: com round pulado, conta na trilha com 75% dos rounds feitos e sem encerrar antes. */
+export const TRACK_DONE_MIN_ROUNDS = 0.75;
+
+function trackNote(run: PunchupRun, planned: number, done: number): string {
+  if (run.isTest) return "Prova reprovada: round pulado. Dá para fazer de novo depois.";
+  if (run.endedEarly) return "Não conta como feita na trilha (encerrou antes do fim). O XP entra.";
+  return planned > 0 && done / planned >= TRACK_DONE_MIN_ROUNDS
+    ? "Conta como feita na trilha (75% dos rounds ou mais)."
+    : "Não conta como feita na trilha (menos de 75% dos rounds). O XP entra.";
+}
+
 /** Fim · feedback (PU_FimForm): resumo, "completei todos os rounds", fôlego, técnica, esforço e nota. */
 export function FinishForm({
   run,
@@ -83,6 +94,11 @@ export function FinishForm({
             {roundsDone} de {plannedRounds} rounds feitos
           </strong>{" "}
           · pulou {skippedList(run)}
+        </Text>
+      )}
+      {skipped > 0 && roundsDone !== undefined && (
+        <Text $muted $size={13}>
+          {trackNote(run, plannedRounds, roundsDone)}
         </Text>
       )}
       <BigCheck

@@ -190,7 +190,8 @@ function puRun(scenario) {
   if (scenario === "pu-pulado-fim") {
     const rope = session.blocks.findIndex((b) => b.kind === "rope");
     return {
-      ...base, stage: "finish", completedAt: now, workSecDone: 1080, shadowRoundsDone: 3, roundsDone: 4, blockIndex: session.blocks.length - 1,
+      ...base, stage: "finish", completedAt: now, workSecDone: 1080, shadowRoundsDone: 3,
+      roundsDone: session.blocks.filter((b) => b.kind === "rope" || b.kind === "shadow").reduce((n, b) => n + b.rounds.length, 0) - 2, blockIndex: session.blocks.length - 1,
       skippedRounds: [
         { blockIndex: rope, kind: "rope", round: 2 },
         { blockIndex, kind: "shadow", round: 3, title: session.blocks[blockIndex].rounds[3]?.title },

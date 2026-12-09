@@ -215,6 +215,7 @@ export const EDITOR_PRESETS: Array<{ id: string; label: string; segments: RoundT
         durationSec: 180,
         intensity: 2,
         maxActions: 2,
+        punchesOnly: true,
         cadence: { minSec: 4, maxSec: 5 },
         reminder: { speech: "guarda alta", everySec: 20 },
         equipment: "dumbbell",

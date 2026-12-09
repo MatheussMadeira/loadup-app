@@ -38,6 +38,8 @@ export interface RoundSegment {
   reminder?: { speech: string; everySec: number };
   /** Só combos com até N ações. */
   maxActions?: number;
+  /** Só golpes 1–6 (com ou sem "b"): sem defesas, fintas nem passos. */
+  punchesOnly?: boolean;
   /** Cadência própria do segmento (vale sobre a do nível e a do usuário). */
   cadence?: Cadence;
   /** Segmento com halter: sem halter na sessão, vale withoutText. */

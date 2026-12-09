@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PunchupLibrary, PunchupLevel, RoundSegment, RoundSpec } from "@/types/punchup";
 
-import { CallContext, callsForRound, comboPool, comboTags, drillPool, effectiveCadence, seededRandom, segmentNote } from "./calls";
+import { CallContext, callsForRound, comboPool, comboTags, drillPool, effectiveCadence, isPunchesOnly, seededRandom, segmentNote } from "./calls";
 import { comboSpeech, comboText, parseCombo } from "./combo";
 import { buildTimeline, viewAt } from "./engine";
 import { templateMap } from "./plan";
@@ -221,12 +221,13 @@ describe("conteúdo do treinador (P5)", () => {
     ]);
   });
 
-  it("Sombra com peso: até 2 ações (inclui os curtos dos níveis de baixo), 4–5 s e 'guarda alta' a cada 20 s", () => {
+  it("Sombra com peso: só golpes 1–6, até 2 por chamada (inclui os curtos dos níveis de baixo), 4–5 s e 'guarda alta' a cada 20 s", () => {
     const weighted: RoundSegment = {
       type: "combo",
       durationSec: 180,
       intensity: 2,
       maxActions: 2,
+      punchesOnly: true,
       cadence: { minSec: 4, maxSec: 5 },
       reminder: { speech: "guarda alta", everySec: 20 },
       equipment: "dumbbell",
@@ -235,8 +236,13 @@ describe("conteúdo do treinador (P5)", () => {
     };
     const pool = comboPool(noRound, weighted, c());
     expect(pool.every((p) => p.item.split("-").length <= 2)).toBe(true);
-    expect(pool.map((p) => p.item)).toEqual(expect.arrayContaining(["1-2", "feint-2", "1", "2", "1-2b"]));
+    expect(pool.map((p) => p.item)).toEqual(expect.arrayContaining(["1-2", "1", "2", "1-2b"]));
     expect(pool.map((p) => p.item)).not.toContain("1-2-3-4-5-6");
+    // Sem defesas, fintas nem passos.
+    expect(pool.map((p) => p.item)).not.toContain("feint-2");
+    expect(pool.every((p) => isPunchesOnly(p.item))).toBe(true);
+    expect(isPunchesOnly("3b-6")).toBe(true);
+    for (const x of ["slip-2", "feint-1", "back", "1-back", "7", "roll-3"]) expect(isPunchesOnly(x)).toBe(false);
     const [calls] = callsForRound(noRound, [weighted], 0, "shadow", c({ cadence: { minSec: 2, maxSec: 3 } }), 0);
     const combos = calls.filter((x) => x.kind === "combo");
     const reminders = calls.filter((x) => x.kind === "reminder");
