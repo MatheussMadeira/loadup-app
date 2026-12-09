@@ -13,13 +13,11 @@ import {
   EngineView,
   eventsBetween,
   eventsToPlay,
-  roundsDoneAt,
   skipStep,
   viewAt,
-  workSecAt,
 } from "@/lib/punchup/engine";
 import type { TemplateMap } from "@/lib/punchup/plan";
-import type { PunchupRun } from "@/lib/punchup/run";
+import { BlockDone, blockDoneAt, PunchupRun, skippedIn } from "@/lib/punchup/run";
 import { getPunchupVoice } from "@/lib/punchup/voice";
 import type { PunchupSettings, RoundSegment, SessionBlock } from "@/types/punchup";
 
@@ -63,7 +61,12 @@ interface Props {
   wakeLockActive: boolean;
   onPause: () => void;
   onChangeClock: (clock: NonNullable<PunchupRun["clock"]>) => void;
-  onBlockDone: (done: { workSec: number; shadowRounds: number }) => void;
+  onBlockDone: (done: BlockDone) => void;
+  /** Descanso: pular o próximo round ou ir direto ao próximo bloco. */
+  onSkipRound: (roundIndex: number) => void;
+  onSkipBlock: () => void;
+  /** Muda a cada pulo (ou desfazer): o salto do relógio passa sem tocar os avisos do meio. */
+  quietJump: number;
 }
 
 /**
@@ -71,14 +74,33 @@ interface Props {
  * hora, calcula a fase pelo endAt e toca os avisos do intervalo; depois de
  * um salto (tela apagada), só o último. Todo som tem equivalente visual.
  */
-export function RoundRunner({ run, block, templates, settings, calls, online, wakeLockActive, onPause, onChangeClock, onBlockDone }: Props) {
+export function RoundRunner({
+  run,
+  block,
+  templates,
+  settings,
+  calls,
+  online,
+  wakeLockActive,
+  onPause,
+  onChangeClock,
+  onBlockDone,
+  onSkipRound,
+  onSkipBlock,
+  quietJump,
+}: Props) {
   const timeline = useMemo(() => buildTimeline(block, templates, { calls }), [block, templates, calls]);
   const clock = run.clock!;
   const [now, setNow] = useState(() => Date.now());
   const [audioStatus, setAudioStatus] = useState(() => getPunchupAudio().status());
   const [flash, setFlash] = useState<{ text: string; until: number } | null>(null);
   const prevT = useRef<number | null>(null);
+  const quietSeen = useRef(quietJump);
   const finished = useRef(false);
+  const skippedKey = skippedIn(run, run.blockIndex).join(",");
+  const skipped = useMemo(() => (skippedKey ? skippedKey.split(",").map(Number) : []), [skippedKey]);
+  /** Na prova, pular reprova: o primeiro toque só avisa. */
+  const [confirmSkip, setConfirmSkip] = useState<"round" | "block" | null>(null);
   const audio = getPunchupAudio();
   const voice = getPunchupVoice();
 
@@ -98,8 +120,18 @@ export function RoundRunner({ run, block, templates, settings, calls, online, wa
     setNow(current);
     setAudioStatus(audio.status());
     const time = elapsedSec(clock, current);
+    if (quietSeen.current !== quietJump) {
+      // Round pulado ou desfeito: sem sinos e combos do trecho saltado.
+      quietSeen.current = quietJump;
+      prevT.current = time;
+    }
     const from = prevT.current ?? time;
     prevT.current = time;
+    const finish = () => {
+      if (finished.current) return;
+      finished.current = true;
+      onBlockDone(blockDoneAt(timeline, timeline.totalSec, block, skipped));
+    };
     const events = eventsToPlay(eventsBetween(timeline, from, time), time - from);
     for (const e of events) {
       if (e.type === "combo") {
@@ -109,20 +141,16 @@ export function RoundRunner({ run, block, templates, settings, calls, online, wa
         continue;
       }
       if (e.type === "blockDone") {
-        if (!finished.current) {
-          finished.current = true;
-          onBlockDone({
-            workSec: workSecAt(timeline, timeline.totalSec),
-            shadowRounds: block.kind === "shadow" ? roundsDoneAt(timeline, timeline.totalSec) : 0,
-          });
-        }
+        finish();
         continue;
       }
       audio.play(e.type, { n: e.n });
       if (e.type === "segment") setFlash({ text: "Troca de segmento · bipe duplo agudo", until: current + FLASH_MS });
       if (e.type === "bell") setFlash({ text: "Sino · round valendo", until: current + FLASH_MS });
     }
-  }, [audio, voice, clock, timeline, settings.voice, onBlockDone, block.kind]);
+    // Pulou o último round (ou reabriu depois do fim): o bloco acaba mesmo sem o aviso.
+    if (time >= timeline.totalSec && clock.pausedAt === null) finish();
+  }, [audio, voice, clock, timeline, settings.voice, onBlockDone, block, skipped, quietJump]);
 
   useEffect(() => {
     tick();
@@ -159,7 +187,7 @@ export function RoundRunner({ run, block, templates, settings, calls, online, wa
         {step?.kind === "rest" ? (
           <div>
             <span className="round">
-              Round {step.roundIndex}/{timeline.rounds.length} feito
+              Round {step.roundIndex}/{timeline.rounds.length} {skipped.includes(step.roundIndex - 1) ? "pulado" : "feito"}
             </span>
             <span className="theme">Próximo: round {step.roundIndex + 1}</span>
           </div>
@@ -207,13 +235,45 @@ export function RoundRunner({ run, block, templates, settings, calls, online, wa
         )}
         {view.last10 && <Chip $tone="ink">Tac · tac · 10 s finais</Chip>}
         {showFlash && !view.last10 && <Chip $tone="ink">{showFlash}</Chip>}
-        {view.phase === "rest" && step?.kind === "rest" && (
+        {view.phase === "rest" && step?.kind === "rest" && !confirmSkip && (
           <>
             <Chip $tone="ink">Bipes em 3 · 2 · 1</Chip>
             <button type="button" className="skip" onClick={() => onChangeClock(skipStep(clock, timeline, Date.now()))}>
               Pular descanso
             </button>
+            <button
+              type="button"
+              className="skip"
+              onClick={() => (run.isTest ? setConfirmSkip("round") : onSkipRound(step.roundIndex))}
+            >
+              Pular próximo round
+            </button>
+            <button type="button" className="skip" onClick={() => (run.isTest ? setConfirmSkip("block") : onSkipBlock())}>
+              Pular para o próximo bloco
+            </button>
           </>
+        )}
+        {view.phase === "rest" && step?.kind === "rest" && confirmSkip && (
+          <div className="confirm" role="alertdialog" aria-label="Pular na prova">
+            <strong>Na prova, pular round reprova.</strong>
+            <span>Dá para fazer a prova de novo depois.</span>
+            <div>
+              <button
+                type="button"
+                className="skip danger"
+                onClick={() => {
+                  setConfirmSkip(null);
+                  if (confirmSkip === "round") onSkipRound(step.roundIndex);
+                  else onSkipBlock();
+                }}
+              >
+                {confirmSkip === "round" ? "Pular e reprovar" : "Pular bloco e reprovar"}
+              </button>
+              <button type="button" className="skip" onClick={() => setConfirmSkip(null)}>
+                Voltar
+              </button>
+            </div>
+          </div>
         )}
       </div>
 
@@ -400,6 +460,29 @@ const Screen = styled.div<{ $phase: EngineView["phase"]; $last10: boolean }>`
     background: transparent;
     color: inherit;
     font: 600 15px var(--lu-font-body);
+  }
+  .skip.danger {
+    border-color: #0a0a0b;
+    background: #0a0a0b;
+    color: #ffffff;
+  }
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+    font: 500 15px var(--lu-font-body);
+    strong {
+      font-size: 18px;
+    }
+    div {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 6px;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     transition: none;

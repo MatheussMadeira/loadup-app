@@ -129,7 +129,7 @@ function punchupFixture(p) {
 const LOAD_SEC = 3;
 function puRun(scenario) {
   // Defesa e contra só aparece nos rounds de 3 min (intermediário em diante).
-  const slug = { "pu-defesa": "int-1", "pu-avancado": "adv-2", "pu-tronco": "int-3", "pu-mao": "int-3", "pu-peso": "int-4" }[scenario] ?? "beg-5";
+  const slug = { "pu-defesa": "int-1", "pu-avancado": "adv-2", "pu-tronco": "int-3", "pu-mao": "int-3", "pu-peso": "int-4", "pu-prova-pular": "beg-test" }[scenario] ?? "beg-5";
   const session = PU_CONTENT.sessions.find((s) => s.slug === slug);
   const templates = new Map(PU_CONTENT.templates.map((t) => [t.id, t]));
   const blockIndex = session.blocks.findIndex((b) => b.kind === "shadow");
@@ -164,6 +164,8 @@ function puRun(scenario) {
     "pu-peso": (marks.find((m) => m.templateId && m.templateId.startsWith("r3-weighted")) ?? combo).start + 21,
     "pu-ultimos10": combo.roundEnd - 7.5,
     "pu-descanso": rest.start + 10,
+    "pu-pular-toast": rest.start + 10,
+    "pu-prova-pular": rest.start + 10,
     "pu-pausado": combo.start + 12,
     "pu-dor": combo.start + 12,
     "pu-som": combo.start + 12,
@@ -171,7 +173,7 @@ function puRun(scenario) {
   }[scenario];
   const now = Date.now();
   const base = {
-    v: 1, userId: "u1", clientId: "shot-run-1", slug, level: session.level, isTest: false, title: session.title,
+    v: 1, userId: "u1", clientId: "shot-run-1", slug, level: session.level, isTest: !!session.isTest, title: session.title,
     short: false, equipment: scenario === "pu-peso" ? ["rope", "dumbbell"] : ["rope"], date: iso, startedAt: now - 20 * 60e3, blockIndex, stage: "block",
     clock: null, transitionEndsAt: null, lap: 1, checked: [], lapRestEndsAt: null,
     workSecDone: 0, shadowRoundsDone: 0, pain: null, endedEarly: false, completedAt: null,
@@ -184,6 +186,16 @@ function puRun(scenario) {
   if (scenario === "pu-troca") return { ...base, stage: "transition", blockIndex: blockIndex - 1, transitionEndsAt: now + 40e3 };
   if (scenario === "pu-circuito") {
     return { ...base, blockIndex: session.blocks.findIndex((b) => b.kind === "circuit"), lap: 2, checked: [0, 1] };
+  }
+  if (scenario === "pu-pulado-fim") {
+    const rope = session.blocks.findIndex((b) => b.kind === "rope");
+    return {
+      ...base, stage: "finish", completedAt: now, workSecDone: 1080, shadowRoundsDone: 3, roundsDone: 4, blockIndex: session.blocks.length - 1,
+      skippedRounds: [
+        { blockIndex: rope, kind: "rope", round: 2 },
+        { blockIndex, kind: "shadow", round: 3, title: session.blocks[blockIndex].rounds[3]?.title },
+      ],
+    };
   }
   if (scenario === "pu-fim" || scenario === "pu-xp") {
     return { ...base, stage: "finish", completedAt: now, workSecDone: 1260, shadowRoundsDone: 5, blockIndex: session.blocks.length - 1 };
@@ -347,7 +359,12 @@ function assertLocalBuild() {
   for (const item of list) {
     const [route, theme, scenario] = item.split(":");
     const coach = scenario === "coach" || scenario === "coach-off";
-    const puClick = { "pu-dor": "text:Senti dor", "pu-xp": "text:Enviar e ver XP" }[scenario];
+    const puClick = {
+      "pu-dor": "text:Senti dor",
+      "pu-xp": "text:Enviar e ver XP",
+      "pu-pular-toast": "text:Pular próximo round",
+      "pu-prova-pular": "text:Pular próximo round",
+    }[scenario];
     await shoot(browser, `/${route}`, theme, `${route.replace(/[\/?=]/g, "_")}-${theme}${scenario ? `-${scenario}` : ""}`, {
       scenario: scenario ?? null,
       click: coach && route === "train" ? "Perguntar ao Coach" : puClick ?? null,

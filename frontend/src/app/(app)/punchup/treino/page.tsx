@@ -8,9 +8,10 @@ import { toast } from "sonner";
 import { PuCard, PuPage, Text } from "@/components/punchup/ui";
 import { drainSoon, queuePunchupPain, useCompletePunchup, usePunchupContent, usePunchupProgress } from "@/hooks/usePunchup";
 import { getPunchupAudio } from "@/lib/punchup/audio";
-import { buildTimeline, elapsedSec, roundsDoneAt, workSecAt } from "@/lib/punchup/engine";
+import { buildTimeline, elapsedSec, roundToSkip } from "@/lib/punchup/engine";
 import { estimateXp, itemSeconds, resolveBlocks, templateMap } from "@/lib/punchup/plan";
 import {
+  blockDoneAt,
   completeLap,
   completionPayload,
   endEarly,
@@ -21,8 +22,12 @@ import {
   pauseRun,
   PunchupRun,
   resumeRun,
+  plannedRounds,
   saveRun,
   skipNextBlock,
+  skippedIn,
+  skipRestOfBlock,
+  skipRound,
   startNextBlock,
   toggleItem,
 } from "@/lib/punchup/run";
@@ -53,6 +58,8 @@ export default function PunchupWorkoutPage() {
   const [outcome, setOutcome] = useState<FinishResult | null>(null);
   const [online, setOnline] = useState(true);
   const [wakeActive, setWakeActive] = useState(false);
+  /** Muda a cada pulo ou desfazer: o round passa o salto do relógio em silêncio. */
+  const [quietJump, setQuietJump] = useState(0);
   const wake = useRef(createWakeLock());
 
   useEffect(() => {
@@ -71,6 +78,27 @@ export default function PunchupWorkoutPage() {
     saveRun(next);
     setRunState(next);
   }, []);
+
+  /** Pular round ou bloco com "Desfazer" por alguns segundos, como no pular exercício da musculação. */
+  const skipWithUndo = useCallback(
+    (before: PunchupRun, after: PunchupRun, message: string) => {
+      if (after === before) return;
+      setQuietJump((n) => n + 1);
+      setRun(after);
+      toast(message, {
+        id: "punchup-skip",
+        duration: 6000,
+        action: {
+          label: "Desfazer",
+          onClick: () => {
+            setQuietJump((n) => n + 1);
+            setRun(before);
+          },
+        },
+      });
+    },
+    [setRun],
+  );
 
   const session = run ? content.data?.sessions.find((s) => s.slug === run.slug) : undefined;
   const templates = useMemo(() => templateMap(content.data?.templates ?? []), [content.data]);
@@ -152,11 +180,10 @@ export default function PunchupWorkoutPage() {
     );
   }
 
-  /** O que já foi feito do bloco atual (encerrar no meio). */
+  /** O que já foi feito do bloco atual (encerrar no meio), sem os rounds pulados. */
   const partial = () => {
     if (timeline && r.clock) {
-      const t = elapsedSec(r.clock, Date.now());
-      return { workSec: workSecAt(timeline, t), shadowRounds: block.kind === "shadow" ? roundsDoneAt(timeline, t) : 0 };
+      return blockDoneAt(timeline, elapsedSec(r.clock, Date.now()), block, skippedIn(r, r.blockIndex));
     }
     const lapSec = block.kind === "circuit" ? r.checked.reduce((s, i) => s + itemSeconds(block.items![i]), 0) : 0;
     return { workSec: lapSec, shadowRounds: 0 };
@@ -180,6 +207,7 @@ export default function PunchupWorkoutPage() {
   };
 
   const plannedShadow = blocks.filter((b) => b.kind === "shadow").reduce((n, b) => n + (b.rounds?.length ?? 0), 0);
+  const roundWord = (n: number) => (n === 1 ? "round" : "rounds");
 
   if (r.stage === "finish") {
     const submit = (form: FinishFormValues) => {
@@ -197,6 +225,7 @@ export default function PunchupWorkoutPage() {
                   level: r.level,
                   workSec: payload.workSec,
                   completedAll: payload.completedAll,
+                  partial: r.endedEarly || (!payload.completedAll && !payload.skippedRounds?.length),
                   short: r.short,
                 }),
                 progress: progress.data,
@@ -209,7 +238,13 @@ export default function PunchupWorkoutPage() {
     };
     return (
       <PuPage $nav={false}>
-        <FinishForm run={r} plannedShadowRounds={plannedShadow} busy={complete.isPending} onSubmit={submit} />
+        <FinishForm
+          run={r}
+          plannedShadowRounds={plannedShadow}
+          plannedRounds={plannedRounds(blocks)}
+          busy={complete.isPending}
+          onSubmit={submit}
+        />
       </PuPage>
     );
   }
@@ -228,7 +263,8 @@ export default function PunchupWorkoutPage() {
           void getPunchupAudio().unlock();
           setRun(startNextBlock(r, blocks, Date.now()));
         }}
-        onSkip={() => setRun(skipNextBlock(r, blocks, Date.now()))}
+        warnTest={r.isTest && !!next.rounds?.length}
+        onSkip={() => skipWithUndo(r, skipNextBlock(r, blocks, Date.now()), `${next.title} pulado`)}
       />
     );
   }
@@ -236,6 +272,16 @@ export default function PunchupWorkoutPage() {
   const info = `${session.title} · bloco ${r.blockIndex + 1} de ${blocks.length}`;
 
   if (timeline && r.clock) {
+    const clock = r.clock;
+    const skipOne = (roundIndex: number, resume: boolean) => {
+      const now = Date.now();
+      const moved = skipRound(r, block, timeline, roundIndex, now);
+      skipWithUndo(r, resume ? resumeRun(moved, now) : moved, `Round ${roundIndex + 1} pulado`);
+    };
+    // Pausado: "Pular este round" no meio dele; no descanso (ou no preparar), o próximo.
+    const pausedT = clock.pausedAt !== null ? elapsedSec(clock, clock.pausedAt) : null;
+    const pausedRound = pausedT !== null ? roundToSkip(timeline, pausedT) : null;
+    const inRound = pausedT !== null && timeline.steps.some((s) => s.kind === "segment" && s.startSec <= pausedT && pausedT < s.endSec);
     return (
       <>
         <RoundRunner
@@ -250,10 +296,19 @@ export default function PunchupWorkoutPage() {
           onPause={() => setRun(pauseRun(r, Date.now()))}
           onChangeClock={(clock) => setRun({ ...r, clock })}
           onBlockDone={(done) => setRun(finishBlock(loadRun(r.userId) ?? r, blocks, done, Date.now()))}
+          quietJump={quietJump}
+          onSkipRound={(i) => skipOne(i, false)}
+          onSkipBlock={() => {
+            const left = (block.rounds?.length ?? 0) - (roundToSkip(timeline, elapsedSec(clock, Date.now())) ?? 0);
+            skipWithUndo(r, skipRestOfBlock(r, blocks, timeline, Date.now()), `${block.title}: ${left} ${roundWord(left)} ${left === 1 ? "pulado" : "pulados"}`);
+          }}
         />
         {r.clock.pausedAt !== null && !painOpen && (
           <PausedScreen
             info={info}
+            skipLabel={pausedRound === null ? null : inRound ? "Pular este round" : "Pular próximo round"}
+            warnTest={r.isTest}
+            onSkipRound={() => pausedRound !== null && skipOne(pausedRound, true)}
             onResume={() => {
               void getPunchupAudio().unlock();
               setRun(resumeRun(r, Date.now()));

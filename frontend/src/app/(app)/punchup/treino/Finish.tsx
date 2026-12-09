@@ -11,11 +11,32 @@ import type { AchievementContent, PunchupCompletion, PunchupProgress } from "@/t
 
 import { PrimaryButton } from "../components/common";
 
+/** "corda 4, shadow 6" (número do round, a partir de 1). */
+function skippedList(run: PunchupRun): string {
+  return (run.skippedRounds ?? []).map((s) => `${s.kind === "rope" ? "corda" : "shadow"} ${s.round + 1}`).join(", ");
+}
+
 /** Fim · feedback (PU_FimForm): resumo, "completei todos os rounds", fôlego, técnica, esforço e nota. */
-export function FinishForm({ run, plannedShadowRounds, busy, onSubmit }: { run: PunchupRun; plannedShadowRounds: number; busy: boolean; onSubmit: (form: FinishFormValues) => void }) {
+export function FinishForm({
+  run,
+  plannedShadowRounds,
+  plannedRounds,
+  busy,
+  onSubmit,
+}: {
+  run: PunchupRun;
+  plannedShadowRounds: number;
+  /** Corda + shadow. */
+  plannedRounds: number;
+  busy: boolean;
+  onSubmit: (form: FinishFormValues) => void;
+}) {
   const stopped = run.pain?.outcome === "stopped";
+  const skipped = run.skippedRounds?.length ?? 0;
+  // Treino salvo antes do "pular round" não conta corda: fica o shadow, como antes.
+  const roundsDone = run.roundsDone ?? (skipped ? plannedRounds - skipped : undefined);
   const [form, setForm] = useState<FinishFormValues>({
-    completedAll: !run.endedEarly && !stopped,
+    completedAll: !run.endedEarly && !stopped && !skipped,
     breath: 7,
     technique: 7,
     effort: 7,
@@ -39,8 +60,8 @@ export function FinishForm({ run, plannedShadowRounds, busy, onSubmit }: { run: 
         <PuCard $pad={12}>
           <Mono>Rounds</Mono>
           <Num>
-            {run.shadowRoundsDone}
-            <small>/{plannedShadowRounds}</small>
+            {roundsDone ?? run.shadowRoundsDone}
+            <small>/{roundsDone !== undefined ? plannedRounds : plannedShadowRounds}</small>
           </Num>
         </PuCard>
         <PuCard $pad={12}>
@@ -56,9 +77,17 @@ export function FinishForm({ run, plannedShadowRounds, busy, onSubmit }: { run: 
           Marcado com {stopped ? "dor (parou o treino)" : "desconforto"}.
         </Text>
       )}
+      {skipped > 0 && roundsDone !== undefined && (
+        <Text $size={15}>
+          <strong>
+            {roundsDone} de {plannedRounds} rounds feitos
+          </strong>{" "}
+          · pulou {skippedList(run)}
+        </Text>
+      )}
       <BigCheck
         checked={form.completedAll}
-        onChange={() => !stopped && set("completedAll", !form.completedAll)}
+        onChange={() => !stopped && !skipped && set("completedAll", !form.completedAll)}
         label="Completei todos os rounds"
       >
         <span>Completei todos os rounds</span>

@@ -30,9 +30,30 @@ const BigButton = styled(PrimaryButton)`
   font-size: 28px;
 `;
 
-/** Pausado (PU_RoundPausado): continuar, senti dor, encerrar aqui. */
-export function PausedScreen({ info, onResume, onPain, onEnd }: { info: string; onResume: () => void; onPain: () => void; onEnd: () => void }) {
+/** Na prova, pular round reprova: o primeiro toque só avisa. */
+const TEST_WARNING = "Na prova, pular round reprova. Toque de novo para pular";
+
+/** Pausado (PU_RoundPausado): continuar, pular o round, senti dor, encerrar aqui. */
+export function PausedScreen({
+  info,
+  skipLabel,
+  warnTest,
+  onResume,
+  onSkipRound,
+  onPain,
+  onEnd,
+}: {
+  info: string;
+  /** "Pular este round" (no meio dele) ou "Pular próximo round" (no descanso); null sem round pela frente. */
+  skipLabel: string | null;
+  warnTest: boolean;
+  onResume: () => void;
+  onSkipRound: () => void;
+  onPain: () => void;
+  onEnd: () => void;
+}) {
   const [confirm, setConfirm] = useState(false);
+  const [confirmSkip, setConfirmSkip] = useState(false);
   return (
     <Full $bg="var(--pu-pause-bg)" role="dialog" aria-modal="true" aria-label="Treino pausado">
       <Mono>{info}</Mono>
@@ -42,6 +63,14 @@ export function PausedScreen({ info, onResume, onPain, onEnd }: { info: string; 
       <BigButton onClick={onResume} autoFocus>
         Continuar
       </BigButton>
+      {skipLabel && (
+        <SecondaryButton
+          $tone={confirmSkip ? "danger" : undefined}
+          onClick={() => (warnTest && !confirmSkip ? setConfirmSkip(true) : onSkipRound())}
+        >
+          {confirmSkip ? TEST_WARNING : skipLabel}
+        </SecondaryButton>
+      )}
       <SecondaryButton $tone="warn" onClick={onPain}>
         <WarnIcon size={18} /> Senti dor
       </SecondaryButton>
@@ -104,6 +133,7 @@ export function TransitionScreen({
   total,
   templates,
   endsAt,
+  warnTest,
   onStart,
   onSkip,
 }: {
@@ -113,10 +143,13 @@ export function TransitionScreen({
   total: number;
   templates: TemplateMap;
   endsAt: number;
+  /** Prova com rounds no próximo bloco: pular reprova, o primeiro toque só avisa. */
+  warnTest: boolean;
   onStart: () => void;
   onSkip: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
+  const [confirmSkip, setConfirmSkip] = useState(false);
   const fired = useRef(false);
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 250);
@@ -154,7 +187,12 @@ export function TransitionScreen({
       </Mono>
       <div className="grow" />
       <PrimaryButton onClick={onStart}>Começar agora</PrimaryButton>
-      <SecondaryButton onClick={onSkip}>Pular este bloco</SecondaryButton>
+      <SecondaryButton
+        $tone={confirmSkip ? "danger" : undefined}
+        onClick={() => (warnTest && !confirmSkip ? setConfirmSkip(true) : onSkip())}
+      >
+        {confirmSkip ? TEST_WARNING : "Pular este bloco"}
+      </SecondaryButton>
     </Full>
   );
 }
