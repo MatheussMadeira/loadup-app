@@ -66,15 +66,28 @@ export function rirLabel(cycle: Pick<CycleInfo, "rirMin" | "rirMax">): string | 
   return `RIR ${cycle.rirMin}–${cycle.rirMax}`;
 }
 
-/** "Deload em 12 dias · próximo ciclo começa com mais carga". */
-export function deloadLine(cycle: Pick<CycleInfo, "deload" | "daysUntilDeload" | "incrementMain">): string {
-  if (cycle.deload) return "Semana de deload: mesma carga, menos séries";
+/**
+ * "1 de 3 treinos da semana · deload em 8 treinos · próximo ciclo começa com
+ * mais carga". A semana do programa anda pelos treinos (uma volta da fila).
+ */
+export function deloadLine(
+  cycle: Pick<CycleInfo, "deload" | "daysUntilDeload" | "incrementMain" | "sessionsUntilDeload" | "weekSessionsDone" | "weekSessions">,
+): string {
   const parts: string[] = [];
-  if (cycle.daysUntilDeload !== null) {
+  if (cycle.weekSessions) parts.push(`${cycle.weekSessionsDone ?? 0} de ${cycle.weekSessions} treinos da semana`);
+  if (cycle.deload) {
+    const line = [...parts, "semana de deload: mesma carga, menos séries"].join(" · ");
+    return line.charAt(0).toUpperCase() + line.slice(1);
+  }
+  const left = cycle.sessionsUntilDeload;
+  if (left !== undefined && left !== null) {
+    parts.push(left === 1 ? "deload no próximo treino" : `deload em ${left} treinos`);
+  } else if (cycle.daysUntilDeload !== null) {
     parts.push(cycle.daysUntilDeload === 1 ? "Deload amanhã" : `Deload em ${cycle.daysUntilDeload} dias`);
   }
   parts.push(cycle.incrementMain ? "começo de ciclo: principais com mais carga" : "próximo ciclo começa com mais carga");
-  return parts.join(" · ");
+  const line = parts.join(" · ");
+  return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
 /** "ontem", "hoje", "há 3 dias", "segunda". */

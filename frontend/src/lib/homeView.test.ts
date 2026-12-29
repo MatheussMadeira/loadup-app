@@ -60,6 +60,16 @@ describe("Início e Fila", () => {
       "Deload em 12 dias · próximo ciclo começa com mais carga",
     );
     expect(deloadLine({ deload: true, daysUntilDeload: 0, incrementMain: false })).toMatch(/deload/i);
+    // Semana pelos treinos: progresso da volta da fila e deload em treinos.
+    expect(
+      deloadLine({ deload: false, daysUntilDeload: null, sessionsUntilDeload: 8, weekSessionsDone: 1, weekSessions: 3, incrementMain: false }),
+    ).toBe("1 de 3 treinos da semana · deload em 8 treinos · próximo ciclo começa com mais carga");
+    expect(deloadLine({ deload: false, daysUntilDeload: null, sessionsUntilDeload: 1, weekSessionsDone: 2, weekSessions: 3, incrementMain: false })).toMatch(
+      /deload no próximo treino/,
+    );
+    expect(deloadLine({ deload: true, daysUntilDeload: null, sessionsUntilDeload: 0, weekSessionsDone: 0, weekSessions: 3, incrementMain: false })).toBe(
+      "0 de 3 treinos da semana · semana de deload: mesma carga, menos séries",
+    );
   });
 
   it("dias relativos", () => {

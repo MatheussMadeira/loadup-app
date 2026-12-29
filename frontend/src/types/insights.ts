@@ -10,7 +10,13 @@ export interface CycleInfo {
   volumeMultiplier: number;
   deload: boolean;
   deloadWeek: number | null;
+  /** Antigo (semana por dias): a API agora manda null. */
   daysUntilDeload: number | null;
+  /** Treinos da fila até o deload (0 = estamos nele; null = sem deload). Ausente em API antiga. */
+  sessionsUntilDeload?: number | null;
+  /** Treinos da fila feitos nesta semana do programa e quantos ela tem (uma volta da fila). */
+  weekSessionsDone?: number;
+  weekSessions?: number;
   incrementMain: boolean;
   weekStart: string;
   label: string;

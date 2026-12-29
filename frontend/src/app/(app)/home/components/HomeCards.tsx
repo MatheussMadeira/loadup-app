@@ -8,7 +8,7 @@ import { cycleSegments, deloadLine, lastSessionView, rirLabel, workoutLetter } f
 import { todayIso } from "@/lib/formatDate";
 import type { CycleInfo, HistorySession, ProgramQueue, WeekSummary } from "@/types/insights";
 
-/** Ciclo: semana N de 4, RIR alvo e dias até o deload. */
+/** Ciclo: semana N de 4 (pelos treinos), RIR alvo e treinos até o deload. */
 export function CycleCard({ cycle }: { cycle: CycleInfo }) {
   const rir = rirLabel(cycle);
   return (
