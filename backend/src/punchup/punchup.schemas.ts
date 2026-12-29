@@ -46,6 +46,13 @@ export class PunchupSettings {
   @Prop({ type: Number, min: 2, max: 8, default: null })
   cadenceMaxSec: number | null;
 
+  /**
+   * Velocidade da fala das chamadas (rate do speechSynthesis). Escolhida pelo
+   * usuário nas configurações; 1,1 = normal (antes do ajuste era 1,35).
+   */
+  @Prop({ type: Number, min: 0.7, max: 1.6, default: 1.1 })
+  voiceRate: number;
+
   /** Volume do sino, 0–1. */
   @Prop({ min: 0, max: 1, default: 0.8 })
   bellVolume: number;

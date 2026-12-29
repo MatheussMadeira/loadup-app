@@ -289,6 +289,12 @@ describe('PunchUp (e2e)', () => {
     await http().patch('/punchup/settings').set(bearer(user.token)).send({ cadenceMinSec: 1, cadenceMaxSec: 5 }).expect(400);
     const back = await http().patch('/punchup/settings').set(bearer(user.token)).send({ cadenceMinSec: null, cadenceMaxSec: null }).expect(200);
     expect(back.body.settings).toMatchObject({ cadenceMinSec: null, cadenceMaxSec: null });
+    // Velocidade da voz: padrão 1,1; aceita 0,7–1,6.
+    expect(back.body.settings.voiceRate).toBe(1.1);
+    const slow = await http().patch('/punchup/settings').set(bearer(user.token)).send({ voiceRate: 0.9 }).expect(200);
+    expect(slow.body.settings.voiceRate).toBe(0.9);
+    await http().patch('/punchup/settings').set(bearer(user.token)).send({ voiceRate: 2 }).expect(400);
+    await http().patch('/punchup/settings').set(bearer(user.token)).send({ voiceRate: 0.5 }).expect(400);
   });
 
   describe('MCP (treinador via Claude)', () => {

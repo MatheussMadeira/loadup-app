@@ -253,6 +253,13 @@ export class UpdatePunchupSettingsDto {
   @IsMongoId({ each: true })
   heavyLegWorkoutIds?: string[];
 
+  /** Velocidade da fala das chamadas (0,7 = bem devagar · 1,6 = bem rápida). */
+  @IsOptional()
+  @IsNumber()
+  @Min(0.7)
+  @Max(1.6)
+  voiceRate?: number;
+
   /** Cadência das chamadas (P4): os dois juntos; null nos dois volta para a do nível. */
   @IsOptional()
   @IsInt()

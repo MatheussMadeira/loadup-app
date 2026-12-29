@@ -134,6 +134,7 @@ export interface SettingsInput {
   voice?: boolean;
   voiceEverySec?: number;
   bellVolume?: number;
+  voiceRate?: number;
   stance?: 'orthodox' | 'southpaw';
   equipment?: string[];
   weeklyBoxingTarget?: number;
@@ -242,6 +243,7 @@ export class PunchupService {
       'voice',
       'voiceEverySec',
       'bellVolume',
+      'voiceRate',
       'stance',
       'equipment',
       'weeklyBoxingTarget',
