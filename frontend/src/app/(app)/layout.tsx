@@ -92,8 +92,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <WorkoutFloatingButton />
           <PunchupFloatingButton />
           <BottomNavBar />
+          {/* No PWA a tela começa por baixo da barra de status do iPhone: o
+              aviso desce a área segura (no navegador ela é 0). */}
           <Toaster
             position="top-center"
+            offset={{ top: "calc(var(--safe-top) + 16px)" }}
+            mobileOffset={{ top: "calc(var(--safe-top) + 10px)" }}
             toastOptions={{
               style: {
                 background: "var(--lu-surface-2)",

@@ -219,7 +219,7 @@ export function RoundRunner({
         <span className="sub">{phaseSubtitle(view, roundSegments)}</span>
       </PhaseLabel>
 
-      <Timer $last10={view.last10} $prepare={view.phase === "prepare"} aria-live="off" aria-label={`Faltam ${formatClock(view.clockSec)}`}>
+      <Timer $last10={view.last10} $prepare={view.phase === "prepare"} $rest={view.phase === "rest"} aria-live="off" aria-label={`Faltam ${formatClock(view.clockSec)}`}>
         {view.phase === "prepare" ? view.clockSec : formatClock(view.clockSec)}
       </Timer>
 
@@ -476,12 +476,12 @@ const Screen = styled.div<{ $phase: EngineView["phase"]; $last10: boolean }>`
       justify-self: center;
     }
     .skip {
-      min-height: 48px;
+      min-height: 46px;
       padding: 0 10px;
     }
     .primary {
       grid-column: 1 / -1;
-      min-height: 52px;
+      min-height: 50px;
       border-color: var(--pu-rest-ink);
       background: var(--pu-rest-ink);
       color: var(--pu-rest-bg);
@@ -538,11 +538,13 @@ const PhaseLabel = styled.div<{ $phase: EngineView["phase"] }>`
   }
 `;
 
-const Timer = styled.div<{ $last10: boolean; $prepare: boolean }>`
+const Timer = styled.div<{ $last10: boolean; $prepare: boolean; $rest: boolean }>`
   text-align: center;
   font-family: var(--lu-font-display);
   font-weight: 700;
-  font-size: min(200px, 52vw);
+  /* Também pela altura: no PWA do iPhone as barras de cima e de baixo comem
+     a tela. No descanso, menor, para caberem o próximo round e os botões. */
+  font-size: ${({ $rest }) => ($rest ? "min(150px, 40vw, 17vh)" : "min(200px, 52vw, 24vh)")};
   line-height: 0.85;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;

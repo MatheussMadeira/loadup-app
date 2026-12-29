@@ -304,6 +304,10 @@ async function shoot(browser, route, theme, name, { reduced = false, scenario = 
     seed,
   );
   await page.goto(`${BASE}${route}`, { waitUntil: "networkidle0" });
+  // SHOTS_SAFE_TOP=47 simula a barra de status do iPhone no PWA (no Chrome a área segura é 0).
+  if (process.env.SHOTS_SAFE_TOP) {
+    await page.evaluate((px) => document.documentElement.style.setProperty("--safe-top", `${px}px`, "important"), process.env.SHOTS_SAFE_TOP);
+  }
   await new Promise((r) => setTimeout(r, 1500));
   if (click) {
     // "text:Rótulo" acha o botão pelo texto; senão, pelo aria-label.
@@ -363,8 +367,8 @@ function assertLocalBuild() {
     const puClick = {
       "pu-dor": "text:Senti dor",
       "pu-xp": "text:Enviar e ver XP",
-      "pu-pular-toast": "text:Pular próximo round",
-      "pu-prova-pular": "text:Pular próximo round",
+      "pu-pular-toast": "text:Pular round",
+      "pu-prova-pular": "text:Pular round",
     }[scenario];
     await shoot(browser, `/${route}`, theme, `${route.replace(/[\/?=]/g, "_")}-${theme}${scenario ? `-${scenario}` : ""}`, {
       scenario: scenario ?? null,

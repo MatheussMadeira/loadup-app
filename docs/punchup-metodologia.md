@@ -343,9 +343,9 @@ Peso 3 no sorteio (os outros drills, peso 1), e cada drill do treinador vale do 
 
 - **Passo lateral** (Iniciante, já existia);
 - **Pivô entrando e saindo** (Intermediário, novo);
-- **Macaco** (Intermediário, novo): o pé de trás pisa para fora e o corpo gira junto, abrindo um ângulo; o pé da frente acompanha e a base volta. *Descrição a confirmar com o treinador.*
+- **Macaco** (Intermediário, novo): o pé de trás pisa para fora e o corpo gira junto, abrindo um ângulo; o pé da frente acompanha e a base volta. *Confirmado pelo treinador (dez/2026).*
 - **Passo em L** (Avançado, já existia);
-- **Z-step** (Avançado, novo; a voz fala "passo em Z"): passo lateral, diagonal para trás pelo centro sem cruzar os pés e outro passo lateral no mesmo sentido. *Descrição a confirmar com o treinador.*
+- **Z-step** (Avançado, novo; a voz fala "passo em Z"): passo lateral, diagonal para trás pelo centro sem cruzar os pés e outro passo lateral no mesmo sentido. *Confirmado pelo treinador (dez/2026).*
 
 ### Combos do treinador
 
