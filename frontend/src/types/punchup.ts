@@ -244,6 +244,8 @@ export interface PunchupSettings {
   voice: boolean;
   voiceEverySec: 10 | 7 | 4;
   bellVolume: number;
+  /** Velocidade da fala das chamadas (0,7–1,6; padrão 1,1). */
+  voiceRate?: number;
   stance: PunchupStance;
   equipment: PunchupEquipment[];
   weeklyBoxingTarget: number;

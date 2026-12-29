@@ -57,6 +57,8 @@ export interface CallContext {
   equipment?: PunchupEquipment[];
   /** Guarda: o lado do cruzado e do upper na voz ("cruzado de esquerda"). */
   stance?: ComboStance;
+  /** Velocidade da voz (configurações): mais lenta, mais tempo entre as chamadas. */
+  speechRate?: number;
 }
 
 /** Padrão por nível, se o conteúdo não trouxer a cadência (cache antigo). */
@@ -89,6 +91,8 @@ const CALL_PER_ACTION_SEC = 0.6;
  * velocidade da chamada).
  */
 const SPEECH_SEC_PER_CHAR = 0.065;
+/** Velocidade em que o SPEECH_SEC_PER_CHAR foi medido. */
+const SPEECH_REFERENCE_RATE = 1.35;
 /** Sem chamada nova perto do fim do segmento. */
 const SEGMENT_TAIL_SEC = 1.5;
 /** O drill de footwork é repetido a cada tanto. */
@@ -200,11 +204,12 @@ const hasDefense = (combo: string) => combo.split("-").some((t) => DEFENSE_TOKEN
 
 // ─────────── Chamadas de um round ───────────
 
-function interval(cadence: Cadence, rand: () => number, combo?: string, speech?: string): number {
+function interval(cadence: Cadence, rand: () => number, combo?: string, speech?: string, speechRate = 1.1): number {
   const span = Math.max(0, cadence.maxSec - cadence.minSec);
   const sampled = Math.round((cadence.minSec + rand() * span) * 2) / 2;
   const needed = combo ? CALL_BASE_SEC + CALL_PER_ACTION_SEC * comboLength(combo) : 0;
-  const spoken = speech ? CALL_BASE_SEC + SPEECH_SEC_PER_CHAR * speech.length : 0;
+  const perChar = (SPEECH_SEC_PER_CHAR * SPEECH_REFERENCE_RATE) / Math.max(0.5, speechRate);
+  const spoken = speech ? CALL_BASE_SEC + perChar * speech.length : 0;
   return Math.max(sampled, needed, Math.round(spoken * 2) / 2);
 }
 
@@ -237,7 +242,7 @@ function comboCalls(
     memory.lastCombo = pick.key;
     const speech = comboSpeech(pick.item, ctx.stance);
     out.push({ atSec: t, kind, combo: pick.item, speech });
-    t += interval(cadence, rand, pick.item, speech);
+    t += interval(cadence, rand, pick.item, speech, ctx.speechRate);
   }
   return out;
 }

@@ -28,8 +28,7 @@ export function ComboChips({
     <StyledCombo $lg={size === "lg"} $inv={inverted} $n={parts.length} role="img" aria-label={`Combo ${comboText(combo, stance)}`}>
       {parts.map((p, i) => (
         <Fragment key={i}>
-          {/* Na tela do round o combo quebra linha: sem traço solto, só o espaço. */}
-          {i > 0 && size !== "lg" && <span className="dash" aria-hidden="true" />}
+          {/* Com os nomes, o combo quebra linha: sem traço (ficava solto), só o espaço. */}
           <span className={p.kind === "defense" ? "block def" : "block"}>
             {p.label}
             {(p.side || p.body) && <small>{[p.side, p.body ? "no corpo" : null].filter(Boolean).join(" · ")}</small>}
@@ -44,12 +43,12 @@ export function ComboChips({
  * Tamanho do chip grande pelo número de ações. Com os nomes, combos longos
  * quebram em duas linhas (o golpe inteiro nunca quebra).
  */
-const LG_SIZES: Record<number, { box: number; font: number; def: number; dash: number; pad: number; sub: number }> = {
-  2: { box: 96, font: 52, def: 40, dash: 16, pad: 16, sub: 14 },
-  3: { box: 84, font: 42, def: 34, dash: 12, pad: 12, sub: 13 },
-  4: { box: 76, font: 36, def: 28, dash: 10, pad: 10, sub: 12 },
-  5: { box: 68, font: 31, def: 24, dash: 8, pad: 8, sub: 11 },
-  6: { box: 62, font: 28, def: 21, dash: 7, pad: 7, sub: 10 },
+const LG_SIZES: Record<number, { box: number; font: number; def: number; pad: number; sub: number }> = {
+  2: { box: 96, font: 52, def: 40, pad: 16, sub: 14 },
+  3: { box: 84, font: 42, def: 34, pad: 12, sub: 13 },
+  4: { box: 76, font: 36, def: 28, pad: 10, sub: 12 },
+  5: { box: 68, font: 31, def: 24, pad: 8, sub: 11 },
+  6: { box: 62, font: 28, def: 21, pad: 7, sub: 10 },
 };
 const lg = (n: number) => LG_SIZES[Math.min(6, Math.max(2, n))];
 
@@ -58,14 +57,15 @@ const StyledCombo = styled.span<{ $lg: boolean; $inv: boolean; $n: number }>`
   align-items: center;
   flex-wrap: wrap;
   justify-content: center;
-  gap: ${({ $lg }) => ($lg ? "10px 8px" : "4px 0")};
+  gap: ${({ $lg }) => ($lg ? "10px 8px" : "6px")};
   .block {
     display: inline-flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     min-width: ${({ $lg, $n }) => ($lg ? `${lg($n).box}px` : "28px")};
-    min-height: ${({ $lg, $n }) => ($lg ? `${lg($n).box}px` : "28px")};
+    /* Mesma altura com ou sem "de esquerda" embaixo. */
+    min-height: ${({ $lg, $n }) => ($lg ? `${lg($n).box}px` : "34px")};
     padding: ${({ $lg, $n }) => ($lg ? `6px ${lg($n).pad}px` : "3px 7px")};
     white-space: nowrap;
     border-radius: ${({ $lg, $n }) => ($lg ? `${Math.round(lg($n).box / 5.5)}px` : "7px")};
@@ -90,11 +90,6 @@ const StyledCombo = styled.span<{ $lg: boolean; $inv: boolean; $n: number }>`
     letter-spacing: 0.08em;
     text-transform: uppercase;
     margin-top: 2px;
-  }
-  .dash {
-    width: ${({ $lg, $n }) => ($lg ? `${lg($n).dash}px` : "6px")};
-    height: ${({ $lg }) => ($lg ? "4px" : "2px")};
-    background: ${({ $inv }) => ($inv ? "#FFFFFF" : "var(--lu-box)")};
   }
 `;
 

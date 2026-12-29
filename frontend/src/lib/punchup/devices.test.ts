@@ -91,6 +91,27 @@ describe("voz dos combos", () => {
     expect(voice.hasPortuguese()).toBe(false);
   });
 
+  it("chamada na velocidade escolhida (padrão 1,1; fora da faixa é limitada)", () => {
+    const rates: number[] = [];
+    const synth = { speak: vi.fn((u: { rate: number }) => rates.push(u.rate)), cancel: vi.fn(), getVoices: () => [] };
+    class U {
+      lang = "";
+      voice: unknown = null;
+      rate = 1;
+      constructor(public text: string) {}
+    }
+    const voice = createPunchupVoice(synth as never, U as never);
+    voice.sayCall("jab");
+    voice.setCallRate(0.85);
+    voice.sayCall("jab");
+    voice.say("Bom treino");
+    voice.setCallRate(5);
+    voice.sayCall("jab");
+    voice.setCallRate(null);
+    voice.sayCall("jab");
+    expect(rates).toEqual([1.1, 0.85, 0.85, 1.6, 1.1]);
+  });
+
   it("sem speechSynthesis: não quebra", () => {
     const voice = createPunchupVoice(null, null);
     expect(voice.available()).toBe(false);

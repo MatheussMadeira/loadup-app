@@ -262,6 +262,8 @@ export function completionPayload(run: PunchupRun, form: FinishForm): CompletePu
 // ─────────── Guardado no aparelho ───────────
 
 const RUN_KEY = "loadup-punchup-run";
+/** Avisa quem mostra o treino fora da tela dele (botão flutuante). */
+export const RUN_CHANGED_EVENT = "punchup-run-changed";
 
 export function loadRun(userId: string | null): PunchupRun | null {
   if (typeof localStorage === "undefined" || !userId) return null;
@@ -278,6 +280,7 @@ export function saveRun(run: PunchupRun | null): void {
   if (typeof localStorage === "undefined") return;
   if (run) localStorage.setItem(RUN_KEY, JSON.stringify(run));
   else localStorage.removeItem(RUN_KEY);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(RUN_CHANGED_EVENT));
 }
 
 /** Treino largado há mais de 12 h não volta sozinho. */

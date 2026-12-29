@@ -237,9 +237,11 @@ export function RoundRunner({
         {view.last10 && <Chip $tone="ink">Tac · tac · 10 s finais</Chip>}
         {showFlash && !view.last10 && <Chip $tone="ink">{showFlash}</Chip>}
         {view.phase === "rest" && step?.kind === "rest" && !confirmSkip && (
-          <>
-            <Chip $tone="ink">Bipes em 3 · 2 · 1</Chip>
-            <button type="button" className="skip" onClick={() => onChangeClock(skipStep(clock, timeline, Date.now()))}>
+          <div className="restActions">
+            <Chip $tone="ink" className="hint">
+              Bipes em 3 · 2 · 1
+            </Chip>
+            <button type="button" className="skip primary" onClick={() => onChangeClock(skipStep(clock, timeline, Date.now()))}>
               Pular descanso
             </button>
             <button
@@ -247,12 +249,12 @@ export function RoundRunner({
               className="skip"
               onClick={() => (run.isTest ? setConfirmSkip("round") : onSkipRound(step.roundIndex))}
             >
-              Pular próximo round
+              Pular round {step.roundIndex + 1}
             </button>
             <button type="button" className="skip" onClick={() => (run.isTest ? setConfirmSkip("block") : onSkipBlock())}>
-              Pular para o próximo bloco
+              Pular resto do bloco
             </button>
-          </>
+          </div>
         )}
         {view.phase === "rest" && step?.kind === "rest" && confirmSkip && (
           <div className="confirm" role="alertdialog" aria-label="Pular na prova">
@@ -463,6 +465,29 @@ const Screen = styled.div<{ $phase: EngineView["phase"]; $last10: boolean }>`
     background: transparent;
     color: inherit;
     font: 600 15px var(--lu-font-body);
+  }
+  .restActions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    .hint {
+      grid-column: 1 / -1;
+      justify-self: center;
+    }
+    .skip {
+      min-height: 48px;
+      padding: 0 10px;
+    }
+    .primary {
+      grid-column: 1 / -1;
+      min-height: 52px;
+      border-color: var(--pu-rest-ink);
+      background: var(--pu-rest-ink);
+      color: var(--pu-rest-bg);
+      font-weight: 700;
+      font-size: 16px;
+    }
   }
   .skip.danger {
     border-color: #0a0a0b;

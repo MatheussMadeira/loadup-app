@@ -261,3 +261,14 @@ describe("pular round e bloco", () => {
     expect(estimateXp(rules as never, { level: "beginner", workSec: 600, completedAll: false, partial: true, short: false })).toBe(60);
   });
 });
+
+describe("botão flutuante do PunchUp", () => {
+  it("mostra treino em andamento; some no fim e depois de 12 h", async () => {
+    const { resumableRun } = await import("@/components/punchup/PunchupFloatingButton");
+    const run = newRun(base, blocks, 0);
+    expect(resumableRun(run, 1000)).toBe(run);
+    expect(resumableRun({ ...run, stage: "finish" }, 1000)).toBeNull();
+    expect(resumableRun(run, 13 * 3600_000)).toBeNull();
+    expect(resumableRun(null, 0)).toBeNull();
+  });
+});

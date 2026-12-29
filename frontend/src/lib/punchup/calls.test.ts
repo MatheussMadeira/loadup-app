@@ -76,8 +76,10 @@ describe("chamadas do round", () => {
     for (let k = 1; k < calls.length; k++) {
       const gap = calls[k].atSec - calls[k - 1].atSec;
       const needed = 0.8 + 0.6 * calls[k - 1].combo!.split("-").length;
+      // Piso da fala na velocidade padrão (1,1): 0,8 s + 0,08 s por letra, em meios segundos.
+      const spoken = Math.round((0.8 + ((0.065 * 1.35) / 1.1) * calls[k - 1].speech!.length) * 2) / 2;
       expect(gap).toBeGreaterThanOrEqual(Math.min(3, needed) - 1e-9);
-      expect(gap).toBeLessThanOrEqual(Math.max(4, needed) + 1e-9);
+      expect(gap).toBeLessThanOrEqual(Math.max(4, needed, spoken) + 1e-9);
     }
     expect(calls[calls.length - 1].atSec).toBeLessThanOrEqual(40 - 1.5);
   });
@@ -296,6 +298,15 @@ describe("tempo da fala com os nomes", () => {
     expect(speech).toBe("jab, direto, cruzado de esquerda, cruzado de direita, upper de esquerda, upper de direita");
     // 0,8 s + 0,065 s por letra ≈ 6,5 s (a cadência de 2 s não vale aqui).
     expect(calls[1].atSec - calls[0].atSec).toBeGreaterThanOrEqual(6);
+  });
+
+  it("voz mais lenta nas configurações: mais tempo entre as chamadas", () => {
+    const seg: RoundSegment[] = [{ type: "combo", durationSec: 60, intensity: 2, combos: ["1-2-3-4"] }];
+    const gap = (speechRate: number) => {
+      const [calls] = callsForRound({ title: "x", cues: "", templateId: "t" }, seg, 0, "shadow", ctx({ cadence: { minSec: 2, maxSec: 2 }, speechRate }), 0);
+      return calls[1].atSec - calls[0].atSec;
+    };
+    expect(gap(0.85)).toBeGreaterThan(gap(1.25));
   });
 
   it("canhoto: a voz do round troca o lado", () => {

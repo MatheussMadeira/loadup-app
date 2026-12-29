@@ -32,6 +32,7 @@ import {
   toggleItem,
 } from "@/lib/punchup/run";
 import { CallContext, effectiveCadence } from "@/lib/punchup/calls";
+import { clampCallRate, getPunchupVoice } from "@/lib/punchup/voice";
 import { createWakeLock } from "@/lib/punchup/wakeLock";
 import { tokenStorage } from "@/lib/tokenStorage";
 import type { PunchupEquipment, PunchupPain, PunchupStance } from "@/types/punchup";
@@ -117,6 +118,8 @@ export default function PunchupWorkoutPage() {
   const runEquipment = run?.equipment.join(",") ?? "";
   const { cadenceMinSec, cadenceMaxSec } = settings;
   const stance = (settings as { stance?: PunchupStance }).stance ?? "orthodox";
+  const speechRate = clampCallRate((settings as { voiceRate?: number }).voiceRate);
+  useEffect(() => getPunchupVoice().setCallRate(speechRate), [speechRate]);
   const callContext = useMemo<CallContext | null>(
     () =>
       runClientId && runLevel && runBlockIndex !== undefined
@@ -127,9 +130,10 @@ export default function PunchupWorkoutPage() {
             seed: `${runClientId}:${runBlockIndex}`,
             equipment: runEquipment ? (runEquipment.split(",") as PunchupEquipment[]) : [],
             stance,
+            speechRate,
           }
         : null,
-    [runClientId, runBlockIndex, runLevel, runEquipment, content.data, cadenceMinSec, cadenceMaxSec, stance],
+    [runClientId, runBlockIndex, runLevel, runEquipment, content.data, cadenceMinSec, cadenceMaxSec, stance, speechRate],
   );
 
   // Tela acesa enquanto há treino; solta no fim.
@@ -144,6 +148,28 @@ export default function PunchupWorkoutPage() {
     };
   }, [training]);
   useEffect(() => () => void wake.current.release(), []);
+
+  // Saiu da tela do treino (botão, aba ou gesto de voltar) com o round correndo:
+  // pausa e cala a voz. Volta pelo botão flutuante do PunchUp.
+  useEffect(
+    () => () => {
+      // Depois do commit: no modo estrito do dev o efeito desmonta e monta de
+      // novo na mesma tela, e aí não é saída.
+      window.setTimeout(() => {
+        if (window.location.pathname === "/punchup/treino") return;
+        getPunchupVoice().cancel();
+        const current = loadRun(tokenStorage.getUserId());
+        if (current?.stage === "block" && current.clock && current.clock.pausedAt === null) {
+          saveRun(pauseRun(current, Date.now()));
+        }
+      }, 0);
+    },
+    [],
+  );
+
+  const exit = useCallback(() => {
+    router.push("/home");
+  }, [router]);
 
   if (run === undefined) return null;
 
@@ -266,6 +292,7 @@ export default function PunchupWorkoutPage() {
           setRun(startNextBlock(r, blocks, Date.now()));
         }}
         warnTest={r.isTest && !!next.rounds?.length}
+        onExit={exit}
         onSkip={() => skipWithUndo(r, skipNextBlock(r, blocks, Date.now()), `${next.title} pulado`)}
       />
     );
@@ -317,6 +344,7 @@ export default function PunchupWorkoutPage() {
             }}
             onPain={() => setPainOpen(true)}
             onEnd={() => setRun(endEarly(r, partial(), Date.now()))}
+            onExit={exit}
           />
         )}
         {painOpen && <PainScreen onStop={onPainStop} onDiscomfort={onPainDiscomfort} />}
@@ -341,6 +369,7 @@ export default function PunchupWorkoutPage() {
           setRun(lap.blockDone ? finishBlock(lap.run, blocks, { workSec: 0, shadowRounds: 0 }, Date.now()) : lap.run);
         }}
         onSkipRest={() => setRun({ ...r, lapRestEndsAt: null })}
+        onExit={exit}
         onPain={() => setPainOpen(true)}
         onEnd={() => setRun(endEarly(r, partial(), Date.now()))}
       />

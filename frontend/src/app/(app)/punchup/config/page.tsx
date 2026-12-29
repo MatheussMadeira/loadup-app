@@ -11,7 +11,8 @@ import { usePunchupContent, usePunchupProgress, useUpdatePunchupSettings } from 
 import { getPunchupAudio } from "@/lib/punchup/audio";
 import { DEFAULT_CADENCE } from "@/lib/punchup/calls";
 import { LEVEL_LABEL } from "@/lib/punchup/plan";
-import { getPunchupVoice } from "@/lib/punchup/voice";
+import { CALL_RATE_OPTIONS, clampCallRate, getPunchupVoice } from "@/lib/punchup/voice";
+import { comboSpeech } from "@/lib/punchup/combo";
 import type { PunchupEquipment, PunchupLevel } from "@/types/punchup";
 
 import { LoadingState, OfflineEmpty } from "../components/common";
@@ -24,6 +25,13 @@ const CADENCE_OPTIONS: Array<{ value: string; label: string; min: number | null;
   { value: "4-5", label: "4–5 s", min: 4, max: 5 },
   { value: "5-6", label: "5–6 s", min: 5, max: 6 },
 ];
+
+/** Opção mais próxima da velocidade salva (o MCP ou outro app podem gravar valores entre as opções). */
+function rateValue(rate?: number): string {
+  const r = clampCallRate(rate);
+  const near = CALL_RATE_OPTIONS.reduce((best, o) => (Math.abs(o.value - r) < Math.abs(best.value - r) ? o : best));
+  return String(near.value);
+}
 
 function cadenceValue(min?: number | null, max?: number | null): string {
   if (typeof min !== "number" || typeof max !== "number") return "level";
@@ -79,6 +87,34 @@ export default function PunchupSettingsPage() {
           </button>
         </SwitchRow>
         {!hasPt && <Text $muted $size={13}>Sem voz em português neste aparelho: o combo aparece na tela do mesmo jeito.</Text>}
+        <Row $between>
+          <Mono>Velocidade da voz</Mono>
+          <button
+            type="button"
+            className="inline-link"
+            style={{ background: "none", border: 0, padding: 0 }}
+            onClick={() => {
+              const voice = getPunchupVoice();
+              voice.setCallRate(s.voiceRate);
+              voice.sayCall(comboSpeech("1-2-3-2", s.stance ?? "orthodox"));
+            }}
+          >
+            Ouvir exemplo
+          </button>
+        </Row>
+        <Segmented
+          ariaLabel="Velocidade da voz"
+          options={CALL_RATE_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
+          value={rateValue(s.voiceRate)}
+          onChange={(v) => {
+            const rate = Number(v);
+            save({ voiceRate: rate });
+            const voice = getPunchupVoice();
+            voice.setCallRate(rate);
+            voice.sayCall(comboSpeech("1-2-3-2", s.stance ?? "orthodox"));
+          }}
+        />
+        <Text $muted $size={13}>Mais devagar também espaça um pouco as chamadas, para uma não atropelar a outra.</Text>
         <Mono>Cadência das chamadas</Mono>
         <Segmented
           ariaLabel="Cadência das chamadas"

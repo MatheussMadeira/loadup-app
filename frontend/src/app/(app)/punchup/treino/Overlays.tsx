@@ -42,6 +42,7 @@ export function PausedScreen({
   onSkipRound,
   onPain,
   onEnd,
+  onExit,
 }: {
   info: string;
   /** "Pular este round" (no meio dele) ou "Pular próximo round" (no descanso); null sem round pela frente. */
@@ -51,6 +52,8 @@ export function PausedScreen({
   onSkipRound: () => void;
   onPain: () => void;
   onEnd: () => void;
+  /** Sair para o resto do app: o treino fica pausado e volta pelo botão flutuante. */
+  onExit: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const [confirmSkip, setConfirmSkip] = useState(false);
@@ -71,6 +74,7 @@ export function PausedScreen({
           {confirmSkip ? TEST_WARNING : skipLabel}
         </SecondaryButton>
       )}
+      <SecondaryButton onClick={onExit}>Sair do treino · fica pausado</SecondaryButton>
       <SecondaryButton $tone="warn" onClick={onPain}>
         <WarnIcon size={18} /> Senti dor
       </SecondaryButton>
@@ -136,6 +140,7 @@ export function TransitionScreen({
   warnTest,
   onStart,
   onSkip,
+  onExit,
 }: {
   done: SessionBlock;
   next: SessionBlock;
@@ -147,6 +152,7 @@ export function TransitionScreen({
   warnTest: boolean;
   onStart: () => void;
   onSkip: () => void;
+  onExit: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [confirmSkip, setConfirmSkip] = useState(false);
@@ -193,6 +199,7 @@ export function TransitionScreen({
       >
         {confirmSkip ? TEST_WARNING : "Pular este bloco"}
       </SecondaryButton>
+      <SecondaryButton onClick={onExit}>Sair do treino</SecondaryButton>
     </Full>
   );
 }

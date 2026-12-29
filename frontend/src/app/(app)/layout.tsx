@@ -7,6 +7,7 @@ import styled from "styled-components";
 
 import BottomNavBar from "@/components/BottomNavBar";
 import WorkoutFloatingButton from "@/components/WorkoutFloatingButton";
+import PunchupFloatingButton from "@/components/punchup/PunchupFloatingButton";
 import { PageMotion } from "@/components/motion/PageMotion";
 import { MotionConfig } from "motion/react";
 import { RestAlertsProvider } from "@/app/(app)/train/context/RestAlertsContext";
@@ -89,6 +90,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </StyledContent>
           <OfflineSyncBadge hidden={pathname.startsWith("/train")} />
           <WorkoutFloatingButton />
+          <PunchupFloatingButton />
           <BottomNavBar />
           <Toaster
             position="top-center"

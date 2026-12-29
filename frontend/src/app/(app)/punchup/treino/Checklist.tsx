@@ -23,10 +23,12 @@ interface Props {
   onSkipRest: () => void;
   onPain: () => void;
   onEnd: () => void;
+  /** Sair para o resto do app; o treino continua salvo. */
+  onExit: () => void;
 }
 
 /** Bloco fora do round (PU_Circuito): aquecimento, circuito e desaquecimento em checklist. */
-export function Checklist({ run, block, blockNumber, blockCount, glossary, online, onToggle, onCompleteLap, onSkipRest, onPain, onEnd }: Props) {
+export function Checklist({ run, block, blockNumber, blockCount, glossary, online, onToggle, onCompleteLap, onSkipRest, onPain, onEnd, onExit }: Props) {
   const [now, setNow] = useState(() => Date.now());
   const [timer, setTimer] = useState<{ index: number; endsAt: number } | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
@@ -121,6 +123,7 @@ export function Checklist({ run, block, blockNumber, blockCount, glossary, onlin
       </PrimaryButton>
       {!allDone && <Text $muted $size={13}>Dá para concluir sem marcar tudo: vale o que você fez.</Text>}
       <div className="secondary">
+        <SecondaryButton onClick={onExit}>Sair do treino</SecondaryButton>
         <SecondaryButton $tone="warn" onClick={onPain}>
           Senti dor
         </SecondaryButton>
