@@ -115,16 +115,26 @@ describe("editor de round", () => {
 });
 
 describe("combos", () => {
-  it("blocos, voz e texto", () => {
+  it("blocos, voz e texto pelo nome do golpe", () => {
     expect(parseCombo("1-2-3b")).toEqual([
-      { kind: "punch", label: "1", body: false },
-      { kind: "punch", label: "2", body: false },
-      { kind: "punch", label: "3", body: true },
+      { kind: "punch", label: "JAB", number: 1, body: false },
+      { kind: "punch", label: "DIRETO", number: 2, body: false },
+      { kind: "punch", label: "CRUZADO", side: "de esquerda", number: 3, body: true },
     ]);
     expect(parseCombo("slip-2")[0]).toEqual({ kind: "defense", label: "SLIP", body: false });
-    expect(comboSpeech("1-2-3b")).toBe("um-dois-três corpo");
-    expect(comboSpeech("slip-2")).toBe("esquiva, dois");
-    expect(comboText("roll-3")).toBe("pêndulo, 3");
+    expect(comboSpeech("1-2-3b")).toBe("jab, direto, cruzado de esquerda no corpo");
+    expect(comboSpeech("4-5-6")).toBe("cruzado de direita, upper de esquerda, upper de direita");
+    expect(comboSpeech("1b-2b")).toBe("jab no corpo, direto no corpo");
+    expect(comboSpeech("slip-2")).toBe("esquiva, direto");
+    expect(comboText("roll-3")).toBe("pêndulo, cruzado de esquerda");
+    // Golpe além do 6: fica o número até o treinador definir.
+    expect(comboSpeech("7")).toBe("sete");
+  });
+
+  it("guarda canhota troca o lado do cruzado e do upper", () => {
+    expect(comboSpeech("3-4", "southpaw")).toBe("cruzado de direita, cruzado de esquerda");
+    expect(comboText("5b-6", "southpaw")).toBe("upper de direita no corpo, upper de esquerda");
+    expect(parseCombo("1-3", "southpaw")[1]).toMatchObject({ label: "CRUZADO", side: "de direita" });
   });
 });
 

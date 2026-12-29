@@ -9,7 +9,7 @@ import type {
   RoundSpec,
 } from "@/types/punchup";
 
-import { comboLength, comboSpeech, parseCombo } from "./combo";
+import { ComboStance, comboLength, comboSpeech, parseCombo } from "./combo";
 
 /**
  * Chamadas do round (fase P4, docs/punchup-metodologia.md seção 12). Cada
@@ -55,6 +55,8 @@ export interface CallContext {
   seed: string;
   /** Equipamento da sessão (Sombra com peso: com ou sem halter). */
   equipment?: PunchupEquipment[];
+  /** Guarda: o lado do cruzado e do upper na voz ("cruzado de esquerda"). */
+  stance?: ComboStance;
 }
 
 /** Padrão por nível, se o conteúdo não trouxer a cadência (cache antigo). */
@@ -81,6 +83,12 @@ export const SEGMENT_CALL_DELAY_SEC = 0.6;
 /** Tempo mínimo de uma chamada: reação + cada golpe ou defesa. */
 const CALL_BASE_SEC = 0.8;
 const CALL_PER_ACTION_SEC = 0.6;
+/**
+ * Fala dos golpes pelo nome ("cruzado de esquerda" é mais longo que "três"):
+ * a chamada seguinte espera a fala terminar (≈ 15 letras por segundo na
+ * velocidade da chamada).
+ */
+const SPEECH_SEC_PER_CHAR = 0.065;
 /** Sem chamada nova perto do fim do segmento. */
 const SEGMENT_TAIL_SEC = 1.5;
 /** O drill de footwork é repetido a cada tanto. */
@@ -192,11 +200,12 @@ const hasDefense = (combo: string) => combo.split("-").some((t) => DEFENSE_TOKEN
 
 // ─────────── Chamadas de um round ───────────
 
-function interval(cadence: Cadence, rand: () => number, combo?: string): number {
+function interval(cadence: Cadence, rand: () => number, combo?: string, speech?: string): number {
   const span = Math.max(0, cadence.maxSec - cadence.minSec);
   const sampled = Math.round((cadence.minSec + rand() * span) * 2) / 2;
   const needed = combo ? CALL_BASE_SEC + CALL_PER_ACTION_SEC * comboLength(combo) : 0;
-  return Math.max(sampled, needed);
+  const spoken = speech ? CALL_BASE_SEC + SPEECH_SEC_PER_CHAR * speech.length : 0;
+  return Math.max(sampled, needed, Math.round(spoken * 2) / 2);
 }
 
 /** Chamadas de combo ou defesa ao longo do segmento (com o lembrete no meio, se houver). */
@@ -226,8 +235,9 @@ function comboCalls(
     const pick = pickWeighted(pool, rand, memory.lastCombo);
     if (!pick) break;
     memory.lastCombo = pick.key;
-    out.push({ atSec: t, kind, combo: pick.item, speech: comboSpeech(pick.item) });
-    t += interval(cadence, rand, pick.item);
+    const speech = comboSpeech(pick.item, ctx.stance);
+    out.push({ atSec: t, kind, combo: pick.item, speech });
+    t += interval(cadence, rand, pick.item, speech);
   }
   return out;
 }
@@ -262,7 +272,7 @@ const SHORT_FALLBACK = ["1", "2", "1-2", "1-1", "3", "2-3", "1b", "5", "6", "1-3
 /** Só golpes 1 a 6, com ou sem "b" (corpo). */
 export const isPunchesOnly = (combo: string) => {
   const parts = parseCombo(combo);
-  return parts.length > 0 && parts.every((p) => p.kind === "punch" && Number(p.label) >= 1 && Number(p.label) <= 6);
+  return parts.length > 0 && parts.every((p) => p.kind === "punch" && (p.number ?? 0) >= 1 && (p.number ?? 0) <= 6);
 };
 
 export function comboPool(round: RoundSpec, segment: RoundSegment, ctx: CallContext): Weighted<string>[] {

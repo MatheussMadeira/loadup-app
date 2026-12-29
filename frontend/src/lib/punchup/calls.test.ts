@@ -123,9 +123,9 @@ describe("chamadas do round", () => {
     expect(comboPool(round, segments[0], ctx()).find((p) => p.item === "1-2")?.weight).toBe(4);
   });
 
-  it("voz curta: hífen entre golpes, vírgula depois da defesa", () => {
+  it("voz pelo nome do golpe, vírgula entre as ações", () => {
     const fixed: RoundSegment[] = [{ type: "combo", durationSec: 10, intensity: 2, combos: ["SL-2"] }];
-    expect(callsForRound(round, fixed, 0, "shadow", ctx(), 0)[0][0]).toMatchObject({ combo: "sl-2", speech: "esquiva, dois" });
+    expect(callsForRound(round, fixed, 0, "shadow", ctx(), 0)[0][0]).toMatchObject({ combo: "sl-2", speech: "esquiva, direto" });
   });
 
   it("sem biblioteca (cache antigo): os combos do round", () => {
@@ -280,10 +280,27 @@ describe("conteúdo do treinador (P5)", () => {
   });
 
   it("finta e passo atrás no chip, na voz e no texto acessível", () => {
-    expect(comboSpeech("feint-2")).toBe("finta, dois");
-    expect(comboSpeech("1-back-1-2")).toBe("um, passo atrás, um-dois");
+    expect(comboSpeech("feint-2")).toBe("finta, direto");
+    expect(comboSpeech("1-back-1-2")).toBe("jab, passo atrás, jab, direto");
     expect(parseCombo("feint-2")[0]).toEqual({ kind: "defense", label: "FINTA", body: false });
-    expect(comboText("1-back-1-2")).toBe("1, passo atrás, 1, 2");
+    expect(comboText("1-back-1-2")).toBe("jab, passo atrás, jab, direto");
   });
 });
 
+
+describe("tempo da fala com os nomes", () => {
+  it("a chamada seguinte espera a fala do combo longo terminar", () => {
+    const seg: RoundSegment[] = [{ type: "combo", durationSec: 60, intensity: 2, combos: ["1-2-3-4-5-6"] }];
+    const calls = callsForRound({ title: "x", cues: "", templateId: "t" }, seg, 0, "shadow", ctx({ cadence: { minSec: 2, maxSec: 2 } }), 0)[0];
+    const speech = calls[0].speech!;
+    expect(speech).toBe("jab, direto, cruzado de esquerda, cruzado de direita, upper de esquerda, upper de direita");
+    // 0,8 s + 0,065 s por letra ≈ 6,5 s (a cadência de 2 s não vale aqui).
+    expect(calls[1].atSec - calls[0].atSec).toBeGreaterThanOrEqual(6);
+  });
+
+  it("canhoto: a voz do round troca o lado", () => {
+    const seg: RoundSegment[] = [{ type: "combo", durationSec: 10, intensity: 2, combos: ["3"] }];
+    const [calls] = callsForRound({ title: "x", cues: "", templateId: "t" }, seg, 0, "shadow", ctx({ stance: "southpaw" }), 0);
+    expect(calls[0].speech).toBe("cruzado de direita");
+  });
+});

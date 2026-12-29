@@ -34,7 +34,7 @@ import {
 import { CallContext, effectiveCadence } from "@/lib/punchup/calls";
 import { createWakeLock } from "@/lib/punchup/wakeLock";
 import { tokenStorage } from "@/lib/tokenStorage";
-import type { PunchupEquipment, PunchupPain } from "@/types/punchup";
+import type { PunchupEquipment, PunchupPain, PunchupStance } from "@/types/punchup";
 
 import { Checklist } from "./Checklist";
 import { FinishForm, FinishResult, FinishXp } from "./Finish";
@@ -116,6 +116,7 @@ export default function PunchupWorkoutPage() {
   const runLevel = run?.level;
   const runEquipment = run?.equipment.join(",") ?? "";
   const { cadenceMinSec, cadenceMaxSec } = settings;
+  const stance = (settings as { stance?: PunchupStance }).stance ?? "orthodox";
   const callContext = useMemo<CallContext | null>(
     () =>
       runClientId && runLevel && runBlockIndex !== undefined
@@ -125,9 +126,10 @@ export default function PunchupWorkoutPage() {
             cadence: effectiveCadence(runLevel, content.data?.cadence, { cadenceMinSec, cadenceMaxSec }),
             seed: `${runClientId}:${runBlockIndex}`,
             equipment: runEquipment ? (runEquipment.split(",") as PunchupEquipment[]) : [],
+            stance,
           }
         : null,
-    [runClientId, runBlockIndex, runLevel, runEquipment, content.data, cadenceMinSec, cadenceMaxSec],
+    [runClientId, runBlockIndex, runLevel, runEquipment, content.data, cadenceMinSec, cadenceMaxSec, stance],
   );
 
   // Tela acesa enquanto há treino; solta no fim.

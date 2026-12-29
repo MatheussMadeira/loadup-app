@@ -86,7 +86,7 @@ describe("voz dos combos", () => {
     }
     const voice = createPunchupVoice(synth as never, U as never);
     voice.sayCombo("1-2-3b");
-    expect(spoken).toEqual(["um-dois-três corpo"]);
+    expect(spoken).toEqual(["jab, direto, cruzado de esquerda no corpo"]);
     expect(synth.cancel).toHaveBeenCalled();
     expect(voice.hasPortuguese()).toBe(false);
   });

@@ -301,11 +301,11 @@ Exemplos: `r3-combo` = combo 45 s, footwork 30 s, defesa 45 s, combo 30 s, livre
 
 ### Motor de chamadas
 
-- **Cadência:** intervalo sorteado entre o mínimo e o máximo do nível: Iniciante 4–5 s, Intermediário 3–4 s, Avançado 2–3 s (F25 para a direção; os números são decisão de produto). O treinador muda o padrão do nível (`set_punchup_cadence`) e o usuário pode escolher outra nas configurações. Combos longos ganham tempo: nunca menos que 0,8 s + 0,6 s por golpe ou defesa.
+- **Cadência:** intervalo sorteado entre o mínimo e o máximo do nível: Iniciante 4–5 s, Intermediário 3–4 s, Avançado 2–3 s (F25 para a direção; os números são decisão de produto). O treinador muda o padrão do nível (`set_punchup_cadence`) e o usuário pode escolher outra nas configurações. Combos longos ganham tempo: nunca menos que 0,8 s + 0,6 s por golpe ou defesa, nem menos que o tempo de falar o combo pelos nomes (0,8 s + 0,065 s por letra).
 - **Sorteio:** da biblioteca do nível, só itens ativos. Peso 4 para os combos do round, 3 para os que têm etiqueta do tema (jab, direto, cruzado, upper, corpo, defesa, ângulo, volume) e 1 para o resto. Nunca o mesmo combo duas vezes seguidas.
 - **Segmentos:** combo chama combos; defesa chama "defesa, contra" (`sl-2` → "esquiva, dois"); footwork chama o nome do drill no início e a cada 15 s; shadow livre e explosão têm uma chamada no início.
 - **Mesmas chamadas ao voltar:** o sorteio usa uma semente da sessão e do bloco. Se o app recarregar ou a tela apagar, as chamadas são as mesmas e o relógio continua do ponto certo.
-- **Voz curta:** golpes seguidos saem ligados ("um-dois-três"), defesas separadas por vírgula ("esquiva, dois"), corpo como "corpo" ("três corpo"); a voz fala mais rápido nas chamadas.
+- **Voz e tela pelo nome do golpe (dez/2026, pedido do usuário):** 1 jab, 2 direto, 3 cruzado de esquerda, 4 cruzado de direita, 5 upper de esquerda, 6 upper de direita (lado pela guarda: no canhoto, 3 é o cruzado de direita); "b" vira "no corpo" ("direto no corpo"). Ações separadas por vírgula ("jab, direto, esquiva"); a voz fala mais rápido nas chamadas. Nos dados os combos seguem por número ("1-2-3b"). Golpe além do 6 continua pelo número.
 
 ### Ferramentas do treinador (MCP)
 

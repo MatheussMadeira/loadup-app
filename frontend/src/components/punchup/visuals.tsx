@@ -3,21 +3,36 @@
 import { Fragment } from "react";
 import styled from "styled-components";
 
-import { comboText, parseCombo } from "@/lib/punchup/combo";
+import { ComboStance, comboText, parseCombo } from "@/lib/punchup/combo";
 import { BLOCK_LABEL, blockSeconds, TemplateMap } from "@/lib/punchup/plan";
 import type { PunchupStance, RoundSegment, SessionBlock } from "@/types/punchup";
 
-/** Chip de combo: blocos numerados em carmim ligados por traço; defesas por nome. */
-export function ComboChips({ combo, size = "sm", inverted = false }: { combo: string; size?: "sm" | "lg"; inverted?: boolean }) {
-  const parts = parseCombo(combo);
+/**
+ * Chip de combo: um bloco carmim por golpe, com o nome (JAB, DIRETO, CRUZADO,
+ * UPPER) e embaixo o lado ("de esquerda") e "no corpo"; defesas por sigla.
+ * O lado segue a guarda (canhoto: cruzado de direita é o 3).
+ */
+export function ComboChips({
+  combo,
+  size = "sm",
+  inverted = false,
+  stance = "orthodox",
+}: {
+  combo: string;
+  size?: "sm" | "lg";
+  inverted?: boolean;
+  stance?: ComboStance;
+}) {
+  const parts = parseCombo(combo, stance);
   return (
-    <StyledCombo $lg={size === "lg"} $inv={inverted} $n={parts.length} role="img" aria-label={`Combo ${comboText(combo)}`}>
+    <StyledCombo $lg={size === "lg"} $inv={inverted} $n={parts.length} role="img" aria-label={`Combo ${comboText(combo, stance)}`}>
       {parts.map((p, i) => (
         <Fragment key={i}>
-          {i > 0 && <span className="dash" aria-hidden="true" />}
+          {/* Na tela do round o combo quebra linha: sem traço solto, só o espaço. */}
+          {i > 0 && size !== "lg" && <span className="dash" aria-hidden="true" />}
           <span className={p.kind === "defense" ? "block def" : "block"}>
             {p.label}
-            {p.body && <small>corpo</small>}
+            {(p.side || p.body) && <small>{[p.side, p.body ? "no corpo" : null].filter(Boolean).join(" · ")}</small>}
           </span>
         </Fragment>
       ))}
@@ -26,37 +41,40 @@ export function ComboChips({ combo, size = "sm", inverted = false }: { combo: st
 }
 
 /**
- * Tamanho do chip grande pelo número de ações: até 6 (avançado) cabem numa
- * linha de celular de 360 px, sem quebrar o combo.
+ * Tamanho do chip grande pelo número de ações. Com os nomes, combos longos
+ * quebram em duas linhas (o golpe inteiro nunca quebra).
  */
-const LG_SIZES: Record<number, { box: number; font: number; def: number; dash: number; pad: number }> = {
-  3: { box: 88, font: 64, def: 36, dash: 16, pad: 14 },
-  4: { box: 68, font: 50, def: 28, dash: 12, pad: 8 },
-  5: { box: 56, font: 42, def: 22, dash: 9, pad: 5 },
-  6: { box: 48, font: 36, def: 19, dash: 7, pad: 4 },
+const LG_SIZES: Record<number, { box: number; font: number; def: number; dash: number; pad: number; sub: number }> = {
+  2: { box: 96, font: 52, def: 40, dash: 16, pad: 16, sub: 14 },
+  3: { box: 84, font: 42, def: 34, dash: 12, pad: 12, sub: 13 },
+  4: { box: 76, font: 36, def: 28, dash: 10, pad: 10, sub: 12 },
+  5: { box: 68, font: 31, def: 24, dash: 8, pad: 8, sub: 11 },
+  6: { box: 62, font: 28, def: 21, dash: 7, pad: 7, sub: 10 },
 };
-const lg = (n: number) => LG_SIZES[Math.min(6, Math.max(3, n))];
+const lg = (n: number) => LG_SIZES[Math.min(6, Math.max(2, n))];
 
 const StyledCombo = styled.span<{ $lg: boolean; $inv: boolean; $n: number }>`
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: ${({ $lg }) => ($lg ? "8px 0" : "4px 0")};
+  justify-content: center;
+  gap: ${({ $lg }) => ($lg ? "10px 8px" : "4px 0")};
   .block {
     display: inline-flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     min-width: ${({ $lg, $n }) => ($lg ? `${lg($n).box}px` : "28px")};
-    height: ${({ $lg, $n }) => ($lg ? `${lg($n).box}px` : "28px")};
-    padding: 0 ${({ $lg, $n }) => ($lg ? `${lg($n).pad}px` : "6px")};
+    min-height: ${({ $lg, $n }) => ($lg ? `${lg($n).box}px` : "28px")};
+    padding: ${({ $lg, $n }) => ($lg ? `6px ${lg($n).pad}px` : "3px 7px")};
+    white-space: nowrap;
     border-radius: ${({ $lg, $n }) => ($lg ? `${Math.round(lg($n).box / 5.5)}px` : "7px")};
     background: ${({ $inv }) => ($inv ? "#FFFFFF" : "var(--lu-box)")};
     color: ${({ $inv }) => ($inv ? "var(--lu-box)" : "var(--lu-on-box)")};
     font-family: var(--lu-font-display);
     font-weight: 800;
     font-style: italic;
-    font-size: ${({ $lg, $n }) => ($lg ? `${lg($n).font}px` : "17px")};
+    font-size: ${({ $lg, $n }) => ($lg ? `${lg($n).font}px` : "14px")};
     line-height: 1;
     font-variant-numeric: tabular-nums;
   }
@@ -68,7 +86,7 @@ const StyledCombo = styled.span<{ $lg: boolean; $inv: boolean; $n: number }>`
     font-family: var(--lu-font-mono);
     font-style: normal;
     font-weight: 500;
-    font-size: ${({ $lg, $n }) => ($lg ? `${$n >= 5 ? 9 : 12}px` : "8px")};
+    font-size: ${({ $lg, $n }) => ($lg ? `${lg($n).sub}px` : "8px")};
     letter-spacing: 0.08em;
     text-transform: uppercase;
     margin-top: 2px;

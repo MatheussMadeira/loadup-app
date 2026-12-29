@@ -7,6 +7,7 @@ import { Chip, WarnIcon, formatClock } from "@/components/punchup/ui";
 import { ComboChips, SegmentBar } from "@/components/punchup/visuals";
 import { getPunchupAudio } from "@/lib/punchup/audio";
 import { CallContext, segmentNote } from "@/lib/punchup/calls";
+import type { ComboStance } from "@/lib/punchup/combo";
 import {
   buildTimeline,
   elapsedSec,
@@ -224,7 +225,7 @@ export function RoundRunner({
 
       {roundSegments && <SegmentBar segments={roundSegments} progress={view.roundProgress} ink={view.phase === "burst" ? "#FFFFFF" : "var(--lu-text)"} />}
 
-      <Body view={view} voiceOn={settings.voice} nextRoundSegments={nextRoundSegments} note={note} />
+      <Body view={view} voiceOn={settings.voice} nextRoundSegments={nextRoundSegments} note={note} stance={calls.stance} />
 
       <div className="chips">
         {view.phase === "prepare" && (
@@ -292,11 +293,13 @@ function Body({
   voiceOn,
   nextRoundSegments,
   note,
+  stance,
 }: {
   view: EngineView;
   voiceOn: boolean;
   nextRoundSegments?: RoundSegment[];
   note: { text: string; detail?: string } | null;
+  stance?: ComboStance;
 }) {
   const step = view.step;
   if (!step) return null;
@@ -309,7 +312,7 @@ function Body({
         {step.combos.length > 0 && (
           <div className="combos">
             {step.combos.map((c) => (
-              <ComboChips key={c} combo={c} />
+              <ComboChips key={c} combo={c} stance={stance} />
             ))}
           </div>
         )}
@@ -342,7 +345,7 @@ function Body({
     return (
       <ComboArea>
         <span className="mono">{call?.kind === "defense" ? "Defesa e contra" : "Combo chamado"}</span>
-        <ComboChips combo={view.combo} size="lg" inverted={view.phase === "burst"} />
+        <ComboChips combo={view.combo} size="lg" inverted={view.phase === "burst"} stance={stance} />
         {view.nextComboInSec !== null && (
           <span className="mono">
             {voiceOn ? "Voz chama o próximo" : "Próximo combo"} em {view.nextComboInSec} s

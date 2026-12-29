@@ -1,9 +1,33 @@
 /**
- * Combos do PunchUp: "1-2-3b", "sl-2". Golpes por número (o "b" marca o
- * golpe no corpo); defesas por sigla (P4: sl, sr, d, roll, block) ou pelos
- * nomes antigos (slip, pivot, step, angle). P5: feint (finta) e back (passo atrás). Vira blocos do chip de combo e a
- * frase da voz.
+ * Combos do PunchUp: "1-2-3b", "sl-2". Nos dados os golpes seguem por número
+ * (o "b" marca o golpe no corpo); defesas por sigla (P4: sl, sr, d, roll,
+ * block) ou pelos nomes antigos (slip, pivot, step, angle). P5: feint (finta)
+ * e back (passo atrás). Na tela e na voz o golpe sai pelo nome (jab, direto,
+ * cruzado de esquerda…), com o lado conforme a guarda.
  */
+
+export type ComboStance = "orthodox" | "southpaw";
+
+/** 1 a 6: nome do golpe e a mão (frente/trás). Além do 6, fica o número. */
+const PUNCH_NAME: Record<number, { name: string; hand?: "lead" | "rear" }> = {
+  1: { name: "jab" },
+  2: { name: "direto" },
+  3: { name: "cruzado", hand: "lead" },
+  4: { name: "cruzado", hand: "rear" },
+  5: { name: "upper", hand: "lead" },
+  6: { name: "upper", hand: "rear" },
+};
+
+/** Lado do golpe: na guarda destra a mão da frente é a esquerda; na canhota, a direita. */
+const sideOf = (hand: "lead" | "rear", stance: ComboStance) =>
+  (hand === "lead") === (stance === "orthodox") ? "esquerda" : "direita";
+
+/** Nome do golpe: "jab", "cruzado de esquerda", "upper de direita no corpo". */
+export function punchName(n: number, body = false, stance: ComboStance = "orthodox"): string {
+  const p = PUNCH_NAME[n];
+  const base = p ? (p.hand ? `${p.name} de ${sideOf(p.hand, stance)}` : p.name) : `golpe ${n}`;
+  return body ? `${base} no corpo` : base;
+}
 
 export const DEFENSE_LABEL: Record<string, string> = {
   sl: "SL",
@@ -53,8 +77,12 @@ const NUMBER_SPEECH = ["", "um", "dois", "três", "quatro", "cinco", "seis", "se
 
 export interface ComboPart {
   kind: "punch" | "defense";
-  /** Texto do bloco: "3", "SL". */
+  /** Texto do bloco: "CRUZADO", "JAB", "SL". */
   label: string;
+  /** Linha menor do golpe: "de esquerda" (cruzado e upper). */
+  side?: string;
+  /** Número do golpe nos dados ("3b" → 3). */
+  number?: number;
   /** Golpe no corpo ("3b"). */
   body: boolean;
 }
@@ -65,10 +93,20 @@ const tokensOf = (combo: string) =>
     .map((t) => t.trim().toLowerCase())
     .filter(Boolean);
 
-export function parseCombo(combo: string): ComboPart[] {
+export function parseCombo(combo: string, stance: ComboStance = "orthodox"): ComboPart[] {
   return tokensOf(combo).map((token): ComboPart => {
     const m = /^(\d{1,2})(b?)$/.exec(token);
-    if (m) return { kind: "punch", label: m[1], body: m[2] === "b" };
+    if (m) {
+      const n = Number(m[1]);
+      const p = PUNCH_NAME[n];
+      return {
+        kind: "punch",
+        label: p ? p.name.toUpperCase() : m[1],
+        ...(p?.hand && { side: `de ${sideOf(p.hand, stance)}` }),
+        number: n,
+        body: m[2] === "b",
+      };
+    }
     return { kind: "defense", label: (DEFENSE_LABEL[token] ?? token).toUpperCase(), body: false };
   });
 }
@@ -77,36 +115,28 @@ export function parseCombo(combo: string): ComboPart[] {
 export const comboLength = (combo: string) => tokensOf(combo).length;
 
 /**
- * Frase curta da voz: golpes seguidos ligados por hífen ("um-dois-três"),
- * defesas separadas por vírgula ("esquiva, dois"), corpo como "corpo".
+ * Frase da voz, pelo nome dos golpes: "jab, direto, cruzado de esquerda",
+ * "esquiva, direto no corpo". Golpe além do 6: o número ("sete").
  */
-export function comboSpeech(combo: string): string {
-  const groups: string[] = [];
-  let punches: string[] = [];
-  const flush = () => {
-    if (punches.length) groups.push(punches.join("-"));
-    punches = [];
-  };
-  for (const token of tokensOf(combo)) {
-    const m = /^(\d{1,2})(b?)$/.exec(token);
-    if (m) {
-      const word = NUMBER_SPEECH[Number(m[1])] ?? m[1];
-      punches.push(m[2] ? `${word} corpo` : word);
-    } else {
-      flush();
-      groups.push(DEFENSE_SPEECH[token] ?? token);
-    }
-  }
-  flush();
-  return groups.join(", ");
-}
-
-/** Texto acessível do combo ("1, 2, 3 no corpo"). */
-export function comboText(combo: string): string {
+export function comboSpeech(combo: string, stance: ComboStance = "orthodox"): string {
   return tokensOf(combo)
     .map((token) => {
       const m = /^(\d{1,2})(b?)$/.exec(token);
-      if (m) return `${m[1]}${m[2] ? " no corpo" : ""}`;
+      if (!m) return DEFENSE_SPEECH[token] ?? token;
+      const n = Number(m[1]);
+      if (PUNCH_NAME[n]) return punchName(n, !!m[2], stance);
+      const word = NUMBER_SPEECH[n] ?? m[1];
+      return m[2] ? `${word} no corpo` : word;
+    })
+    .join(", ");
+}
+
+/** Texto acessível do combo ("jab, direto, cruzado de esquerda no corpo"). */
+export function comboText(combo: string, stance: ComboStance = "orthodox"): string {
+  return tokensOf(combo)
+    .map((token) => {
+      const m = /^(\d{1,2})(b?)$/.exec(token);
+      if (m) return punchName(Number(m[1]), !!m[2], stance);
       return DEFENSE_TEXT[token] ?? token;
     })
     .join(", ");
