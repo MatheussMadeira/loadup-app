@@ -84,7 +84,7 @@ export class SuggestionService {
       if (isWorkSet(s.type) && typeof s.repsMax === 'number') repsMaxByOrder.set(s.order, s.repsMax);
     }
     const isMain = plannedExercise ? mainExerciseIds(planned!.workout.exercises).includes(plannedExercise._id) : false;
-    const cycle = active ? this.programs.cycleFor(active, now) : null;
+    const cycle = active ? await this.programs.cycleFor(active, now) : null;
 
     const suggestion = suggestNext({
       measureType,

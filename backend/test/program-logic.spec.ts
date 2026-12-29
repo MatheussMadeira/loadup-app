@@ -1,12 +1,13 @@
 import { parseSaoPauloDay } from '../src/common/utils/timezone.util';
 import {
   boxingLowRatingsWarning,
-  cyclePosition,
   DEFAULT_WEEKS,
   isDeload,
   minGapWarnings,
   nextInRotation,
+  programStarted,
   scaleExercises,
+  trainingPosition,
   weekPlan,
 } from '../src/program/program.logic';
 import { programLabel } from '../src/program/program.service';
@@ -16,22 +17,24 @@ describe('lógica do modo programa', () => {
   const start = parseSaoPauloDay('2026-11-02');
   const at = (day: string, time = '12:00:00') => new Date(`${day}T${time}-03:00`);
 
-  describe('cyclePosition', () => {
-    it('conta semanas de 7 dias a partir do início, no calendário de SP', () => {
-      expect(cyclePosition(start, at('2026-11-02', '00:30:00'), 4)).toEqual({ cycle: 1, week: 1, started: true });
-      expect(cyclePosition(start, at('2026-11-08', '23:59:00'), 4)).toMatchObject({ cycle: 1, week: 1 });
-      expect(cyclePosition(start, at('2026-11-09', '00:01:00'), 4)).toMatchObject({ cycle: 1, week: 2 });
-      expect(cyclePosition(start, at('2026-11-23'), 4)).toMatchObject({ cycle: 1, week: 4 });
-      expect(cyclePosition(start, at('2026-11-30'), 4)).toMatchObject({ cycle: 2, week: 1 });
-      expect(cyclePosition(start, at('2026-12-14'), 4)).toMatchObject({ cycle: 2, week: 3 });
+  describe('trainingPosition (semana pelos treinos, não pelos dias)', () => {
+    it('a semana só vira quando a volta da fila (A, B, C) fecha', () => {
+      expect(trainingPosition(0, 3, 4)).toEqual({ cycle: 1, week: 1, weekSessionsDone: 0, weekSessions: 3 });
+      expect(trainingPosition(2, 3, 4)).toMatchObject({ cycle: 1, week: 1, weekSessionsDone: 2 });
+      expect(trainingPosition(3, 3, 4)).toMatchObject({ cycle: 1, week: 2, weekSessionsDone: 0 });
+      expect(trainingPosition(11, 3, 4)).toMatchObject({ cycle: 1, week: 4, weekSessionsDone: 2 });
+      expect(trainingPosition(12, 3, 4)).toMatchObject({ cycle: 2, week: 1 });
+      expect(trainingPosition(20, 3, 4)).toMatchObject({ cycle: 2, week: 3, weekSessionsDone: 2 });
     });
 
-    it('antes do início fica no ciclo 1, semana 1, sem ter começado', () => {
-      expect(cyclePosition(start, at('2026-10-30'), 4)).toEqual({ cycle: 1, week: 1, started: false });
+    it('fila vazia ou contagem estranha não quebra', () => {
+      expect(trainingPosition(5, 0, 4)).toMatchObject({ cycle: 2, week: 2, weekSessions: 1 });
+      expect(trainingPosition(-3, 3, 4)).toMatchObject({ cycle: 1, week: 1, weekSessionsDone: 0 });
     });
 
-    it('23h de domingo em SP (já segunda em UTC) ainda é a semana anterior', () => {
-      expect(cyclePosition(start, at('2026-11-08', '23:30:00'), 4)).toMatchObject({ week: 1 });
+    it('começou: dia de início no calendário de SP', () => {
+      expect(programStarted(start, at('2026-10-30'))).toBe(false);
+      expect(programStarted(start, at('2026-11-02', '00:30:00'))).toBe(true);
     });
   });
 

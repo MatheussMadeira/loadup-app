@@ -133,11 +133,19 @@ export interface CycleInfo {
   deload: boolean;
   /** Semana de deload do ciclo (a primeira com volume < 1), se houver. */
   deloadWeek: number | null;
-  /** Dias até começar o próximo deload (0 = estamos nele; null = sem deload). Antes do início, conta do início. */
+  /**
+   * Antes contava dias; com a semana pelos treinos não há data certa: sempre null.
+   * Use sessionsUntilDeload.
+   */
   daysUntilDeload: number | null;
+  /** Treinos da fila até começar o próximo deload (0 = estamos nele; null = sem deload). */
+  sessionsUntilDeload: number | null;
+  /** Treinos da fila feitos nesta semana do programa e quantos ela tem (uma volta da fila). */
+  weekSessionsDone: number;
+  weekSessions: number;
   /** Começo de ciclo depois do primeiro: +1 incremento nos principais. */
   incrementMain: boolean;
-  /** Primeiro dia (SP) da semana atual do programa. */
+  /** Dia (SP) do primeiro treino da semana atual do programa (hoje, se ainda não tem nenhum). */
   weekStart: string;
 }
 
@@ -151,21 +159,20 @@ export function cycleInfo(input: {
   volumeMultiplier: number;
   deload: boolean;
   weeks: Array<{ week: number; volumeMultiplier: number }>;
-  startDate: Date;
+  weekSessionsDone: number;
+  weekSessions: number;
+  /** Dia do primeiro treino desta semana do programa (null: nenhum ainda). */
+  weekStartDate: Date | null;
   now: Date;
 }): CycleInfo {
   const deloadWeek = [...input.weeks].sort((a, b) => a.week - b.week).find((w) => w.volumeMultiplier < 1)?.week ?? null;
-  // A semana do programa conta 7 dias a partir do início (não de segunda).
-  const sinceStart = Math.max(0, dayNumber(input.now) - dayNumber(input.startDate));
-  const dow = input.started ? sinceStart % 7 : 0;
-  const weekStartDay = input.started ? dayNumber(input.now) - dow : dayNumber(input.startDate);
-  let daysUntilDeload: number | null = null;
+  // A semana do programa é uma volta da fila: o deload chega pelos treinos, não pelos dias.
+  let sessionsUntilDeload: number | null = null;
   if (deloadWeek !== null) {
-    if (!input.started) daysUntilDeload = dayNumber(input.startDate) - dayNumber(input.now) + (deloadWeek - 1) * 7;
-    else if (input.deload) daysUntilDeload = 0;
+    if (input.deload) sessionsUntilDeload = 0;
     else {
       const weeksAhead = input.week < deloadWeek ? deloadWeek - input.week : input.cycleWeeks - input.week + deloadWeek;
-      daysUntilDeload = weeksAhead * 7 - dow;
+      sessionsUntilDeload = weeksAhead * input.weekSessions - input.weekSessionsDone;
     }
   }
   return {
@@ -178,9 +185,12 @@ export function cycleInfo(input: {
     volumeMultiplier: input.volumeMultiplier,
     deload: input.deload,
     deloadWeek,
-    daysUntilDeload,
+    daysUntilDeload: null,
+    sessionsUntilDeload,
+    weekSessionsDone: input.weekSessionsDone,
+    weekSessions: input.weekSessions,
     incrementMain: input.started && input.cycle > 1 && input.week === 1,
-    weekStart: new Date(weekStartDay * 86_400_000).toISOString().slice(0, 10),
+    weekStart: saoPauloDayKey(input.weekStartDate ?? input.now),
   };
 }
 

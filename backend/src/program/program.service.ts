@@ -29,7 +29,8 @@ import {
 } from './program.insights';
 import {
   boxingLowRatingsWarning,
-  cyclePosition,
+  programStarted,
+  trainingPosition,
   DEFAULT_WEEKS,
   isDeload,
   minGapWarnings,
@@ -245,17 +246,53 @@ export class ProgramService {
     return program;
   }
 
-  /** Onde o programa está hoje: ciclo, semana, RIR alvo e volume. */
-  contextFor(
+  /**
+   * Treinos da fila concluídos desde o início do programa até `now`, do mais
+   * antigo ao mais novo. É o que move a semana (não os dias).
+   */
+  private async rotationSessions(program: ProgramDocument, now: Date) {
+    const rotation = program.rotation.map((id) => toObjectId(String(id)));
+    if (!rotation.length) return [];
+    const sessions = await this.sessionModel
+      .find({
+        userId: program.userId,
+        status: 'completed',
+        workoutId: { $in: rotation },
+        date: { $gte: getSaoPauloStartOfDayUtc(program.startDate) },
+      })
+      .select('date completedAt')
+      .lean()
+      .exec();
+    return sessions
+      .map((s) => ({ date: s.date, at: s.completedAt ?? s.date }))
+      .filter((s) => s.at <= now)
+      .sort((a, b) => a.at.getTime() - b.at.getTime());
+  }
+
+  /** Onde o programa está: ciclo e semana pelos treinos feitos, RIR alvo e volume. */
+  async contextFor(
     program: ProgramDocument,
     now = new Date(),
-  ): SessionProgramContext & { started: boolean } {
-    const position = cyclePosition(program.startDate, now, program.cycleWeeks);
+  ): Promise<
+    SessionProgramContext & {
+      started: boolean;
+      weekSessionsDone: number;
+      weekSessions: number;
+      weekStartDate: Date | null;
+    }
+  > {
+    const done = await this.rotationSessions(program, now);
+    const position = trainingPosition(done.length, program.rotation.length, program.cycleWeeks);
     const plan = weekPlan(program.weeks as WeekPlan[], position.week);
     return {
       cycle: position.cycle,
       week: position.week,
-      started: position.started,
+      started: programStarted(program.startDate, now) || done.length > 0,
+      weekSessionsDone: position.weekSessionsDone,
+      weekSessions: position.weekSessions,
+      weekStartDate: position.weekSessionsDone
+        ? done[done.length - position.weekSessionsDone].date
+        : null,
       rirMin: plan.rirMin,
       rirMax: plan.rirMax,
       volumeMultiplier: plan.volumeMultiplier,
@@ -327,7 +364,13 @@ export class ProgramService {
    */
   async getNext(userId: string, now = new Date()) {
     const program = await this.requireActive(userId);
-    const context = this.contextFor(program, now);
+    const full = await this.contextFor(program, now);
+    const context = {
+      ...sessionContext(full),
+      started: full.started,
+      weekSessionsDone: full.weekSessionsDone,
+      weekSessions: full.weekSessions,
+    };
     const { allIds, optionalIds, byId, names, lastDoneAt, nextId, rules } = await this.queueState(
       program,
       userId,
@@ -417,7 +460,7 @@ export class ProgramService {
       rules: state.rules,
       now,
     });
-    return { ...this.cycleFor(program, now), queue };
+    return { ...(await this.cycleFor(program, now)), queue };
   }
 
   /** getNextInQueue: o próximo da fila e, se a regra de descanso pede espera, até quando. */
@@ -430,7 +473,7 @@ export class ProgramService {
       .findOne({ _id: toObjectId(next.workoutId) })
       .lean()
       .exec();
-    const context = this.contextFor(program, now);
+    const context = await this.contextFor(program, now);
     return {
       workout: workout
         ? {
@@ -444,13 +487,12 @@ export class ProgramService {
     };
   }
 
-  cycleFor(program: ProgramDocument, now: Date): CycleInfo & { label: string } {
-    const context = this.contextFor(program, now);
+  async cycleFor(program: ProgramDocument, now: Date): Promise<CycleInfo & { label: string }> {
+    const context = await this.contextFor(program, now);
     const info = cycleInfo({
       ...context,
       cycleWeeks: program.cycleWeeks,
       weeks: program.weeks as WeekPlan[],
-      startDate: program.startDate,
       now,
     });
     return { ...info, label: programLabel(context) };
@@ -587,9 +629,11 @@ export class ProgramService {
     if (!workout)
       throw new NotFoundException({ message: 'Treino não encontrado', code: 'WORKOUT_NOT_FOUND' });
     // O ciclo e a semana do dia em que o treino começou (meio-dia para não cair na borda).
-    const { started: _started, ...context } = this.contextFor(
-      program,
-      day.getTime() === today.getTime() ? now : new Date(day.getTime() + 12 * 3_600_000),
+    const context = sessionContext(
+      await this.contextFor(
+        program,
+        day.getTime() === today.getTime() ? now : new Date(day.getTime() + 12 * 3_600_000),
+      ),
     );
     const session = await this.sessions.startWorkoutSession(userId, workout, context, {
       clientId: options.clientId,
@@ -670,6 +714,18 @@ export class ProgramService {
 }
 
 /** "ciclo 2 · semana 3 · RIR 1–2" (ou "· deload"). */
+/** Só o que a sessão guarda do programa (ciclo, semana, RIR, volume, deload). */
+function sessionContext(c: SessionProgramContext): SessionProgramContext {
+  return {
+    cycle: c.cycle,
+    week: c.week,
+    rirMin: c.rirMin,
+    rirMax: c.rirMax,
+    volumeMultiplier: c.volumeMultiplier,
+    deload: c.deload,
+  };
+}
+
 export function programLabel(context: {
   cycle: number;
   week: number;

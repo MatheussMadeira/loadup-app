@@ -1130,7 +1130,7 @@ export const MCP_TOOLS: McpTool[] = [
   {
     name: 'get_current_cycle',
     description:
-      'Ciclo e semana do programa num dia (fuso de São Paulo): RIR alvo, deload, dias até o deload e se é começo de ciclo (+1 incremento nos principais).',
+      'Ciclo e semana do programa (a semana anda pelos treinos: uma volta inteira da fila A, B, C… vira a semana; dias sem treinar não contam): treinos feitos na semana, RIR alvo, deload, treinos até o deload e se é começo de ciclo (+1 incremento nos principais).',
     inputSchema: object({ date: day('Dia (YYYY-MM-DD); padrão hoje.') }),
     annotations: read('Ciclo atual'),
     async run(domain, userId, args) {

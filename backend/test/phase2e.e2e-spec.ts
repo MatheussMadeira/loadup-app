@@ -140,8 +140,9 @@ describe('Fase 2e (e2e)', () => {
 
     it('ciclo do dia pedido e corte genérico pelas notas de boxe', async () => {
       const { user, a, ids } = await programUser();
-      const week4 = await a.get(`/program/cycle?date=${saoPauloDayKey(addSaoPauloDays(getSaoPauloStartOfDayUtc(new Date()), 22))}`).expect(200);
-      expect(week4.body).toMatchObject({ week: 4, deload: true, daysUntilDeload: 0, label: 'ciclo 1 · semana 4 · deload' });
+      // A semana anda pelos treinos: 22 dias depois, sem treinar, ainda é a semana 1.
+      const later = await a.get(`/program/cycle?date=${saoPauloDayKey(addSaoPauloDays(getSaoPauloStartOfDayUtc(new Date()), 22))}`).expect(200);
+      expect(later.body).toMatchObject({ week: 1, deload: false, daysUntilDeload: null, sessionsUntilDeload: 9, weekSessionsDone: 0, label: 'ciclo 1 · semana 1 · RIR 3' });
       await a.get('/program/cycle?date=amanha').expect(400);
 
       expect((await a.get('/program/cut-recommendation').expect(200)).body.action).toBeNull();

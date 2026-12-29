@@ -29,24 +29,38 @@ const dayNumber = (value: Date) => {
   return Date.UTC(y, m - 1, d) / 86_400_000;
 };
 
+/** O programa já começou (dia de início no calendário de SP)? */
+export const programStarted = (startDate: Date, today: Date) =>
+  dayNumber(today) >= dayNumber(startDate);
+
 /**
- * Ciclo e semana de hoje, contando semanas de 7 dias a partir do início do
- * programa (dias do calendário de SP). Antes do início: ciclo 1, semana 1.
+ * Ciclo e semana pelos treinos, não pelos dias: uma semana do programa é uma
+ * volta inteira da fila (A, B, C…). Só vira de semana quando a volta fecha;
+ * ficar dias sem treinar não pula semana. Opcionais (D) não contam.
  */
-export function cyclePosition(startDate: Date, today: Date, cycleWeeks: number) {
-  const days = dayNumber(today) - dayNumber(startDate);
-  if (days < 0) return { cycle: 1, week: 1, started: false };
-  const weeksSince = Math.floor(days / 7);
+export function trainingPosition(
+  rotationSessionsDone: number,
+  sessionsPerWeek: number,
+  cycleWeeks: number,
+) {
+  const perWeek = Math.max(1, sessionsPerWeek);
+  const done = Math.max(0, Math.floor(rotationSessionsDone));
+  const weeksDone = Math.floor(done / perWeek);
+  const weeks = Math.max(1, cycleWeeks);
   return {
-    cycle: Math.floor(weeksSince / cycleWeeks) + 1,
-    week: (weeksSince % cycleWeeks) + 1,
-    started: true,
+    cycle: Math.floor(weeksDone / weeks) + 1,
+    week: (weeksDone % weeks) + 1,
+    /** Treinos da fila já feitos nesta semana e quantos ela tem. */
+    weekSessionsDone: done % perWeek,
+    weekSessions: perWeek,
   };
 }
 
 /** A semana do plano (ou uma neutra, se o plano não a descreve). */
 export function weekPlan(weeks: WeekPlan[], week: number): WeekPlan {
-  return weeks.find((w) => w.week === week) ?? { week, rirMin: null, rirMax: null, volumeMultiplier: 1 };
+  return (
+    weeks.find((w) => w.week === week) ?? { week, rirMin: null, rirMax: null, volumeMultiplier: 1 }
+  );
 }
 
 /** Próximo da fila depois do último treino da fila concluído (D não conta). */

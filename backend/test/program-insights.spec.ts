@@ -51,22 +51,19 @@ describe('fase 2e: fila, ciclo, corte e semana', () => {
   });
 
   describe('ciclo', () => {
-    const base = { cycleWeeks: 4, weeks: DEFAULT_WEEKS, startDate: parseSaoPauloDay('2026-11-02') };
-    it('dias até o deload, semana do programa e +1 incremento no começo do ciclo 2', () => {
-      const w1 = cycleInfo({ ...base, cycle: 1, week: 1, started: true, rirMin: 3, rirMax: 3, volumeMultiplier: 1, deload: false, now: at('2026-11-04') });
-      expect(w1).toMatchObject({ deloadWeek: 4, daysUntilDeload: 19, incrementMain: false, weekStart: '2026-11-02' });
+    const base = { cycleWeeks: 4, weeks: DEFAULT_WEEKS, weekSessions: 3, weekSessionsDone: 0, weekStartDate: null };
+    it('treinos até o deload, semana do programa e +1 incremento no começo do ciclo 2', () => {
+      const w1 = cycleInfo({ ...base, weekSessionsDone: 1, weekStartDate: parseSaoPauloDay('2026-11-03'), cycle: 1, week: 1, started: true, rirMin: 3, rirMax: 3, volumeMultiplier: 1, deload: false, now: at('2026-11-04') });
+      // Faltam 2 da semana 1 + 3 da 2 + 3 da 3 = 8 treinos.
+      expect(w1).toMatchObject({ deloadWeek: 4, sessionsUntilDeload: 8, daysUntilDeload: null, weekSessionsDone: 1, weekSessions: 3, incrementMain: false, weekStart: '2026-11-03' });
       const deload = cycleInfo({ ...base, cycle: 1, week: 4, started: true, rirMin: null, rirMax: null, volumeMultiplier: 0.6, deload: true, now: at('2026-11-24') });
-      expect(deload.daysUntilDeload).toBe(0);
+      expect(deload.sessionsUntilDeload).toBe(0);
       const c2 = cycleInfo({ ...base, cycle: 2, week: 1, started: true, rirMin: 3, rirMax: 3, volumeMultiplier: 1, deload: false, now: at('2026-11-30') });
-      expect(c2).toMatchObject({ incrementMain: true, daysUntilDeload: 21, weekStart: '2026-11-30' });
+      expect(c2).toMatchObject({ incrementMain: true, sessionsUntilDeload: 9, weekStart: '2026-11-30' });
     });
-    it('antes do início conta os dias até o início', () => {
-      const before = cycleInfo({ ...base, cycle: 1, week: 1, started: false, rirMin: 3, rirMax: 3, volumeMultiplier: 1, deload: false, now: at('2026-10-31') });
-      expect(before).toMatchObject({ daysUntilDeload: 23, incrementMain: false, weekStart: '2026-11-02' });
-    });
-    it('sem semana de deload: daysUntilDeload null', () => {
+    it('sem semana de deload: sessionsUntilDeload null', () => {
       const flat = cycleInfo({ ...base, weeks: [{ week: 1, volumeMultiplier: 1 }], cycleWeeks: 1, cycle: 3, week: 1, started: true, rirMin: null, rirMax: null, volumeMultiplier: 1, deload: false, now: at('2026-11-20') });
-      expect(flat.daysUntilDeload).toBeNull();
+      expect(flat.sessionsUntilDeload).toBeNull();
     });
   });
 

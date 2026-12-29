@@ -236,12 +236,34 @@ describe('Fase 2b (e2e)', () => {
       expect((await a.get('/program/next').expect(200)).body.next.name).toBe('A');
     });
 
+    /** Programa que começou há 60 dias com `count` treinos da fila (A, B, C) feitos. */
+    async function withRotationDone(count: number) {
+      const u = await programUser(60);
+      const order = [u.ids.A, u.ids.B, u.ids.C];
+      for (let i = 0; i < count; i++) await pastSession(u.user, order[i % 3], 50 - i);
+      return u;
+    }
+
+    it('a semana anda pelos treinos: dias sem treinar não pulam semana; opcional não conta', async () => {
+      const idle = await programUser(20);
+      expect((await idle.a.get('/program/next').expect(200)).body).toMatchObject({ cycle: 1, week: 1, weekSessionsDone: 0, weekSessions: 3 });
+
+      const two = await withRotationDone(2);
+      await pastSession(two.user, two.ids.D, 30);
+      expect((await two.a.get('/program/next').expect(200)).body).toMatchObject({ week: 1, weekSessionsDone: 2 });
+      const cycle = (await two.a.get('/program/cycle').expect(200)).body;
+      expect(cycle).toMatchObject({ week: 1, weekSessionsDone: 2, weekSessions: 3, sessionsUntilDeload: 7 });
+
+      const three = await withRotationDone(3);
+      expect((await three.a.get('/program/next').expect(200)).body).toMatchObject({ week: 2, weekSessionsDone: 0 });
+    });
+
     it('semana 3: RIR 1–2; semana 4: deload com séries e voltas reduzidas', async () => {
-      const week3 = await programUser(14);
+      const week3 = await withRotationDone(6);
       const w3 = (await week3.a.get('/program/next').expect(200)).body;
       expect(w3).toMatchObject({ week: 3, rirMin: 1, rirMax: 2, label: 'ciclo 1 · semana 3 · RIR 1–2' });
 
-      const week4 = await programUser(21);
+      const week4 = await withRotationDone(9);
       const w4 = (await week4.a.get('/program/next').expect(200)).body;
       expect(w4).toMatchObject({ week: 4, deload: true, volumeMultiplier: 0.6, label: 'ciclo 1 · semana 4 · deload' });
       const [agachamento, pallof, pescoco] = w4.next.exercises;
@@ -250,7 +272,7 @@ describe('Fase 2b (e2e)', () => {
       expect(pallof.series).toHaveLength(2);
       expect(pescoco.series).toHaveLength(2);
 
-      const cycle2 = await programUser(35);
+      const cycle2 = await withRotationDone(15);
       expect((await cycle2.a.get('/program/next').expect(200)).body).toMatchObject({ cycle: 2, week: 2 });
     });
 
